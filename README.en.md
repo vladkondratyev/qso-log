@@ -30,11 +30,11 @@ The app is free and open source. The interface is in Russian and English.
 
 | System | Version | File |
 |---|---|---|
-| Android 8.0 or newer | 3.1 | [QSO-LOG-3.1.apk](../../releases/tag/v3.1) |
-| macOS 11 or newer, Apple silicon (M1 and newer) | 3.1 | [QSO-LOG-3.1-macos-arm64.dmg](../../releases/tag/desktop-v3.1) |
-| macOS 11 or newer, Intel | 3.1 | [QSO-LOG-3.1-macos-x64.dmg](../../releases/tag/desktop-v3.1) |
-| Windows 10 and 11, 64-bit | 3.1 | [QSO-LOG-3.1-windows-x64.zip](../../releases/tag/desktop-v3.1) |
-| Linux: Ubuntu 22.04+, Debian 12, Mint | 3.1 | [QSO-LOG-3.1-linux-amd64.deb](../../releases/tag/desktop-v3.1) |
+| Android 8.0 or newer | 3.2 | [QSO-LOG-3.2.apk](../../releases/tag/v3.2) |
+| macOS 11 or newer, Apple silicon (M1 and newer) | 3.2 | [QSO-LOG-3.2-macos-arm64.dmg](../../releases/tag/desktop-v3.2) |
+| macOS 11 or newer, Intel | 3.2 | [QSO-LOG-3.2-macos-x64.dmg](../../releases/tag/desktop-v3.2) |
+| Windows 10 and 11, 64-bit | 3.2 | [QSO-LOG-3.2-windows-x64.zip](../../releases/tag/desktop-v3.2) |
+| Linux: Ubuntu 22.04+, Debian 12, Mint | 3.2 | [QSO-LOG-3.2-linux-amd64.deb](../../releases/tag/desktop-v3.2) |
 
 How to install: [Android](#android) · [macOS](#macos) · [Windows](#windows) · [Linux](#linux).
 Nothing to install: [QSO-LOG Web](https://qso-log.ru/app/) is a light version in the browser (the log, country and distance, dupes, ADIF and CSV, statistics, CAT in Chrome and Edge); it works offline and installs to the home screen. The log stays in the browser only.
@@ -264,6 +264,14 @@ take the card's fields: `{MYCALL}`, `{CALL}`, `{RST}`, `{NR}` (serial number sen
 while the QSO card (the usual or the contest one) is in CW; on a phone without a keyboard the same messages are
 buttons under the frequency. **Esc** stops sending, **PageUp / PageDown** (or **Alt+↑ / Alt+↓**) change the speed
 (10–50 WPM). The keys can be reassigned.
+
+**Live keying** (since 3.2, like N1MM's Ctrl+K window): for a ragchew and anything not in F1–F8. The keyboard button
+at the right of the card's CW row (or **Alt+K**) opens a line: what is typed on the screen or an external keyboard
+goes on the air at once at the current speed, letter by letter, a space being the pause between words. The sent part
+fades, **Backspace** takes back a letter not sent yet, **Esc** stops sending and closes the line. PTT holds between the
+letters as after keying by hand. Russian letters go out in Russian Morse.
+
+<img src="docs/screenshots/93-cw-live.png" width="200" alt="The live CW line under the messages: the typed CQ 5NN goes on the air">
 
 **Key on an external keyboard** (since 2.7.0) — no need to carry a CW key. Choose "Straight key" or "Iambic A/B" in the
 CW settings, and while the QSO card is in CW, keys of an external keyboard work as the key: left Ctrl or `[` — dot,
@@ -994,26 +1002,26 @@ Install a new version over the old one; the log and settings are kept.
 
 ### Android
 
-Download `QSO-LOG-3.1.apk` from the [release page](../../releases/tag/v3.1) and open it on the phone; allow
+Download `QSO-LOG-3.2.apk` from the [release page](../../releases/tag/v3.2) and open it on the phone; allow
 installing from this source if Android asks.
 
 ### macOS
 
-Download `QSO-LOG-3.1-macos-arm64.dmg` (Apple silicon) or `-macos-x64.dmg` (Intel) from the
-[release page](../../releases/tag/desktop-v3.1), open it and drag QSO-LOG to Applications. The app is not signed by
+Download `QSO-LOG-3.2-macos-arm64.dmg` (Apple silicon) or `-macos-x64.dmg` (Intel) from the
+[release page](../../releases/tag/desktop-v3.2), open it and drag QSO-LOG to Applications. The app is not signed by
 Apple: on the first start go to System Settings → Privacy & Security and click "Open Anyway".
 
 ### Windows
 
-Download `QSO-LOG-3.1-windows-x64.zip` from the [release page](../../releases/tag/desktop-v3.1), unpack the
+Download `QSO-LOG-3.2-windows-x64.zip` from the [release page](../../releases/tag/desktop-v3.2), unpack the
 whole archive and run `QSO-LOG.exe` (Java is included). If SmartScreen warns, click "More info" → "Run anyway".
 
 ### Linux
 
-Download `QSO-LOG-3.1-linux-amd64.deb` from the [release page](../../releases/tag/desktop-v3.1) and install it:
+Download `QSO-LOG-3.2-linux-amd64.deb` from the [release page](../../releases/tag/desktop-v3.2) and install it:
 
 ```bash
-sudo apt install ./QSO-LOG-3.1-linux-amd64.deb
+sudo apt install ./QSO-LOG-3.2-linux-amd64.deb
 ```
 
 ## Where the data is kept

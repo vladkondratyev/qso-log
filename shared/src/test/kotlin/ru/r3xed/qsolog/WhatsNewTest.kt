@@ -26,13 +26,15 @@ class WhatsNewTest {
 
     @Test
     fun computerAndPhonePoints() {
-        // 3.1: the divider on the computer, the tablet and the dense log on the phone.
+        // 3.2: the live CW line on both; the sync crash on the phone, the dashboard menu on the computer.
         I18n.chosen = Lang.RU
         try {
-            assertTrue(WhatsNew.items(desktop = true).first().startsWith("Фото в старой связи"))
-            assertTrue(WhatsNew.items(desktop = true).any { "двойной щелчок" in it })
-            assertTrue(WhatsNew.items(desktop = false).any { "Планшет" in it })
-            assertTrue(WhatsNew.items(desktop = true).none { "Плотный журнал" in it })
+            assertTrue(WhatsNew.items(desktop = true).first().startsWith("Живая передача CW"))
+            assertTrue(WhatsNew.items(desktop = false).first().startsWith("Живая передача CW"))
+            assertTrue(WhatsNew.items(desktop = false).any { "синхронизирует настройки" in it })
+            assertTrue(WhatsNew.items(desktop = true).none { "синхронизирует настройки" in it })
+            assertTrue(WhatsNew.items(desktop = true).any { "Дашборд" in it })
+            assertTrue(WhatsNew.items(desktop = false).none { "Дашборд" in it })
         } finally {
             I18n.chosen = Lang.SYSTEM
         }

@@ -51,6 +51,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.utf16CodePoint
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.MenuBar
@@ -91,7 +92,7 @@ private fun shortcut(key: Key) = KeyShortcut(key, meta = IS_MAC, ctrl = !IS_MAC)
 
 /** Actions of the menu bar: their first key is the menu item's shortcut (see [menuShortcut]). */
 private val MENU_ACTIONS = setOf(
-    KeyAction.NEW_QSO, KeyAction.DASHBOARD, KeyAction.MAP, KeyAction.HISTORY, KeyAction.SETTINGS,
+    KeyAction.NEW_QSO, KeyAction.MAP, KeyAction.HISTORY, KeyAction.SETTINGS,
     KeyAction.DX_CLUSTER, KeyAction.PROPAGATION, KeyAction.AWARDS, KeyAction.REFERENCE, KeyAction.ONLINE_LOGS, KeyAction.LOTW_SYNC,
     KeyAction.IMPORT_ADIF, KeyAction.SELECT_PART, KeyAction.BACKUP, KeyAction.LOG_VIEW, KeyAction.NEXT_STATION,
 )
@@ -178,6 +179,19 @@ fun main() {
                     if (ru.r3xed.qsolog.morse.MorseKeyBus.key(id, down, repeat)) return@Window true
                     // The card in CW with the hand keyer on: the paddle keys key the radio.
                     if (state.cwHandKey(id, down, repeat)) return@Window true
+                }
+                // The live line of the telegraph is open: letters, digits and Space go on the air before the card sees
+                // them (Space and Enter are its own keys there); Backspace takes back a waiting letter. The character
+                // comes with the key press; the "typed" event after it is swallowed, so no field gets it as well.
+                if (state.cwLiveOpen && !e.isCtrlPressed && !e.isMetaPressed && !e.isAltPressed) {
+                    val ch = e.utf16CodePoint
+                    val printable = ch > 0 && ch != 0xFFFF && !Character.isISOControl(ch)
+                    when {
+                        e.type == KeyEventType.KeyDown && e.key == Key.Backspace -> if (state.cwLiveKey(null, backspace = true)) return@Window true
+                        e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.NumPadEnter) -> return@Window true
+                        e.type == KeyEventType.KeyDown && printable -> if (state.cwLiveKey(ch.toChar(), backspace = false)) return@Window true
+                        e.type != KeyEventType.KeyDown && e.type != KeyEventType.KeyUp && printable && state.cwActive -> return@Window true
+                    }
                 }
                 // The keys are the user's (Настройки → Дополнительные настройки → Клавиши); the defaults are those of KeyAction.
                 val mod = if (IS_MAC) e.isMetaPressed else e.isCtrlPressed
@@ -350,7 +364,8 @@ fun main() {
                         }
                     }
                     Separator()
-                    Item(tr("Дашборд"), shortcut = menuShortcut(KeyAction.DASHBOARD), onClick = state::dashboardOrDelete)
+                    // No shortcut here: Ctrl+D (⌘D) deletes the cursor's row in the log, the menu always opens the dashboard (GitHub #14).
+                    Item(tr("Дашборд"), onClick = state::openDashboard)
                     Item(tr("Дипломы"), shortcut = menuShortcut(KeyAction.AWARDS), onClick = { state.outsideCard(state::openAwards) })
                     Item(tr("Прохождение"), shortcut = menuShortcut(KeyAction.PROPAGATION), onClick = { state.outsideCard(state::openPropagation) })
                     Item(tr("Карта QSO"), shortcut = menuShortcut(KeyAction.MAP), onClick = state::openMap)

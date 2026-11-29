@@ -131,7 +131,9 @@ enum class KeyAction(val scope: KeyScope, vararg defaults: Chord) {
     CW_8(KeyScope.CW, c("F8")),
     CW_STOP(KeyScope.CW, c("Esc")),
     CW_FASTER(KeyScope.CW, c("PgUp"), c("Up", alt = true)),
-    CW_SLOWER(KeyScope.CW, c("PgDn"), c("Down", alt = true));
+    CW_SLOWER(KeyScope.CW, c("PgDn"), c("Down", alt = true)),
+    /** The live line (GitHub #13): Ctrl+K is the contest mode and, on the phone, Ctrl is a paddle — so Alt+K. */
+    CW_LIVE(KeyScope.CW, c("K", alt = true));
 
     val defaults: List<Chord> = defaults.toList()
 
@@ -191,6 +193,7 @@ enum class KeyAction(val scope: KeyScope, vararg defaults: Chord) {
             CW_STOP -> tr("остановить передачу")
             CW_FASTER -> tr("скорость передачи +2 WPM")
             CW_SLOWER -> tr("скорость передачи −2 WPM")
+            CW_LIVE -> tr("живая передача: набранное сразу уходит в эфир")
             else -> tr("передать сообщение %s", cwMessage + 1)
         }
 }

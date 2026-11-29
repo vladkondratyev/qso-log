@@ -38,9 +38,13 @@ class CwDaemon(
     @Volatile private var last = 0
     private var fallback: java.util.concurrent.ScheduledFuture<*>? = null
 
-    override fun send(text: String) {
-        val t = clean(text)
-        if (t.isBlank()) return
+    override fun send(text: String) = post(clean(text))
+
+    /** Live typing: the characters as they come, a lone space too (cwdaemon keeps its own queue, nothing to take back). */
+    override fun type(text: String) = post(text.uppercase().filter { it == ' ' || (it !in "+-~" && MorseCode.code(it) != null) }, blankOk = true)
+
+    private fun post(t: String, blankOk: Boolean = false) {
+        if (t.isEmpty() || (t.isBlank() && !blankOk)) return
         worker.execute {
             try {
                 val s = open()

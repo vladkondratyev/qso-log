@@ -201,6 +201,18 @@ interface CwSender {
 
     /** Keys the radio by hand (a straight key or a paddle keyer here); false when this sender cannot — it takes only text. */
     fun hand(down: Boolean): Boolean = false
+
+    /**
+     * Live typing (GitHub #13): [text] typed in the live line goes out after what is waiting, a space too (the pause
+     * between words). PTT holds between the letters as after keying by hand.
+     */
+    fun type(text: String) = send(text)
+
+    /** Backspace in the live line: the last [n] typed characters not sent yet are dropped; how many were. */
+    fun untype(n: Int): Int = 0
+
+    /** Typed characters not sent yet (the one going out counts); 0 when this sender cannot tell. */
+    fun typedWaiting(): Int = 0
 }
 
 /**
@@ -213,6 +225,9 @@ class MirroredSender(val main: CwSender, private val mirror: CwSender) : CwSende
         set(v) { main.wpm = v; mirror.wpm = v }
 
     override fun send(text: String) { main.send(text); mirror.send(text) }
+    override fun type(text: String) { main.type(text); mirror.type(text) }
+    override fun untype(n: Int): Int = main.untype(n).also { mirror.untype(it) }
+    override fun typedWaiting(): Int = main.typedWaiting()
     override fun stop() { main.stop(); mirror.stop() }
     override fun close() { main.close(); mirror.close() }
 }
@@ -242,7 +257,12 @@ class CwKeyer(
     /** A line about how exactly each message was keyed (lateness of the switching, time the port took), for a log file. */
     private val onTiming: (String) -> Unit = {},
 ) : CwSender {
-    private val queue = java.util.concurrent.LinkedBlockingDeque<String>()
+    /** A message, or one character typed in the live line ([live]: PTT holds after it, Backspace may take it back). */
+    private class Item(val text: String, val live: Boolean)
+
+    private val queue = java.util.concurrent.LinkedBlockingDeque<Item>()
+    /** The item being sent now. */
+    @Volatile private var current: Item? = null
     @Volatile private var abort = false
     @Volatile private var running = true
     private var line: KeyLine? = null
@@ -292,8 +312,29 @@ class CwKeyer(
     override fun send(text: String) {
         if (text.isBlank()) return
         abort = false
-        queue.add(text)
+        queue.add(Item(text, false))
     }
+
+    override fun type(text: String) {
+        abort = false
+        for (ch in text) {
+            if (ch.isWhitespace()) queue.add(Item(" ", true))
+            else if (MorseCode.code(ch) != null) queue.add(Item(ch.uppercaseChar().toString(), true))
+        }
+    }
+
+    override fun untype(n: Int): Int {
+        var k = 0
+        while (k < n) {
+            val last = queue.peekLast() ?: break
+            // The keying thread may have just taken it: then it is out, and so is everything before it.
+            if (!last.live || !queue.removeLastOccurrence(last)) break
+            k++
+        }
+        return k
+    }
+
+    override fun typedWaiting(): Int = queue.count { it.live } + (if (current?.live == true) 1 else 0)
 
     override fun stop() {
         queue.clear()
@@ -309,8 +350,8 @@ class CwKeyer(
     private fun loop() {
         try {
             while (running) {
-                val text = queue.poll(if (pttOn) 20 else 500, TimeUnit.MILLISECONDS)
-                if (text == null) {
+                val item = queue.poll(if (pttOn) 20 else 500, TimeUnit.MILLISECONDS)
+                if (item == null) {
                     // Nothing more to send for a while (and no key held): the radio goes back to receive.
                     if (pttOn && !handDown && System.currentTimeMillis() - lastKeyAt > HAND_HANG_MS) {
                         runCatching { synchronized(lineLock) { line }?.ptt(false) }
@@ -321,12 +362,15 @@ class CwKeyer(
                 abort = false
                 try {
                     sending = true
+                    current = item
                     val l = line()
-                    play(l, text)
+                    play(l, item.text, item.live)
+                    current = null
                     sending = false
                     onState(CwState.Idle)
                     // The message is out: PTT lets the radio go after its tail, unless the next one comes in time.
-                    if (usePtt && pttOn && !handDown) {
+                    // A typed letter: PTT hangs as after keying by hand (the wait above lets it go), the next letter may be slow.
+                    if (usePtt && pttOn && !handDown && !item.live) {
                         val next = if (pttTailMs > 0) queue.poll(pttTailMs.toLong(), TimeUnit.MILLISECONDS) else queue.poll()
                         if (next != null) queue.offerFirst(next)
                         else if (!handDown) {
@@ -338,6 +382,7 @@ class CwKeyer(
                     break
                 } catch (e: Exception) {
                     sending = false
+                    current = null
                     synchronized(lineLock) {
                         runCatching { line?.close() }
                         line = null
@@ -378,7 +423,9 @@ class CwKeyer(
         runCatching { onTiming(line) }
     }
 
-    private fun play(l: KeyLine, text: String) {
+    private fun play(l: KeyLine, text: String, live: Boolean = false) {
+        // A space typed while the radio is on receive: no need to switch it over for a pause.
+        if (text.isBlank() && usePtt && !pttOn) return
         lateNs.clear()
         callNs.clear()
         var t = System.nanoTime()
@@ -410,7 +457,7 @@ class CwKeyer(
                 t += 3 * dot()
             }
             waitUntil(t)
-            report(text)
+            if (!live) report(text)
         } finally {
             key(l, false)
             // A stopped message lets the radio go at once; otherwise PTT hangs a moment for the next letters.

@@ -3515,6 +3515,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         } else CwKeyer({ catAndroid.openKeyLine(c) }, onState, c.wpm, c.ptt, onKey, c.pttLeadMs, c.pttTailMs)
         keyer = k
         closeCwHand(keepTape = true)
+        // The letters waiting were the old keyer's.
+        if (cwLiveOpen) { cwLiveLine.clear(); cwLiveText = "" }
     }
 
     /** The speaker's beep of the telegraph; null when switched off. */
@@ -3670,7 +3672,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun cwKey(c: Chord?): Boolean {
         if (!cwActive || c == null) return false
         when {
+            // Esc with the live line open: the sending stops, the waiting letters go, the line closes.
+            KeyMap.hit(KeyAction.CW_STOP, c) && cwLiveOpen -> closeCwLive(stop = true)
             KeyMap.hit(KeyAction.CW_STOP, c) -> if (cwSending) stopCw() else return false
+            KeyMap.hit(KeyAction.CW_LIVE, c) -> toggleCwLive()
             KeyMap.hit(KeyAction.CW_FASTER, c) -> changeCwSpeed(2)
             KeyMap.hit(KeyAction.CW_SLOWER, c) -> changeCwSpeed(-2)
             else -> {
@@ -3678,6 +3683,51 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 sendCw(a.cwMessage)
             }
         }
+        return true
+    }
+
+    // ---------- the live line: typed letters go on the air at once (GitHub #13) ----------
+
+    private val cwLiveLine = ru.r3xed.qsolog.cw.CwLiveLine { keyer }
+
+    /** The live line is open under the CW bar. */
+    var cwLiveOpen by mutableStateOf(false); private set
+
+    /** The line as shown; its first [cwLiveSent] characters are on the air. */
+    var cwLiveText by mutableStateOf(""); private set
+
+    fun cwLiveSent(): Int = cwLiveLine.sent()
+
+    fun openCwLive() {
+        if (!cwActive) return
+        if (keyer == null) return say(tr("Телеграф выключен: включите его в настройках"))
+        cwLiveOpen = true
+    }
+
+    /** The line closes; [stop] (Esc, the stop button) also cuts what is going out, otherwise only the typed letters waiting go. */
+    fun closeCwLive(stop: Boolean = false) {
+        if (stop) stopCw()
+        cwLiveLine.clear()
+        cwLiveText = ""
+        cwLiveOpen = false
+    }
+
+    fun toggleCwLive() = if (cwLiveOpen) closeCwLive() else openCwLive()
+
+    /** The screen keyboard's field changed. */
+    fun cwLiveInput(new: String) {
+        cwLiveLine.input(new)
+        cwLiveText = cwLiveLine.text
+    }
+
+    /**
+     * A key of an external keyboard while the live line is open: a character goes out, Backspace takes the last waiting
+     * one back. True when it was taken.
+     */
+    fun cwLiveKey(ch: Char?, backspace: Boolean): Boolean {
+        if (!cwLiveOpen || !cwActive) return false
+        if (backspace) cwLiveLine.back() else if (ch != null) cwLiveLine.key(ch) else return false
+        cwLiveText = cwLiveLine.text
         return true
     }
 
