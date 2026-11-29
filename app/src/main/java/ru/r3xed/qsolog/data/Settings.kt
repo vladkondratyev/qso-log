@@ -23,6 +23,34 @@ class Settings(context: Context) {
         context.getSharedPreferences("secret_fallback", Context.MODE_PRIVATE)
     }
 
+    // Typed reads that survive a value kept as text: before 3.2 the settings sync wrote a key it did not know as text
+    // ("compact_log" from the computer, "log_pane_fraction" from another phone), and getBoolean on it closed the app at
+    // every start (ClassCastException). Such a value is read from its text and kept in its type from then on.
+    private fun bool(k: String, def: Boolean): Boolean = try { prefs.getBoolean(k, def) } catch (e: ClassCastException) {
+        val v = prefs.all[k]?.toString()?.trim()
+        val b = if (v.equals("true", true)) true else if (v.equals("false", true)) false else def
+        prefs.edit().putBoolean(k, b).apply()
+        b
+    }
+
+    private fun int(k: String, def: Int): Int = try { prefs.getInt(k, def) } catch (e: ClassCastException) {
+        val n = prefs.all[k]?.toString()?.trim()?.let { it.toIntOrNull() ?: it.toDoubleOrNull()?.toInt() } ?: def
+        prefs.edit().putInt(k, n).apply()
+        n
+    }
+
+    private fun long(k: String, def: Long): Long = try { prefs.getLong(k, def) } catch (e: ClassCastException) {
+        val n = prefs.all[k]?.toString()?.trim()?.toLongOrNull() ?: def
+        prefs.edit().putLong(k, n).apply()
+        n
+    }
+
+    private fun float(k: String, def: Float): Float = try { prefs.getFloat(k, def) } catch (e: ClassCastException) {
+        val n = prefs.all[k]?.toString()?.trim()?.toFloatOrNull() ?: def
+        prefs.edit().putFloat(k, n).apply()
+        n
+    }
+
     /** The settings without the passwords: quick, from the plain file. The passwords come from [loadSecrets]. */
     /** Plain text settings of 2.9.1 (filters, backups, activation, cluster alerts): one key each. */
     fun text(key: String, def: String = ""): String = prefs.getString(key, def) ?: def
@@ -113,39 +141,39 @@ class Settings(context: Context) {
         set(v) = prefs.edit().putString("language", v).apply()
     /** Time of a new contact: when the card was opened (false) or when it is saved (true). */
     var timeOnSave: Boolean
-        get() = prefs.getBoolean("time_on_save", false)
+        get() = bool("time_on_save", false)
         set(v) = prefs.edit().putBoolean("time_on_save", v).apply()
     /** The screen stays on while the app is open. */
     var keepScreenOn: Boolean
-        get() = prefs.getBoolean("keep_screen_on", false)
+        get() = bool("keep_screen_on", false)
         set(v) = prefs.edit().putBoolean("keep_screen_on", v).apply()
     /** How long a finger rests on the app's keypad before it moves the cursor, ms. */
     var keypadHoldMs: Int
-        get() = prefs.getInt("keypad_hold_ms", 400)
+        get() = int("keypad_hold_ms", 400)
         set(v) = prefs.edit().putInt("keypad_hold_ms", v).apply()
     var hamqthEnabled: Boolean
-        get() = prefs.getBoolean("hamqth_enabled", true)
+        get() = bool("hamqth_enabled", true)
         set(v) = prefs.edit().putBoolean("hamqth_enabled", v).apply()
     /** A station worked before fills the card from its latest contact in the log instead of the callbooks. */
     var infoFromLog: Boolean
-        get() = prefs.getBoolean("info_from_log", false)
+        get() = bool("info_from_log", false)
         set(v) = prefs.edit().putBoolean("info_from_log", v).apply()
     /** "Только имя": the callbooks' name goes into the card without the patronymic and the surname. */
     var nameOnly: Boolean
-        get() = prefs.getBoolean("name_only", false)
+        get() = bool("name_only", false)
         set(v) = prefs.edit().putBoolean("name_only", v).apply()
     /** "Масштаб интерфейса" in percent: 100, 70 or 50 (UiScale.PHONE). */
     var uiScale: Int
-        get() = prefs.getInt("ui_scale", 100)
+        get() = int("ui_scale", 100)
         set(v) = prefs.edit().putInt("ui_scale", v).apply()
     /** Last ЕРМАК / Cabrillo export: format name, CONTEST code, CATEGORY-OPERATOR. */
     /** ADIF export encoding: UTF-8 (most programs and sites) or Windows-1251 (LogHX, UR5EQF). */
     /** Stations looked up but not logged are kept in the search history (off until switched on). */
     var searchHistory: Boolean
-        get() = prefs.getBoolean("search_history", false)
+        get() = bool("search_history", false)
         set(v) = prefs.edit().putBoolean("search_history", v).apply()
     var adifUtf8: Boolean
-        get() = prefs.getBoolean("adif_utf8", true)
+        get() = bool("adif_utf8", true)
         set(v) = prefs.edit().putBoolean("adif_utf8", v).apply()
     var contestFormat: String
         get() = prefs.getString("contest_format", "ERMAK") ?: "ERMAK"
@@ -170,12 +198,12 @@ class Settings(context: Context) {
         set(v) = prefs.edit().putString("custom_theme", v).apply()
     /** The contrast outline of the input field with the cursor. */
     var focusRing: Boolean
-        get() = prefs.getBoolean("focus_ring", false)
+        get() = bool("focus_ring", false)
         set(v) = prefs.edit().putBoolean("focus_ring", v).apply()
     /** App starts so far; the "hold to record" hint under the add button shows only on the first few. */
     /** The first-start setup has been shown (finished or put off). */
     var welcomeDone: Boolean
-        get() = prefs.getBoolean("welcome_done", false)
+        get() = bool("welcome_done", false)
         set(v) = prefs.edit().putBoolean("welcome_done", v).apply()
     /** The version whose "Что нового" has been shown; empty — none yet. */
     var whatsNewSeen: String
@@ -183,23 +211,23 @@ class Settings(context: Context) {
         set(v) = prefs.edit().putString("whats_new_seen", v).apply()
     /** A newer version is looked for at every start (on since 2.7). */
     var autoUpdateCheck: Boolean
-        get() = prefs.getBoolean("auto_update_check", true)
+        get() = bool("auto_update_check", true)
         set(v) = prefs.edit().putBoolean("auto_update_check", v).apply()
     /** The version whose "Доступна версия" window was closed: it is not offered again at start. */
     var updateDismissed: String
         get() = prefs.getString("update_dismissed", "") ?: ""
         set(v) = prefs.edit().putString("update_dismissed", v).apply()
     var launchCount: Int
-        get() = prefs.getInt("launch_count", 0)
+        get() = int("launch_count", 0)
         set(v) = prefs.edit().putInt("launch_count", v).apply()
     /** Contest mode: the number the next contest contact sends (its STX_STRING). */
     var contestSerial: Int
-        get() = prefs.getInt("contest_serial", 1)
+        get() = int("contest_serial", 1)
         set(v) = prefs.edit().putInt("contest_serial", v).apply()
 
     /** Contest mode: send the same code with every contact (a region, a zone: "MO69", "16") instead of a serial. */
     var contestSentFixed: Boolean
-        get() = prefs.getBoolean("contest_sent_fixed", false)
+        get() = bool("contest_sent_fixed", false)
         set(v) = prefs.edit().putBoolean("contest_sent_fixed", v).apply()
     var contestSentText: String
         get() = prefs.getString("contest_sent_text", "") ?: ""
@@ -213,7 +241,7 @@ class Settings(context: Context) {
         get() = prefs.getString("sheet_since", "") ?: ""
         set(v) = prefs.edit().putString("sheet_since", v).apply()
     var sheetLastPush: Long
-        get() = prefs.getLong("sheet_last_push", 0)
+        get() = long("sheet_last_push", 0)
         set(v) = prefs.edit().putLong("sheet_last_push", v).apply()
     var sheetStatus: String
         get() = prefs.getString("sheet_status", "") ?: ""
@@ -225,12 +253,12 @@ class Settings(context: Context) {
      */
     var keypad: KeypadMode
         get() = prefs.getString("keypad", null)?.let { v -> KeypadMode.entries.firstOrNull { it.name == v } }
-            ?: if (prefs.getBoolean("contest_keypad", true)) KeypadMode.NORMAL else KeypadMode.OFF
+            ?: if (bool("contest_keypad", true)) KeypadMode.NORMAL else KeypadMode.OFF
         set(v) = prefs.edit().putString("keypad", v.name).apply()
 
     /** Contest mode: the QTH locators are exchanged too (VHF contests): two more fields in the card. */
     var contestGrids: Boolean
-        get() = prefs.getBoolean("contest_grids", false)
+        get() = bool("contest_grids", false)
         set(v) = prefs.edit().putBoolean("contest_grids", v).apply()
     /** The locator the contest card sends, when it differs from the station's (a portable QTH); empty — the station's. */
     var contestMyLocator: String
@@ -239,19 +267,19 @@ class Settings(context: Context) {
 
     /** Contest card: the RST fields are shown (else folded into one line). */
     var contestRstShown: Boolean
-        get() = prefs.getBoolean("contest_rst_shown", true)
+        get() = bool("contest_rst_shown", true)
         set(v) = prefs.edit().putBoolean("contest_rst_shown", v).apply()
     /** «Плотный журнал»: one line a contact in the log. */
     var compactLog: Boolean
-        get() = prefs.getBoolean("compact_log", false)
+        get() = bool("compact_log", false)
         set(v) = prefs.edit().putBoolean("compact_log", v).apply()
     /** Contest card: the participants list is open. */
     var contestParticipants: Boolean
-        get() = prefs.getBoolean("contest_participants", false)
+        get() = bool("contest_participants", false)
         set(v) = prefs.edit().putBoolean("contest_participants", v).apply()
     /** Wide screen (tablet across): the log's share of the width beside the card, 0.25–0.7. */
     var logPaneFraction: Float
-        get() = prefs.getFloat("log_pane_fraction", 0.42f).coerceIn(0.25f, 0.7f)
+        get() = float("log_pane_fraction", 0.42f).coerceIn(0.25f, 0.7f)
         set(v) = prefs.edit().putFloat("log_pane_fraction", v.coerceIn(0.25f, 0.7f)).apply()
     /** CAT: the transceiver's frequency, mode and S-meter (see ru.r3xed.qsolog.cat). */
     var cat: ru.r3xed.qsolog.cat.CatConfig
@@ -301,16 +329,16 @@ class Settings(context: Context) {
         set(v) = prefs.edit().putString("start_apps", v).apply()
     /** After starting them, QSO-LOG comes back to the front at once; off: the last started app stays in front. */
     var startAppsReturn: Boolean
-        get() = prefs.getBoolean("start_apps_return", true)
+        get() = bool("start_apps_return", true)
         set(v) = prefs.edit().putBoolean("start_apps_return", v).apply()
     // ---------- the settings through a Google Table of their own (see ru.r3xed.qsolog.data.SettingsSync) ----------
 
     var settingsSyncOn: Boolean
-        get() = prefs.getBoolean("settings_sync_on", false)
+        get() = bool("settings_sync_on", false)
         set(v) = prefs.edit().putBoolean("settings_sync_on", v).apply()
     /** The accounts of outside services go to the table too (they are then kept in the cloud). */
     var settingsSyncCreds: Boolean
-        get() = prefs.getBoolean("settings_sync_creds", false)
+        get() = bool("settings_sync_creds", false)
         set(v) = prefs.edit().putBoolean("settings_sync_creds", v).apply()
     var settingsSyncUrl: String
         get() = prefs.getString("settings_sync_url", "") ?: ""
@@ -354,6 +382,7 @@ class Settings(context: Context) {
                 k in BOOL_KEYS || existing[k] is Boolean -> e.putBoolean(k, v.toBoolean())
                 k in INT_KEYS || existing[k] is Int -> v.toIntOrNull()?.let { e.putInt(k, it) }
                 existing[k] is Long -> v.toLongOrNull()?.let { e.putLong(k, it) }
+                k in FLOAT_KEYS || existing[k] is Float -> v.toFloatOrNull()?.let { e.putFloat(k, it) }
                 k in SET_KEYS || existing[k] is Set<*> -> e.putStringSet(k, v.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet())
                 else -> e.putString(k, v)
             }
@@ -366,8 +395,10 @@ class Settings(context: Context) {
         val BOOL_KEYS = setOf(
             "adif_utf8", "auto_update_check", "contest_grids", "contest_keypad", "contest_rst_shown", "contest_sent_fixed",
             "focus_ring", "hamqth_enabled", "info_from_log", "keep_screen_on", "name_only", "search_history", "time_on_save",
+            "compact_log", "contest_participants",
         )
         val INT_KEYS = setOf("cat_tune_step", "keypad_hold_ms")
+        val FLOAT_KEYS = setOf("log_pane_fraction")
         val SET_KEYS = setOf("enabled_bands", "enabled_modes")
     }
 
@@ -377,7 +408,7 @@ class Settings(context: Context) {
         set(v) = prefs.edit().putString("cat_band_memory", v).apply()
     /** The tuning step of the transceiver panel, Hz. */
     var tuneStep: Int
-        get() = prefs.getInt("cat_tune_step", 100)
+        get() = int("cat_tune_step", 100)
         set(v) = prefs.edit().putInt("cat_tune_step", v).apply()
 }
 

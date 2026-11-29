@@ -72,7 +72,7 @@ object KeyHints {
                         val a = KeyAction.entries.first { it.cwMessage == i }
                         msgs.getOrNull(i)?.takeIf { it.isNotBlank() }?.let { k(a, it) }
                     }.toTypedArray(),
-                    k(KeyAction.CW_STOP), k(KeyAction.CW_FASTER), k(KeyAction.CW_SLOWER),
+                    k(KeyAction.CW_STOP), k(KeyAction.CW_FASTER), k(KeyAction.CW_SLOWER), k(KeyAction.CW_LIVE),
                 ))
             },
             Section(tr("История поиска"), listOfNotNull(

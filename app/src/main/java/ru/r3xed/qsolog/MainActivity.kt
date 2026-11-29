@@ -112,6 +112,16 @@ class MainActivity : ComponentActivity() {
         val physical = !soft && event.deviceId != KeyCharacterMap.VIRTUAL_KEYBOARD
         // The card in CW with the hand keyer on: the external keyboard's paddle keys key the radio.
         if (!soft && vm.cwHandKey(event.keyCode.toString(), event.action == KeyEvent.ACTION_DOWN, event.repeatCount > 0)) return true
+        // The live line of the telegraph is open: the external keyboard's letters, digits and Space go on the air
+        // (before the card sees them: Space and Enter are its own keys there); Backspace takes back a waiting letter.
+        if (!soft && vm.cwLiveOpen && event.action == KeyEvent.ACTION_DOWN && !event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed) {
+            val u = event.unicodeChar
+            when {
+                event.keyCode == KeyEvent.KEYCODE_DEL -> if (vm.cwLiveKey(null, backspace = true)) return true
+                event.keyCode == KeyEvent.KEYCODE_ENTER || event.keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER -> return true
+                u != 0 && !Character.isISOControl(u) -> if (vm.cwLiveKey(u.toChar(), backspace = false)) return true
+            }
+        }
         // Typing on a keyboard whose attachment the system did not report: switch to the text fields all the same.
         if (physical && event.action == KeyEvent.ACTION_DOWN && vm.keypadShown && event.isPrintingKey &&
             (vm.screen == Screen.Edit || vm.screen == Screen.Contest)) vm.hardKeyboard = true
