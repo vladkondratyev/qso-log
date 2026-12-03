@@ -71,7 +71,6 @@ internal val EN_3_3: Map<String, String> = mapOf(
     "Вместо полоски — шкала со стрелкой, как на передней панели трансивера: S1–S9 и +20…+60 дБ на приёме, мощность на передаче. То же — в меню «Вид»." to "A dial with a needle instead of the bar, as on a radio's front panel: S1–S9 and +20…+60 dB on receive, power on transmit. Also in the «View» menu.",
     "Отдельные окна: карточка QSO и DX-кластер" to "Separate windows: QSO card and DX cluster",
     "Карточка QSO и DX-кластер открываются в своих окнах: их можно разложить по экрану или по двум мониторам, журнал остаётся в главном окне. В кластере кнопка «По трансиверу» показывает споты диапазона и вида, на котором стоит трансивер (CAT)." to "The QSO card and the DX cluster open in windows of their own, to arrange on the screen or two monitors; the log stays in the main window. In the cluster «By the radio» shows the spots of the band and mode the radio is on (CAT).",
-    "Подтверждения: сводка…" to "Confirmations: summary…",
     "Добавить QSO" to "Add QSO",
     "QSO с %s" to "QSO with %s",
     "Пульт трансивера" to "Transceiver panel",

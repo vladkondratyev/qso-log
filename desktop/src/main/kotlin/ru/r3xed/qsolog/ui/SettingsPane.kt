@@ -160,6 +160,7 @@ fun SettingsPane(
                 SettingsPage.MAIN -> {
                     // Each block opens on its own; the header sums up what is set. A first start opens what must be filled.
                     val many = vm.stations.size > 1
+                    Section(tr("Станция"))
                     SettingsBlock(
                         if (many) tr("Мои станции") else tr("Моя станция"),
                         (if (many) tr("станций: %s", vm.stations.size) + " · " + tr("в работе: ") else "") +
@@ -194,6 +195,7 @@ fun SettingsPane(
                         ActivationSettings(vm)
                     }
 
+                    Section(tr("Работа в эфире"))
                     SettingsBlock(
                         tr("Ввод связи"),
                         if (vm.timeOnSave) tr("время — при сохранении") else tr("время — при открытии карточки"),
@@ -228,9 +230,7 @@ fun SettingsPane(
                         Note(tr("Если у записи диапазон или вид, который здесь выключен, кнопка для него в её карточке всё равно видна."))
                     }
 
-                    PageRow(tr("Оборудование и программы"), hardwareSummary(vm), Icons.Filled.Router, alert = catAlert(vm)) { vm.settingsPage = SettingsPage.HARDWARE }
-                    PageRow(tr("Справочники и онлайн-журналы"), sourcesSummary(vm), Icons.Filled.TravelExplore, alert = sourcesAlert(vm)) { vm.settingsPage = SettingsPage.SOURCES }
-
+                    Section(tr("Журнал и программа"))
                     SettingsBlock(
                         tr("Журнал связей"),
                         (if (vm.sheetUrl.isNotBlank()) tr("синхронизация Google: вкл.") else tr("синхронизация Google: выкл.")) + " · " + tr("записей: %s", vm.total),
@@ -336,6 +336,10 @@ fun SettingsPane(
                         KeysSettings(vm)
                     }
 
+                    Section(tr("Подключения"))
+                    PageRow(tr("Оборудование и программы"), hardwareSummary(vm), Icons.Filled.Router, alert = catAlert(vm)) { vm.settingsPage = SettingsPage.HARDWARE }
+                    PageRow(tr("Справочники и онлайн-журналы"), sourcesSummary(vm), Icons.Filled.TravelExplore, alert = sourcesAlert(vm)) { vm.settingsPage = SettingsPage.SOURCES }
+
                     // About: version, tap to open the project page.
                             Column(
                         Modifier.fillMaxWidth().padding(top = 28.dp)
@@ -380,7 +384,7 @@ fun SettingsPane(
                         DigiSettings(vm)
                     }
 
-                    SettingsBlock(tr("Телеграф (CW) — DTR/RTS или cwdaemon"), cwSummary(vm)) {
+                    SettingsBlock(tr("Телеграф (CW) — ключ, TCI, cwdaemon"), cwSummary(vm)) {
                         CwSettings(vm)
                     }
 
