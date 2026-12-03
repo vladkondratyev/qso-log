@@ -4,6 +4,8 @@ import kotlinx.coroutines.launch
 
 import androidx.compose.runtime.rememberCoroutineScope
 
+import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Star
 
 import androidx.compose.ui.input.pointer.isShiftPressed
@@ -208,6 +210,16 @@ fun LogPane(state: AppState, shortcut: String, onExportSelected: () -> Unit, mod
                             onClick = { menu = false; state.syncSheet() },
                         )
                     }
+                    DropdownMenuItem(
+                        text = { Text(tr("Обмен по Wi-Fi…"), fontSize = 17.sp) },
+                        leadingIcon = { Icon(Icons.Filled.Wifi, null) },
+                        onClick = { menu = false; state.showLanSync = true },
+                    )
+                    DropdownMenuItem(
+                        text = { Text(tr("Подтверждения QSO…"), fontSize = 17.sp) },
+                        leadingIcon = { Icon(Icons.Filled.Verified, null) },
+                        onClick = { menu = false; state.showConfirmations = true },
+                    )
                     HorizontalDivider()
                     DropdownMenuItem(
                         text = { Text(tr("Справка и калькуляторы"), fontSize = 17.sp) },

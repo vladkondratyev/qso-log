@@ -35,7 +35,8 @@ private val SPIN_NS: Long = if (System.getProperty("os.name").orEmpty().startsWi
 enum class CwLine { DTR, RTS }
 
 /** How the key is closed: a line of a USB adapter right here, or cwdaemon on another computer over the network. */
-enum class CwVia { SERIAL, CWDAEMON }
+/** How the messages go: a line of an adapter, cwdaemon over UDP, or the SDR itself through TCI (see [ru.r3xed.qsolog.cat.TciCw]). */
+enum class CwVia { SERIAL, CWDAEMON, TCI }
 
 /**
  * Telegraph from the log: the messages F1–F8 sent by switching [line] of the adapter [device]. On a CP2102 the TTL pins
@@ -59,6 +60,10 @@ data class CwConfig(
     val keyMode: CwKeyMode = CwKeyMode.OFF,
     /** The device's speaker beeps along with what is sent (self-monitoring), when the radio's own sidetone is not heard. */
     val sidetone: Boolean = true,
+    /** Loudness of that beep, 0–100 % of full scale: its own, apart from the system mixer (GitHub #15). 50 — as before 3.3. */
+    val sidetoneVolume: Int = 50,
+    /** Pitch of that beep, Hz. */
+    val sidetoneHz: Int = 700,
     /** The key on the app's own keypad (the phone): a straight key or paddles under F1–F8; OFF — none. */
     val screenKey: CwKeyMode = CwKeyMode.OFF,
     /** The messages F1–F8 of the contest mode; [messages] are the everyday ones. */
@@ -83,6 +88,7 @@ data class CwConfig(
     fun toMap(): Map<String, String> = mapOf(
         "cw_enabled" to enabled.toString(), "cw_via" to via.name, "cw_daemon" to daemon, "cw_device" to device, "cw_line" to line.name, "cw_invert" to invert.toString(),
         "cw_ptt" to ptt.toString(), "cw_wpm" to wpm.toString(), "cw_key_mode" to keyMode.name, "cw_sidetone" to sidetone.toString(),
+        "cw_sidetone_volume" to sidetoneVolume.toString(), "cw_sidetone_hz" to sidetoneHz.toString(),
         "cw_screen_key" to screenKey.name, "cw_ptt_lead" to pttLeadMs.toString(), "cw_ptt_tail" to pttTailMs.toString(),
         "cw_ptt_device" to pttDevice, "cw_ptt_line" to pttLine.name,
     ) + messages.mapIndexed { i, m -> "cw_msg${i + 1}" to m } + contestMessages.mapIndexed { i, m -> "cw_cmsg${i + 1}" to m }
@@ -102,6 +108,8 @@ data class CwConfig(
         const val MAX_PTT_MS = 1000
         const val MIN_WPM = 10
         const val MAX_WPM = 50
+        const val MIN_TONE_HZ = 300
+        const val MAX_TONE_HZ = 1200
 
         fun fromMap(m: Map<String, String?>): CwConfig {
             val d = CwConfig()
@@ -130,6 +138,8 @@ data class CwConfig(
                 pttLine = m["cw_ptt_line"]?.let { v -> CwLine.entries.firstOrNull { it.name == v } } ?: d.pttLine,
                 keyMode = m["cw_key_mode"]?.let { v -> CwKeyMode.entries.firstOrNull { it.name == v } } ?: d.keyMode,
                 sidetone = m["cw_sidetone"]?.toBooleanStrictOrNull() ?: d.sidetone,
+                sidetoneVolume = m["cw_sidetone_volume"]?.toIntOrNull()?.coerceIn(0, 100) ?: d.sidetoneVolume,
+                sidetoneHz = m["cw_sidetone_hz"]?.toIntOrNull()?.coerceIn(MIN_TONE_HZ, MAX_TONE_HZ) ?: d.sidetoneHz,
                 screenKey = m["cw_screen_key"]?.let { v -> CwKeyMode.entries.firstOrNull { it.name == v } } ?: d.screenKey,
             )
         }

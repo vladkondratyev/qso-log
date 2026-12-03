@@ -8,7 +8,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /** A device's log in memory, with deletion marks like the real database. */
-private class MemStore : SyncStore {
+internal class MemStore : SyncStore {
     val rows = mutableListOf<Qso>()
     val deleted = mutableMapOf<String, Long>()
     private var nextId = 1L
@@ -24,6 +24,7 @@ private class MemStore : SyncStore {
     override fun update(q: Qso) { rows.replaceAll { if (it.id == q.id) q else it } }
     override fun deleteByUid(uid: String) { rows.removeAll { it.uid == uid } }
     override fun changeUid(old: String, new: String) { rows.replaceAll { if (it.uid == old) it.copy(uid = new) else it } }
+    override fun markDeleted(uid: String, at: Long) { deleted[uid] = at }
 }
 
 class SheetSyncTest {

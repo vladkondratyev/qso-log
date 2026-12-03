@@ -26,6 +26,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material.icons.filled.LinkOff
+import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -96,6 +99,22 @@ fun DxClusterPane(vm: AppState) {
             (vm.dxGroups.isEmpty() || DxCluster.group(s.mode) in vm.dxGroups) &&
             (!vm.dxOnlyNew || marks[s] in setOf(DxMark.NEW_COUNTRY, DxMark.NEW_REGION, DxMark.NEW_BAND, DxMark.NEW_MODE))
     }
+    // "По трансиверу": the band and the mode group follow the radio's CAT.
+    val rig = vm.catRig
+    val rigBand = rig?.freqHz?.let { ru.r3xed.qsolog.data.bandForFreq(it / 1e6) }
+    val rigGroup = rig?.radioMode?.uppercase()?.let { m ->
+        when {
+            m.startsWith("CW") -> "CW"
+            m.startsWith("DATA") || m.startsWith("DIG") || m.startsWith("RTTY") || m.startsWith("PKT") -> "DIGI"
+            else -> "SSB"
+        }
+    }
+    LaunchedEffect(vm.dxFollowRig, rigBand, rigGroup) {
+        if (vm.dxFollowRig && rigBand != null) {
+            vm.dxBand = rigBand
+            vm.dxGroups = setOfNotNull(rigGroup)
+        }
+    }
     var spotDialog by vm::dxSpotDialog
     var commandDialog by vm::dxCommandDialog
     var settingsDialog by vm::dxSettingsDialog
@@ -110,6 +129,15 @@ fun DxClusterPane(vm: AppState) {
                 Text(tr("DX-кластер"), style = MaterialTheme.typography.headlineSmall)
                 DxStatusLine(vm.dxStatus, spots.size)
             }
+            // Let the node go (and come back): nothing is received while it is off.
+            val off = vm.dxStatus is DxStatus.Off || vm.dxManualOff
+            IconButton(onClick = { if (off) vm.dxConnect() else vm.dxDisconnect() }, modifier = Modifier.size(56.dp)) {
+                Icon(
+                    if (off) Icons.Filled.Link else Icons.Filled.LinkOff,
+                    if (off) tr("Подключиться к серверу") else tr("Отключиться от сервера"),
+                    Modifier.size(26.dp), tint = if (off) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                )
+            }
             IconButton(onClick = { settingsDialog = true }, modifier = Modifier.size(56.dp)) {
                 Icon(Icons.Filled.Settings, tr("Настройки кластера"), Modifier.size(26.dp))
             }
@@ -121,6 +149,7 @@ fun DxClusterPane(vm: AppState) {
             Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            DxPill(if (rigBand != null) tr("По трансиверу: %s", rigBand + (rigGroup?.let { " $it" } ?: "")) else tr("По трансиверу"), vm.dxFollowRig, vm::toggleDxFollowRig)
             DxPill(tr("Все"), vm.dxBand == null) { vm.dxBand = null }
             bands.forEach { b -> DxPill(b.removeSuffix("m"), vm.dxBand == b) { vm.dxBand = if (vm.dxBand == b) null else b } }
         }
@@ -143,6 +172,10 @@ fun DxClusterPane(vm: AppState) {
                             CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.width(12.dp))
                             Text(tr("Жду споты…"), style = MaterialTheme.typography.bodyLarge, color = x.muted)
+                        }
+                        vm.dxManualOff -> {
+                            Text(tr("Кластер отключён от сервера: новые споты не приходят."), style = MaterialTheme.typography.bodyLarge)
+                            OutlinedButton(onClick = vm::dxConnect) { Text(tr("Подключиться к серверу")) }
                         }
                         st is DxStatus.Failed -> {
                             Text(st.message, style = MaterialTheme.typography.bodyLarge)

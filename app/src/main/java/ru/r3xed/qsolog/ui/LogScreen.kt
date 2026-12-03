@@ -1,5 +1,7 @@
 package ru.r3xed.qsolog.ui
 
+import androidx.compose.material.icons.filled.Wifi
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Tune
 import ru.r3xed.qsolog.keys.KeyAction
 import ru.r3xed.qsolog.keys.KeyMap
@@ -240,6 +242,16 @@ fun LogScreen(
                                 onClick = { menu = false; vm.syncSheet() },
                             )
                         }
+                        DropdownMenuItem(
+                            text = { Text(tr("Обмен по Wi-Fi…"), fontSize = 18.sp) },
+                            leadingIcon = { Icon(Icons.Filled.Wifi, null) },
+                            onClick = { menu = false; vm.showLanSync = true },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(tr("Подтверждения QSO…"), fontSize = 18.sp) },
+                            leadingIcon = { Icon(Icons.Filled.Verified, null) },
+                            onClick = { menu = false; vm.showConfirmations = true },
+                        )
                         HorizontalDivider()
                         DropdownMenuItem(
                             text = { MenuText(tr("Справка и калькуляторы"), KeyMap.label(KeyAction.REFERENCE, false), vm.hardKeyboard) },

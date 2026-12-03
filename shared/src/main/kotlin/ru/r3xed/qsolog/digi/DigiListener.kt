@@ -152,10 +152,14 @@ fun DigiStatus.describe(): String = when (this) {
     is DigiStatus.Failed -> message
 }
 
+private val CELLULAR = listOf("rmnet", "ccmni", "pdp", "v4-rmnet", "clat", "tun", "ppp", "utun", "ipsec")
+
 /** This device's addresses in the local network: WSJT-X on another computer sends to one of them. */
 fun localAddresses(): List<String> = System.getProperty("qsolog.addresses")?.split(',') ?: runCatching {
     NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
         .filter { runCatching { it.isUp && !it.isLoopback && !it.isVirtual }.getOrDefault(false) }
+        // A phone's mobile data (rmnet, ccmni…) and VPN tunnels are not the home network: their 10.x would only confuse.
+        .filter { n -> CELLULAR.none { n.name.startsWith(it) } }
         .flatMap { it.inetAddresses.toList() }
         .filterIsInstance<java.net.Inet4Address>()
         .filter { !it.isLoopbackAddress && !it.isLinkLocalAddress }

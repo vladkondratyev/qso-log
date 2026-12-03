@@ -26,6 +26,8 @@ interface SyncStore {
     /** Deletes without a deletion mark: the deletion came from the table. */
     fun deleteByUid(uid: String)
     fun changeUid(old: String, new: String)
+    /** Remembers that [uid] was deleted at [at] (a deletion that came over Wi-Fi), so the table hears of it too. */
+    fun markDeleted(uid: String, at: Long)
 }
 
 /** What a device remembers between syncs: the table's time of the last answer and when it last sent its changes. */
@@ -162,10 +164,20 @@ object SheetSync {
     }
 
     /** Sends what changed here since the last sync, takes what changed in the table. */
-    suspend fun sync(url: String, store: SyncStore, state: SyncState): SyncResult {
+    suspend fun sync(url: String, store: SyncStore, state: SyncState, extra: Set<String> = emptySet()): SyncResult {
         val start = System.currentTimeMillis()
-        val rows = store.changedSince(state.lastPush).filter { it.uid.isNotBlank() }.map { toRow(it) } +
-            store.deletedSince(state.lastPush).map { (uid, at) -> deletedRow(uid, at) }
+        val changed = store.changedSince(state.lastPush).filter { it.uid.isNotBlank() }
+        val gone = store.deletedSince(state.lastPush)
+        // [extra]: contacts taken from another device over Wi-Fi keep that device's change time, which may be older
+        // than this device's last sync: they are sent by their UUIDs.
+        val more = if (extra.isEmpty()) emptyList() else {
+            val have = changed.map { it.uid }.toHashSet() + gone.map { it.first }
+            val marks by lazy { store.deletedSince(Long.MIN_VALUE).toMap() }
+            extra.filter { it !in have }.mapNotNull { uid ->
+                store.byUid(uid)?.let { toRow(it) } ?: marks[uid]?.let { deletedRow(uid, it) }
+            }
+        }
+        val rows = changed.map { toRow(it) } + gone.map { (uid, at) -> deletedRow(uid, at) } + more
         val reply = exchange(url, state.since, rows)
         val received = apply(store, reply)
         return SyncResult(rows.size, received, SyncState(reply.now.ifBlank { state.since }, start))

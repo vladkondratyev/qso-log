@@ -148,6 +148,56 @@ class QsoDb(file: File = File(AppDirs.data, "qsolog.db")) : SyncStore {
         conn.prepareStatement("DELETE FROM qso WHERE id = ?").use { it.setLong(1, id); it.executeUpdate() }
     }
 
+    /**
+     * Deletes many records in one transaction (43 000 one by one took minutes, and a reload meanwhile brought part of
+     * them back); each UUID is remembered for the table sync, as in [delete].
+     */
+    @Synchronized
+    fun deleteMany(ids: Collection<Long>): Int {
+        if (ids.isEmpty()) return 0
+        val now = System.currentTimeMillis()
+        conn.autoCommit = false
+        try {
+            var n = 0
+            conn.prepareStatement("SELECT uid FROM qso WHERE id = ?").use { get ->
+                conn.prepareStatement("INSERT OR REPLACE INTO qso_deleted (uid, at) VALUES (?, ?)").use { mark ->
+                    conn.prepareStatement("DELETE FROM qso WHERE id = ?").use { del ->
+                        for (id in ids) {
+                            get.setLong(1, id)
+                            val uid = get.executeQuery().use { if (it.next()) it.getString(1).orEmpty() else null } ?: continue
+                            if (uid.isNotBlank()) { mark.setString(1, uid); mark.setLong(2, now); mark.executeUpdate() }
+                            del.setLong(1, id)
+                            n += del.executeUpdate()
+                        }
+                    }
+                }
+            }
+            conn.commit()
+            return n
+        } catch (e: Exception) {
+            conn.rollback()
+            throw e
+        } finally {
+            conn.autoCommit = true
+        }
+    }
+
+    /** Undo of [deleteMany]: the records come back in one transaction with a fresh change time (it wins over the deletion in the table). */
+    @Synchronized
+    fun restoreMany(list: List<Qso>) {
+        val now = System.currentTimeMillis()
+        conn.autoCommit = false
+        try {
+            for (q in list) insertRow(q.copy(id = 0, updatedAt = now))
+            conn.commit()
+        } catch (e: Exception) {
+            conn.rollback()
+            throw e
+        } finally {
+            conn.autoCommit = true
+        }
+    }
+
     // ---------- table sync ----------
 
     @Synchronized
@@ -181,6 +231,15 @@ class QsoDb(file: File = File(AppDirs.data, "qsolog.db")) : SyncStore {
     @Synchronized
     override fun deleteByUid(uid: String) {
         conn.prepareStatement("DELETE FROM qso WHERE uid = ?").use { it.setString(1, uid); it.executeUpdate() }
+    }
+
+    @Synchronized
+    override fun markDeleted(uid: String, at: Long) {
+        conn.prepareStatement("INSERT OR REPLACE INTO qso_deleted (uid, at) VALUES (?, ?)").use {
+            it.setString(1, uid)
+            it.setLong(2, at)
+            it.executeUpdate()
+        }
     }
 
     @Synchronized
@@ -636,6 +695,21 @@ class Settings {
         set(v) = put("table_group", v)
 
     /** The log shows two-line rows (Esc on «Готов к записи» switches). */
+    /** "Отдельные окна": the QSO card and the DX cluster open in windows of their own. */
+    var separateWindows: Boolean
+        get() = get("separate_windows", "false") == "true"
+        set(v) = put("separate_windows", v.toString())
+
+    /** The transceiver panel's S-meter as a dial with a needle. */
+    var analogMeter: Boolean
+        get() = get("analog_meter", "false") == "true"
+        set(v) = put("analog_meter", v.toString())
+
+    /** The cluster's band and mode follow the radio (CAT). */
+    var dxFollowRig: Boolean
+        get() = get("dxc_follow_rig", "false") == "true"
+        set(v) = put("dxc_follow_rig", v.toString())
+
     var compactLog: Boolean
         get() = get("compact_log", "false") == "true"
         set(v) = put("compact_log", v.toString())
@@ -645,6 +719,11 @@ class Settings {
         get() = get("info_from_log", "false") == "true"
         set(v) = put("info_from_log", v.toString())
     /** "Только имя": the callbooks' name goes into the card without the patronymic and the surname. */
+    /** "Латиница": the callbooks' answers in Latin letters. */
+    var latinLookup: Boolean
+        get() = get("lookup_latin", "false") == "true"
+        set(v) = put("lookup_latin", v.toString())
+
     var nameOnly: Boolean
         get() = get("name_only", "false") == "true"
         set(v) = put("name_only", v.toString())

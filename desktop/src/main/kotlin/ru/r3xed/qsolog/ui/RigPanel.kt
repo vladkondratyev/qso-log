@@ -82,7 +82,7 @@ private fun DialogWindowless(onDismiss: () -> Unit, content: @Composable () -> U
 internal val RIG_MODES = listOf("CW", "SSB", "FT8", "FT4", "RTTY", "AM", "FM")
 
 /** Tuning steps of the panel, Hz. */
-internal val TUNE_STEPS = listOf(10, 100, 1000, 10_000)
+internal val TUNE_STEPS = listOf(10, 100, 500, 1000, 10_000)
 
 internal fun stepLabel(hz: Int): String = if (hz >= 1000) tr("%s кГц", hz / 1000) else tr("%s Гц", hz)
 
@@ -176,7 +176,7 @@ fun RigPanel(vm: AppState) {
                 }
             }
             // Receive: the S-meter; transmit: power, SWR, ALC. Then the band with the needle; a tap on it tunes there.
-            RigMeters(rig)
+            if (vm.analogMeter) AnalogSMeter(rig) else RigMeters(rig)
             BandScaleBar(shown, ::tune, ticks = 6, keepPlace = true)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilledTonalIconButton(onClick = { tune((base / step - 1) * step) }, modifier = Modifier.size(52.dp)) { Icon(Icons.Filled.Remove, tr("Ниже на шаг")) }

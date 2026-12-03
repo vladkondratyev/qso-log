@@ -57,6 +57,24 @@ class QsoDbTest {
     }
 
     @Test
+    fun deleteManyRemovesEveryPickedRecordAndUndoBringsThemBack() {
+        val db = QsoDb(tempDb())
+        val all = (0 until 5000).map { Qso(call = "R${it}DEMO", timeUtc = 1_790_341_860_000 + it * 60_000L) }
+        db.insertAll(all)
+        val saved = db.all()
+        val keep = saved.first()
+        val gone = saved.drop(1)
+        val t0 = System.currentTimeMillis()
+        assertEquals(gone.size, db.deleteMany(gone.map { it.id }))
+        assertEquals(listOf(keep.id), db.all().map { it.id })
+        assertEquals(gone.size, db.deletedSince(t0 - 1).size)
+        db.restoreMany(gone)
+        assertEquals(saved.size, db.all().size)
+        // Back again: no longer marked deleted for the table sync.
+        assertEquals(0, db.deletedSince(t0 - 1).size)
+    }
+
+    @Test
     fun deleteAllEmptiesTheLog() {
         val db = QsoDb(tempDb())
         db.save(Qso(call = "R9DEMO", timeUtc = 1_790_341_860_000))

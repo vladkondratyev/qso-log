@@ -26,6 +26,8 @@ class CatSession(
     private val retryMs: Long = 3000,
     private val openAt: ((Int) -> CatLink)? = null,
     private val onBaud: (Int) -> Unit = {},
+    /** TCI: a spot clicked on the SDR's panorama (call, Hz). */
+    private val onSpotClick: ((String, Long) -> Unit)? = null,
 ) {
     @Volatile private var running = false
     @Volatile private var link: CatLink? = null
@@ -33,6 +35,10 @@ class CatSession(
     private val freq = AtomicReference<CatCommand.Freq?>(null)
     private val mode = AtomicReference<CatCommand.Mode?>(null)
     private val ptt = AtomicReference<CatCommand.Ptt?>(null)
+    private val raws = java.util.concurrent.ConcurrentLinkedQueue<String>()
+
+    /** True while the link is open (a [CatCommand.Raw] can go). */
+    @Volatile var connected = false; private set
     private val wake = Semaphore(0)
 
     /**
@@ -44,6 +50,7 @@ class CatSession(
             is CatCommand.Freq -> freq.set(c)
             is CatCommand.Mode -> mode.set(c)
             is CatCommand.Ptt -> ptt.set(c)
+            is CatCommand.Raw -> { if (raws.size < 2000) raws.add(c.text) }
         }
         wake.release()
     }
@@ -68,7 +75,7 @@ class CatSession(
         else listOf(config.baud)
 
     private fun loop() {
-        val driver = RigDriver.of(config)
+        val driver = RigDriver.of(config, onSpotClick = onSpotClick)
         var state = RigState(freqHz = null)
         var baudAt = 0
         // Once the radio has answered at a speed, the speed stays (a radio switched off is not a wrong speed).
@@ -90,7 +97,10 @@ class CatSession(
                 freq.set(null)
                 mode.set(null)
                 ptt.set(null)
+                connected = true
                 while (running) {
+                    // CW text and spots, in the order given.
+                    while (true) { val r = raws.poll() ?: break; driver.raw(io, r) }
                     // Transmit on or off first: a program waits for it to start or stop its audio.
                     ptt.getAndSet(null)?.let { io.clear(); driver.setPtt(io, it.on) }
                     // A transverter: the real frequency asked becomes the radio's IF.
@@ -119,10 +129,12 @@ class CatSession(
                     wake.tryAcquire(pollMs, TimeUnit.MILLISECONDS)
                     wake.drainPermits()
                 }
+                connected = false
                 l.close()
             } catch (e: InterruptedException) {
                 break
             } catch (e: Exception) {
+                connected = false
                 runCatching { link?.close() }
                 if (!running) break
                 onStatus(CatStatus.Failed(e.message?.ifBlank { null } ?: e.javaClass.simpleName))
@@ -130,6 +142,8 @@ class CatSession(
             }
         }
         link = null
+        connected = false
+        raws.clear()
         onStatus(CatStatus.Off)
     }
 }

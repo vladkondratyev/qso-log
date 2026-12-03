@@ -30,11 +30,11 @@ The app is free and open source. The interface is in Russian and English.
 
 | System | Version | File |
 |---|---|---|
-| Android 8.0 or newer | 3.2 | [QSO-LOG-3.2.apk](../../releases/tag/v3.2) |
-| macOS 11 or newer, Apple silicon (M1 and newer) | 3.2 | [QSO-LOG-3.2-macos-arm64.dmg](../../releases/tag/desktop-v3.2) |
-| macOS 11 or newer, Intel | 3.2 | [QSO-LOG-3.2-macos-x64.dmg](../../releases/tag/desktop-v3.2) |
-| Windows 10 and 11, 64-bit | 3.2 | [QSO-LOG-3.2-windows-x64.zip](../../releases/tag/desktop-v3.2) |
-| Linux: Ubuntu 22.04+, Debian 12, Mint | 3.2 | [QSO-LOG-3.2-linux-amd64.deb](../../releases/tag/desktop-v3.2) |
+| Android 8.0 or newer | 3.3 | [QSO-LOG-3.3.apk](../../releases/tag/v3.3) |
+| macOS 11 or newer, Apple silicon (M1 and newer) | 3.3 | [QSO-LOG-3.3-macos-arm64.dmg](../../releases/tag/desktop-v3.3) |
+| macOS 11 or newer, Intel | 3.3 | [QSO-LOG-3.3-macos-x64.dmg](../../releases/tag/desktop-v3.3) |
+| Windows 10 and 11, 64-bit | 3.3 | [QSO-LOG-3.3-windows-x64.zip](../../releases/tag/desktop-v3.3) |
+| Linux: Ubuntu 22.04+, Debian 12, Mint | 3.3 | [QSO-LOG-3.3-linux-amd64.deb](../../releases/tag/desktop-v3.3) |
 
 How to install: [Android](#android) · [macOS](#macos) · [Windows](#windows) · [Linux](#linux).
 Nothing to install: [QSO-LOG Web](https://qso-log.ru/app/) is a light version in the browser (the log, country and distance, dupes, ADIF and CSV, statistics, CAT in Chrome and Edge); it works offline and installs to the home screen. The log stays in the browser only.
@@ -62,6 +62,7 @@ is switched in Settings and changes at once.
 - [Distance and maps](#distance-and-maps)
 - [Export and import](#export-and-import)
 - [Online logbooks: LoTW, eQSL, Club Log, QRZ.com, HAMLOG](#online-logbooks-lotw-eqsl-club-log-qrzcom-hamlog)
+- [Log exchange over Wi-Fi](#log-exchange-over-wi-fi)
 - [Sync through a Google Sheet](#sync-through-a-google-sheet)
 - [Reference and calculators](#reference-and-calculators)
 - [Settings](#settings)
@@ -159,6 +160,12 @@ QSO-LOG talks to the transceiver the way N1MM, Log4OM, WSJT-X or FT8CN do: a few
 frequency, mode and S-meter. While a new card is open, its frequency, band and mode follow the dial; optionally the
 S digit of the RST sent follows the S-meter (59 → 57). A field changed by hand is left alone in that card, saved QSOs
 never change. The card and the log show a line "TRX 14 195.000 · USB · S8".
+
+**TCI** (since 3.3) for SDRs: ExpertSDR2/3 (SunSDR, MB1), Thetis, SparkSDR. Pick «TCI (ExpertSDR / SunSDR /
+Thetis)» in the radio list, give the address of the computer running the SDR program and port 40001 (ExpertSDR:
+Options → TCI → Enable). The program takes the frequency, mode, transmit and S-meter, tunes the SDR, keys CW (choose
+«TCI» in the CW settings: the SDR keys itself from the text) and puts the DX cluster's spots on the panorama; a click
+on a spot there opens a card for that station.
 
 **The transceiver panel** (since 2.2.0) opens with a tap on that line, from the ⋮ menu or with **Ctrl+T**, the same on
 the phone and the computer. It has a large frequency you drag left or right like a tuning knob (a finger or the mouse),
@@ -349,6 +356,9 @@ hams report stations on the air. The app logs in to a server with your callsign 
 newest first: frequency and mode, callsign, country, distance, comment, who spotted it and how long ago. The connection
 stays while the cluster screen is open and for a few minutes after, so that after a QSO with a station from the list
 you come back without reconnecting.
+
+Since 3.3 **«By the radio»** shows the spots of the band and mode the radio is on (CAT), and the chain-link button
+disconnects the cluster from the server and connects it again.
 
 Every spot is checked against the log:
 
@@ -739,6 +749,10 @@ What you can do:
 The app looks for the other station's name, city and position in seven places. All of them are set up
 in Settings → "Callbooks and online logs" → "Station data sources".
 
+**Latin letters** (since 3.3): «In Latin letters (as in a passport)» writes the callbooks' name, QTH and region in
+Latin letters by the Russian passport rules (Щукин → Shchukin), the country by the DXCC list. Saved contacts stay as
+they are.
+
 1. **QRZ.ru XML API.** The main way, meant by QRZ.ru for logging programs. QRZ.ru issues a separate API login:
    on qrz.ru open your personal data, section "XML API", "Create account"
    ([direct link](https://www.qrz.ru/personal/settings/apiuser)); give your callsign and the program name, QSO-LOG.
@@ -835,6 +849,12 @@ Since 2.3.0 QSOs go to LoTW (ARRL), Club Log and the QRZ.com logbook, since 2.6.
 or "Export" on picked records. The dialog asks which logbook, only new QSOs (the default) or all, and whether to mark
 them. The mark with date and time shows in the QSO card; take it off and the QSO goes again.
 
+**QSO confirmations** (since 3.3, ⋮ → «QSO confirmations…», on the computer — «Service»): per service — how many
+contacts were sent, confirmed and waiting, with «Check LoTW» and «Check eQSL». «Sent» only means the service took
+the contact; a confirmation appears once the other station uploads its log and the service matches the two records
+(callsigns, band, mode, time ±30 minutes). The program learns of it only when it asks. QRZ.com, Club Log and HAMLOG
+give the program no confirmations.
+
 - **QRZ.com Logbook** needs the logbook's API key: qrz.com → My Logbook → Settings → "API Access Key" (logbook API
   access comes with a QRZ.com subscription). Duplicates count as "already there".
 - **Club Log** needs the account's e-mail and password and an application key, which Club Log gives on request
@@ -872,6 +892,15 @@ encrypted (Android's keystore on the phone, the system keychain on the computer)
 <p>
 <img src="docs/screenshots/79-upload.png" width="200" alt="Upload to an online logbook">
 </p>
+
+## Log exchange over Wi-Fi
+
+Since 3.3, without Google or the internet: ⋮ → **«Wi-Fi exchange…»** (on the computer — the «Service» menu). Both
+devices must be in one network. On one press «Accept exchange»: it shows its address and a one-time 6-digit code; on
+the other press «Connect» and type them. Afterwards both logs are the same: missing contacts are added, a later edit
+replaces the earlier one, a deletion on one device deletes on the other, the same contact under different marks
+becomes one. With a Google Sheet set up, the changes received go to it at once. The code itself never goes over the
+network (HMAC check); the wait is up to 10 minutes; five wrong codes stop it.
 
 ## Sync through a Google Sheet
 
@@ -980,6 +1009,11 @@ map, dashboard, history or settings on the right. Every key is in [Keyboard only
 Since 2.7.3 Esc on the "Ready to log" screen switches to the compact log: QSOs in two lines, twice as many on the screen;
 Esc again brings the usual rows back.
 
+Since 3.3 the «View» menu has **«Separate windows»** — the QSO card and the DX cluster in windows of their own (to
+spread over the screen or two monitors; the log stays in the main one) — and **«Analog S-meter»** for the transceiver
+panel. The panel has a 500 Hz step. The CW sidetone has its own volume and pitch in the CW settings, apart from the
+system mixer.
+
 <p>
 <img src="docs/screenshots/desktop-en-01-log.png" width="440" alt="Log on the computer">
 <img src="docs/screenshots/desktop-en-02-new-qso.png" width="440" alt="New QSO on the computer">
@@ -1002,26 +1036,26 @@ Install a new version over the old one; the log and settings are kept.
 
 ### Android
 
-Download `QSO-LOG-3.2.apk` from the [release page](../../releases/tag/v3.2) and open it on the phone; allow
+Download `QSO-LOG-3.3.apk` from the [release page](../../releases/tag/v3.3) and open it on the phone; allow
 installing from this source if Android asks.
 
 ### macOS
 
-Download `QSO-LOG-3.2-macos-arm64.dmg` (Apple silicon) or `-macos-x64.dmg` (Intel) from the
-[release page](../../releases/tag/desktop-v3.2), open it and drag QSO-LOG to Applications. The app is not signed by
+Download `QSO-LOG-3.3-macos-arm64.dmg` (Apple silicon) or `-macos-x64.dmg` (Intel) from the
+[release page](../../releases/tag/desktop-v3.3), open it and drag QSO-LOG to Applications. The app is not signed by
 Apple: on the first start go to System Settings → Privacy & Security and click "Open Anyway".
 
 ### Windows
 
-Download `QSO-LOG-3.2-windows-x64.zip` from the [release page](../../releases/tag/desktop-v3.2), unpack the
+Download `QSO-LOG-3.3-windows-x64.zip` from the [release page](../../releases/tag/desktop-v3.3), unpack the
 whole archive and run `QSO-LOG.exe` (Java is included). If SmartScreen warns, click "More info" → "Run anyway".
 
 ### Linux
 
-Download `QSO-LOG-3.2-linux-amd64.deb` from the [release page](../../releases/tag/desktop-v3.2) and install it:
+Download `QSO-LOG-3.3-linux-amd64.deb` from the [release page](../../releases/tag/desktop-v3.3) and install it:
 
 ```bash
-sudo apt install ./QSO-LOG-3.2-linux-amd64.deb
+sudo apt install ./QSO-LOG-3.3-linux-amd64.deb
 ```
 
 ## Where the data is kept

@@ -160,115 +160,128 @@ fun main() {
     }
     application {
         val state = remember { AppState() }
+        var mainMenu by remember { mutableStateOf<MenuActions?>(null) }
         val windowState = rememberWindowState(width = 1024.dp, height = 700.dp, position = WindowPosition(Alignment.Center))
         // Errors inside the window: the lost focus of Compose 1.6 is reset quietly, the rest is written to errors.log.
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.window.LocalWindowExceptionHandlerFactory provides WindowErrors) {
+        // The window's keys; the card's own window ("Отдельные окна") uses them too.
+        // [menuHere]: the window has the menu bar, which does its shortcuts itself; the card's and the cluster's own
+        // windows have none, so their keys do the menu's work too.
+        val handleKey: (androidx.compose.ui.input.key.KeyEvent, Boolean) -> Boolean = keyHandler@{ e, menuHere ->
+            // The Morse trainer is open: an external key through an adapter sends keys (Ctrl, brackets, Space by default).
+            if (e.type == KeyEventType.KeyDown || e.type == KeyEventType.KeyUp) {
+                val id = "${e.key.keyCode}"
+                val down = e.type == KeyEventType.KeyDown
+                // The computer repeats a held key: only the first press counts.
+                val repeat = down && id in morseHeld
+                if (down) morseHeld.add(id) else morseHeld.remove(id)
+                if (ru.r3xed.qsolog.morse.MorseKeyBus.key(id, down, repeat)) return@keyHandler true
+                // The card in CW with the hand keyer on: the paddle keys key the radio.
+                if (state.cwHandKey(id, down, repeat)) return@keyHandler true
+            }
+            // The live line of the telegraph is open: letters, digits and Space go on the air before the card sees
+            // them (Space and Enter are its own keys there); Backspace takes back a waiting letter. The character
+            // comes with the key press; the "typed" event after it is swallowed, so no field gets it as well.
+            if (state.cwLiveOpen && !e.isCtrlPressed && !e.isMetaPressed && !e.isAltPressed) {
+                val ch = e.utf16CodePoint
+                val printable = ch > 0 && ch != 0xFFFF && !Character.isISOControl(ch)
+                when {
+                    e.type == KeyEventType.KeyDown && e.key == Key.Backspace -> if (state.cwLiveKey(null, backspace = true)) return@keyHandler true
+                    e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.NumPadEnter) -> return@keyHandler true
+                    e.type == KeyEventType.KeyDown && printable -> if (state.cwLiveKey(ch.toChar(), backspace = false)) return@keyHandler true
+                    e.type != KeyEventType.KeyDown && e.type != KeyEventType.KeyUp && printable && state.cwActive -> return@keyHandler true
+                }
+            }
+            // The keys are the user's (Настройки → Дополнительные настройки → Клавиши); the defaults are those of KeyAction.
+            val mod = if (IS_MAC) e.isMetaPressed else e.isCtrlPressed
+            // ⌘+ typed with Shift, and the keypad's + and −: the menu has ⌘= and ⌘− only.
+            if (e.type == KeyEventType.KeyDown && mod && !e.isAltPressed && e.key == Key.K && !IS_MAC) { state.showPalette = !state.showPalette; return@keyHandler true }
+            if (e.type == KeyEventType.KeyDown && mod && !e.isAltPressed) when {
+                e.key == Key.Plus || e.key == Key.NumPadAdd || (e.key == Key.Equals && e.isShiftPressed) -> { state.zoomIn(); return@keyHandler true }
+                e.key == Key.NumPadSubtract || (e.key == Key.Minus && e.isShiftPressed) -> { state.zoomOut(); return@keyHandler true }
+                e.key == Key.NumPad0 -> { state.zoomReset(); return@keyHandler true }
+            }
+            val c = if (e.type == KeyEventType.KeyDown) e.chord() else null
+            val inCard = state.pane == Pane.Edit || state.pane == Pane.Contest
+            // The menu bar has the first key of these actions as its shortcut and does them itself.
+            fun hit(a: KeyAction) = KeyMap.hit(a, c) && (!menuHere || a !in MENU_ACTIONS || c != KeyMap.chords(a).firstOrNull())
+            // No menu bar here: ⌘S / ⌘⇧S of "Файл" save the card.
+            if (!menuHere && e.type == KeyEventType.KeyDown && mod && !e.isAltPressed && e.key == Key.S && state.pane == Pane.Edit) {
+                if (e.isShiftPressed) { if (state.form.isNew) state.saveAndNext() } else state.trySave()
+                return@keyHandler true
+            }
+            // The card in CW with the key line on: F1–F8 send the messages, on top of the card's own keys.
+            if (inCard && state.cwKey(c)) true
+            else if (hit(KeyAction.NEW_QSO)) { state.addQso(); true }
+            else if (hit(KeyAction.EXPORT_ADIF)) { state.openExport(ExportFormat.ADIF, selectedOnly = false); true }
+            else if (hit(KeyAction.EDIT_LAST)) { state.editLast(); true }
+            else if (hit(KeyAction.CONTEST_MODE) && !inCard) { state.toggleContestMode(); true }
+            else if (hit(KeyAction.SYNC)) { state.syncByKey(); true }
+            else if (hit(KeyAction.RIG_PANEL)) { state.showRigPanel = !state.showRigPanel; true }
+            else if (hit(KeyAction.DASHBOARD)) { state.dashboardOrDelete(); true }
+            else if (hit(KeyAction.MAP)) { state.openMap(); true }
+            else if (hit(KeyAction.HISTORY)) { state.openHistory(); true }
+            else if (hit(KeyAction.SETTINGS)) { state.openSettings(); true }
+            // The sections and actions of the menus (2.9.6); the menu bar does the first key of each itself.
+            else if (hit(KeyAction.DX_CLUSTER)) { state.openDxClusterAnywhere(); true }
+            else if (hit(KeyAction.PROPAGATION)) { state.outsideCard(state::openPropagation); true }
+            else if (hit(KeyAction.AWARDS)) { state.outsideCard(state::openAwards); true }
+            else if (hit(KeyAction.REFERENCE)) { state.outsideCard(state::openReference); true }
+            else if (hit(KeyAction.ONLINE_LOGS)) { state.openUpload(selectedOnly = false); true }
+            else if (hit(KeyAction.LOTW_SYNC)) { state.syncLotw(); true }
+            else if (hit(KeyAction.IMPORT_ADIF)) { state.outsideCard { state.importAdifTick++ }; true }
+            else if (hit(KeyAction.SELECT_PART)) { state.outsideCard { state.showSelect = true }; true }
+            else if (hit(KeyAction.BACKUP)) { state.backupNow(); true }
+            else if (hit(KeyAction.LOG_VIEW)) { state.toggleTableMode(); true }
+            else if (hit(KeyAction.NEXT_STATION)) { state.outsideCard(state::nextStation); true }
+            // DX-кластер: arrows through the spots, Enter works one, S — one's own spot, digits — the band.
+            else if (e.type == KeyEventType.KeyDown && state.pane == Pane.DxCluster && !mod && !e.isAltPressed && state.dxKey(dxKeyName(e))) true
+            else if (e.type == KeyEventType.KeyDown && state.pane == Pane.Propagation && !mod && e.key == Key.F5) { state.refreshPropagation(force = true); true }
+            // The table with a saved contact's card over it and no field in use: ↑ ↓ open the row above or below.
+            else if (e.type == KeyEventType.KeyDown && state.tableMode && state.pane == Pane.Edit && !state.form.isNew && !state.cardHasFocus &&
+                !mod && !e.isAltPressed && !e.isShiftPressed && (e.key == Key.DirectionUp || e.key == Key.DirectionDown)) {
+                state.stepTableCard(if (e.key == Key.DirectionDown) 1 else -1); true
+            }
+            else if (e.type == KeyEventType.KeyDown && state.pane == Pane.Empty && !state.searchFocused && !state.showKeys && state.logDeleteAsk == null && !state.showTransfer && logKey(state, e, mod, c)) true
+            // Alt+W or Ctrl+Esc (⌘Esc) wipes a new card, as in classic loggers: a clean card, the cursor in the callsign.
+            else if (inCard && hit(KeyAction.CLEAR_CARD)) { if (state.form.isNew) state.clearCard(); true }
+            else if (e.type == KeyEventType.KeyDown && state.pane == Pane.History && !state.historyTyping && state.historyEditCalls == null && state.historyDeleteAsk == null && historyKey(state, e, mod, c)) true
+            else if (e.type == KeyEventType.KeyDown && state.pane == Pane.Dashboard && !mod && DASH_KEYS.indexOf(e.key) >= 0) {
+                state.changeDashFilter(state.dashFilter.copy(period = ru.r3xed.qsolog.data.StatPeriod.entries[DASH_KEYS.indexOf(e.key)]))
+                true
+            }
+            else if (hit(KeyAction.SEARCH)) { state.requestSearchFocus(); true }
+            else if (hit(KeyAction.KEYS_HELP)) { state.showKeys = !state.showKeys; true }
+            // Esc closes the card; with changes it asks first (Enter in the dialog closes).
+            else if (inCard && !state.showKeys && !state.showTransfer && hit(KeyAction.CLOSE_CARD)) {
+                if (state.confirmClose) state.confirmClose = false
+                else if (state.pane == Pane.Edit) state.requestClose() else state.requestCloseContest()
+                true
+            }
+            else if (e.type == KeyEventType.KeyDown && e.key == Key.Escape && !mod) when {
+                state.showKeys -> { state.showKeys = false; true }
+                state.selecting -> { state.clearSelection(); true }
+                state.logDeleteAsk != null -> { state.logDeleteAsk = null; true }
+                state.showTransfer -> { state.showTransfer = false; true }
+                state.pane == Pane.Edit || state.pane == Pane.Contest -> false
+                state.pane == Pane.Settings -> { state.closeSettings(); true }
+                state.pane == Pane.History -> { state.closeHistory(); true }
+                state.pane != Pane.Empty -> { state.pane = Pane.Empty; true }
+                // On «Готов к записи» Esc switches the log between the usual rows and the compact two-line ones;
+                // with a search typed it is the field's and clears the search.
+                state.query.isEmpty() -> { state.toggleCompactLog(); true }
+                else -> false
+            } else false
+        }
+        val onKey: (androidx.compose.ui.input.key.KeyEvent) -> Boolean = { handleKey(it, true) }
+        // A Mac shows the menu bar for these windows too (it does its shortcuts); Windows and Linux windows have none.
+        val onKeyAway: (androidx.compose.ui.input.key.KeyEvent) -> Boolean = { handleKey(it, IS_MAC) }
         Window(
             onCloseRequest = { state.flushSettings(); state.stopServer(); state.stopCat(); state.stopDigi(); state.stopDxCluster(); state.closeCw(); state.stopStartApps(); exitApplication() },
             title = "QSO-LOG",
             icon = painterResource("icon.png"),
             state = windowState,
-            onPreviewKeyEvent = { e ->
-                // The Morse trainer is open: an external key through an adapter sends keys (Ctrl, brackets, Space by default).
-                if (e.type == KeyEventType.KeyDown || e.type == KeyEventType.KeyUp) {
-                    val id = "${e.key.keyCode}"
-                    val down = e.type == KeyEventType.KeyDown
-                    // The computer repeats a held key: only the first press counts.
-                    val repeat = down && id in morseHeld
-                    if (down) morseHeld.add(id) else morseHeld.remove(id)
-                    if (ru.r3xed.qsolog.morse.MorseKeyBus.key(id, down, repeat)) return@Window true
-                    // The card in CW with the hand keyer on: the paddle keys key the radio.
-                    if (state.cwHandKey(id, down, repeat)) return@Window true
-                }
-                // The live line of the telegraph is open: letters, digits and Space go on the air before the card sees
-                // them (Space and Enter are its own keys there); Backspace takes back a waiting letter. The character
-                // comes with the key press; the "typed" event after it is swallowed, so no field gets it as well.
-                if (state.cwLiveOpen && !e.isCtrlPressed && !e.isMetaPressed && !e.isAltPressed) {
-                    val ch = e.utf16CodePoint
-                    val printable = ch > 0 && ch != 0xFFFF && !Character.isISOControl(ch)
-                    when {
-                        e.type == KeyEventType.KeyDown && e.key == Key.Backspace -> if (state.cwLiveKey(null, backspace = true)) return@Window true
-                        e.type == KeyEventType.KeyDown && (e.key == Key.Enter || e.key == Key.NumPadEnter) -> return@Window true
-                        e.type == KeyEventType.KeyDown && printable -> if (state.cwLiveKey(ch.toChar(), backspace = false)) return@Window true
-                        e.type != KeyEventType.KeyDown && e.type != KeyEventType.KeyUp && printable && state.cwActive -> return@Window true
-                    }
-                }
-                // The keys are the user's (Настройки → Дополнительные настройки → Клавиши); the defaults are those of KeyAction.
-                val mod = if (IS_MAC) e.isMetaPressed else e.isCtrlPressed
-                // ⌘+ typed with Shift, and the keypad's + and −: the menu has ⌘= and ⌘− only.
-                if (e.type == KeyEventType.KeyDown && mod && !e.isAltPressed && e.key == Key.K && !IS_MAC) { state.showPalette = !state.showPalette; return@Window true }
-                if (e.type == KeyEventType.KeyDown && mod && !e.isAltPressed) when {
-                    e.key == Key.Plus || e.key == Key.NumPadAdd || (e.key == Key.Equals && e.isShiftPressed) -> { state.zoomIn(); return@Window true }
-                    e.key == Key.NumPadSubtract || (e.key == Key.Minus && e.isShiftPressed) -> { state.zoomOut(); return@Window true }
-                    e.key == Key.NumPad0 -> { state.zoomReset(); return@Window true }
-                }
-                val c = if (e.type == KeyEventType.KeyDown) e.chord() else null
-                val inCard = state.pane == Pane.Edit || state.pane == Pane.Contest
-                // The menu bar has the first key of these actions as its shortcut and does them itself.
-                fun hit(a: KeyAction) = KeyMap.hit(a, c) && (a !in MENU_ACTIONS || c != KeyMap.chords(a).firstOrNull())
-                // The card in CW with the key line on: F1–F8 send the messages, on top of the card's own keys.
-                if (inCard && state.cwKey(c)) true
-                else if (hit(KeyAction.NEW_QSO)) { state.addQso(); true }
-                else if (hit(KeyAction.EXPORT_ADIF)) { state.openExport(ExportFormat.ADIF, selectedOnly = false); true }
-                else if (hit(KeyAction.EDIT_LAST)) { state.editLast(); true }
-                else if (hit(KeyAction.CONTEST_MODE) && !inCard) { state.toggleContestMode(); true }
-                else if (hit(KeyAction.SYNC)) { state.syncByKey(); true }
-                else if (hit(KeyAction.RIG_PANEL)) { state.showRigPanel = !state.showRigPanel; true }
-                else if (hit(KeyAction.DASHBOARD)) { state.dashboardOrDelete(); true }
-                else if (hit(KeyAction.MAP)) { state.openMap(); true }
-                else if (hit(KeyAction.HISTORY)) { state.openHistory(); true }
-                else if (hit(KeyAction.SETTINGS)) { state.openSettings(); true }
-                // The sections and actions of the menus (2.9.6); the menu bar does the first key of each itself.
-                else if (hit(KeyAction.DX_CLUSTER)) { state.outsideCard(state::openDxCluster); true }
-                else if (hit(KeyAction.PROPAGATION)) { state.outsideCard(state::openPropagation); true }
-                else if (hit(KeyAction.AWARDS)) { state.outsideCard(state::openAwards); true }
-                else if (hit(KeyAction.REFERENCE)) { state.outsideCard(state::openReference); true }
-                else if (hit(KeyAction.ONLINE_LOGS)) { state.openUpload(selectedOnly = false); true }
-                else if (hit(KeyAction.LOTW_SYNC)) { state.syncLotw(); true }
-                else if (hit(KeyAction.IMPORT_ADIF)) { state.outsideCard { state.importAdifTick++ }; true }
-                else if (hit(KeyAction.SELECT_PART)) { state.outsideCard { state.showSelect = true }; true }
-                else if (hit(KeyAction.BACKUP)) { state.backupNow(); true }
-                else if (hit(KeyAction.LOG_VIEW)) { state.toggleTableMode(); true }
-                else if (hit(KeyAction.NEXT_STATION)) { state.outsideCard(state::nextStation); true }
-                // DX-кластер: arrows through the spots, Enter works one, S — one's own spot, digits — the band.
-                else if (e.type == KeyEventType.KeyDown && state.pane == Pane.DxCluster && !mod && !e.isAltPressed && state.dxKey(dxKeyName(e))) true
-                else if (e.type == KeyEventType.KeyDown && state.pane == Pane.Propagation && !mod && e.key == Key.F5) { state.refreshPropagation(force = true); true }
-                // The table with a saved contact's card over it and no field in use: ↑ ↓ open the row above or below.
-                else if (e.type == KeyEventType.KeyDown && state.tableMode && state.pane == Pane.Edit && !state.form.isNew && !state.cardHasFocus &&
-                    !mod && !e.isAltPressed && !e.isShiftPressed && (e.key == Key.DirectionUp || e.key == Key.DirectionDown)) {
-                    state.stepTableCard(if (e.key == Key.DirectionDown) 1 else -1); true
-                }
-                else if (e.type == KeyEventType.KeyDown && state.pane == Pane.Empty && !state.searchFocused && !state.showKeys && state.logDeleteAsk == null && !state.showTransfer && logKey(state, e, mod, c)) true
-                // Alt+W or Ctrl+Esc (⌘Esc) wipes a new card, as in classic loggers: a clean card, the cursor in the callsign.
-                else if (inCard && hit(KeyAction.CLEAR_CARD)) { if (state.form.isNew) state.clearCard(); true }
-                else if (e.type == KeyEventType.KeyDown && state.pane == Pane.History && !state.historyTyping && state.historyEditCalls == null && state.historyDeleteAsk == null && historyKey(state, e, mod, c)) true
-                else if (e.type == KeyEventType.KeyDown && state.pane == Pane.Dashboard && !mod && DASH_KEYS.indexOf(e.key) >= 0) {
-                    state.changeDashFilter(state.dashFilter.copy(period = ru.r3xed.qsolog.data.StatPeriod.entries[DASH_KEYS.indexOf(e.key)]))
-                    true
-                }
-                else if (hit(KeyAction.SEARCH)) { state.requestSearchFocus(); true }
-                else if (hit(KeyAction.KEYS_HELP)) { state.showKeys = !state.showKeys; true }
-                // Esc closes the card; with changes it asks first (Enter in the dialog closes).
-                else if (inCard && !state.showKeys && !state.showTransfer && hit(KeyAction.CLOSE_CARD)) {
-                    if (state.confirmClose) state.confirmClose = false
-                    else if (state.pane == Pane.Edit) state.requestClose() else state.requestCloseContest()
-                    true
-                }
-                else if (e.type == KeyEventType.KeyDown && e.key == Key.Escape && !mod) when {
-                    state.showKeys -> { state.showKeys = false; true }
-                    state.selecting -> { state.clearSelection(); true }
-                    state.logDeleteAsk != null -> { state.logDeleteAsk = null; true }
-                    state.showTransfer -> { state.showTransfer = false; true }
-                    state.pane == Pane.Edit || state.pane == Pane.Contest -> false
-                    state.pane == Pane.Settings -> { state.closeSettings(); true }
-                    state.pane == Pane.History -> { state.closeHistory(); true }
-                    state.pane != Pane.Empty -> { state.pane = Pane.Empty; true }
-                    // On «Готов к записи» Esc switches the log between the usual rows and the compact two-line ones;
-                    // with a search typed it is the field's and clears the search.
-                    state.query.isEmpty() -> { state.toggleCompactLog(); true }
-                    else -> false
-                } else false
-            },
+            onPreviewKeyEvent = onKey,
         ) {
             LaunchedEffect(Unit) { window.minimumSize = Dimension(720, 480) }
             val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
@@ -304,99 +317,10 @@ fun main() {
                 chooseFile(window, tr("Импорт из ЕРМАК / Cabrillo"), save = false, ext = "cbr")?.let(state::importContest)
                 Unit
             }
+            val menu = MenuActions(exportAdif, importAdif, exportCsv, importCsv, importContest) { exitApplication() }
+            androidx.compose.runtime.SideEffect { mainMenu = menu }
             // Texts are read through tr() while composing: a new language rebuilds the menu and the window.
-            key(state.language) { MenuBar {
-                // As in other programs of the system: Файл · Правка · Вид · Трансивер · Сервис · Справка.
-                Menu(tr("Файл")) {
-                    Item(tr("Новый QSO"), shortcut = menuShortcut(KeyAction.NEW_QSO), onClick = { state.addQso() })
-                    Item(tr("Сохранить связь"), enabled = state.pane == Pane.Edit, shortcut = shortcut(Key.S), onClick = state::trySave)
-                    Item(
-                        tr("Сохранить и следующая"), enabled = state.pane == Pane.Edit && state.form.isNew,
-                        shortcut = KeyShortcut(Key.S, meta = IS_MAC, ctrl = !IS_MAC, shift = true), onClick = { state.saveAndNext() },
-                    )
-                    Separator()
-                    Item(tr("Экспорт лога в ADIF…"), shortcut = menuShortcut(KeyAction.EXPORT_ADIF), onClick = exportAdif)
-                    Item(tr("Импорт лога из ADIF…"), shortcut = menuShortcut(KeyAction.IMPORT_ADIF), onClick = { state.outsideCard(importAdif) })
-                    Separator()
-                    Item(tr("Экспорт лога в CSV…"), onClick = exportCsv)
-                    Item(tr("Импорт лога из CSV…"), onClick = importCsv)
-                    Separator()
-                    Item(tr("Экспорт в ЕРМАК / Cabrillo…"), onClick = { state.openContestExport(selectedOnly = false) })
-                    Item(tr("Импорт из ЕРМАК / Cabrillo…"), onClick = importContest)
-                    Separator()
-                    Item(tr("Сделать копию журнала"), shortcut = menuShortcut(KeyAction.BACKUP), onClick = { state.backupNow() })
-                    Item(tr("Открыть папку копий"), onClick = state::openBackupFolder)
-                    if (!IS_MAC) {
-                        Separator()
-                        Item(tr("Выход"), onClick = { state.flushSettings(); state.stopServer(); state.closeCw(); state.stopStartApps(); exitApplication() })
-                    }
-                }
-                Menu(tr("Правка")) {
-                    Item(tr("Найти в журнале"), onClick = state::requestSearchFocus)
-                    Item(tr("Команды…"), shortcut = shortcut(Key.K), onClick = { state.showPalette = true })
-                    Separator()
-                    Item(tr("Выбрать часть журнала…"), shortcut = menuShortcut(KeyAction.SELECT_PART), onClick = { state.outsideCard { state.showSelect = true } })
-                    Item(tr("Снять выбор"), enabled = state.selecting, onClick = state::clearSelection)
-                    Item(tr("Печать QSL-наклеек"), enabled = state.selecting, onClick = state::printQslLabels)
-                    Item(tr("Отметить: QSL отправлены"), enabled = state.selecting, onClick = state::markQslSent)
-                    Item(tr("Удалить выбранные…"), enabled = state.selecting, onClick = { state.askDeleteLog() })
-                    Separator()
-                    Item(if (state.selecting) tr("Дозаполнить данные корреспондентов (выбранные)") else tr("Дозаполнить данные корреспондентов"), enabled = state.fillProgress == null, onClick = state::fillMissing)
-                    Separator()
-                    Item(tr("Сбросить фильтр журнала"), enabled = state.logFilter.active, onClick = { state.changeLogFilter(ru.r3xed.qsolog.data.LogFilter()) })
-                }
-                // "Масштаб интерфейса", as in a browser: ⌘+ ⌘− ⌘0 on the Mac, Ctrl elsewhere.
-                Menu(tr("Вид")) {
-                    Item(tr("Крупнее"), enabled = state.uiScale != ru.r3xed.qsolog.data.UiScale.STEPS.first(), shortcut = shortcut(Key.Equals), onClick = state::zoomIn)
-                    Item(tr("Мельче"), enabled = state.uiScale != ru.r3xed.qsolog.data.UiScale.STEPS.last(), shortcut = shortcut(Key.Minus), onClick = state::zoomOut)
-                    Item(tr("Обычный размер (100%)"), shortcut = shortcut(Key.Zero), onClick = state::zoomReset)
-                    Menu(tr("Масштаб: %s", state.uiScale.label)) {
-                        ru.r3xed.qsolog.data.UiScale.STEPS.forEach { sc ->
-                            CheckboxItem(sc.label, checked = state.uiScale == sc, onCheckedChange = { state.changeUiScale(sc) })
-                        }
-                    }
-                    Separator()
-                    CheckboxItem(tr("Компактный журнал"), checked = state.compactLog, onCheckedChange = { state.toggleCompactLog() })
-                    CheckboxItem(tr("Журнал таблицей"), checked = state.tableMode, shortcut = menuShortcut(KeyAction.LOG_VIEW), onCheckedChange = { state.toggleTableMode() })
-                    Menu(tr("Колонки компактного журнала")) {
-                        listOf("freq" to tr("Частота"), "rst" to "RST", "name" to tr("Имя и QTH"), "km" to tr("Расстояние")).forEach { (k, t) ->
-                            CheckboxItem(t, checked = k in state.compactColumns, onCheckedChange = { state.toggleCompactColumn(k) })
-                        }
-                    }
-                    Separator()
-                    // No shortcut here: Ctrl+D (⌘D) deletes the cursor's row in the log, the menu always opens the dashboard (GitHub #14).
-                    Item(tr("Дашборд"), onClick = state::openDashboard)
-                    Item(tr("Дипломы"), shortcut = menuShortcut(KeyAction.AWARDS), onClick = { state.outsideCard(state::openAwards) })
-                    Item(tr("Прохождение"), shortcut = menuShortcut(KeyAction.PROPAGATION), onClick = { state.outsideCard(state::openPropagation) })
-                    Item(tr("Карта QSO"), shortcut = menuShortcut(KeyAction.MAP), onClick = state::openMap)
-                    Item(tr("История поиска"), shortcut = menuShortcut(KeyAction.HISTORY), onClick = state::openHistory)
-                }
-                Menu(tr("Трансивер")) {
-                    Item(tr("Пульт трансивера"), enabled = state.catConfig.enabled || state.rig != null, onClick = { state.showRigPanel = true })
-                    Item(tr("CAT и программы…"), onClick = { state.openSettings(page = ru.r3xed.qsolog.SettingsPage.HARDWARE) })
-                    Separator()
-                    Item(tr("Следующая своя станция"), enabled = state.stations.size > 1, shortcut = menuShortcut(KeyAction.NEXT_STATION), onClick = { state.outsideCard(state::nextStation) })
-                }
-                Menu(tr("Сервис")) {
-                    Item(tr("DX-кластер"), shortcut = menuShortcut(KeyAction.DX_CLUSTER), onClick = { state.outsideCard(state::openDxCluster) })
-                    Item(tr("Онлайн-журналы: LoTW, eQSL, Club Log, QRZ.com, HAMLOG…"), shortcut = menuShortcut(KeyAction.ONLINE_LOGS), onClick = { state.openUpload(selectedOnly = false) })
-                    Item(tr("Подтверждения LoTW"), shortcut = menuShortcut(KeyAction.LOTW_SYNC), onClick = state::syncLotw)
-                    // Shown once the table is set up in the settings; the sync runs only when asked.
-                    if (ru.r3xed.qsolog.data.SheetSync.isScriptUrl(state.sheetUrl)) {
-                        Item(tr("Синхронизировать"), enabled = !state.sheetSyncing, onClick = state::syncSheet)
-                    }
-                    Separator()
-                    Item(tr("Настройки"), shortcut = menuShortcut(KeyAction.SETTINGS), onClick = { state.openSettings() })
-                }
-                Menu(tr("Справка")) {
-                    Item(tr("Справка и калькуляторы"), shortcut = menuShortcut(KeyAction.REFERENCE), onClick = { state.outsideCard(state::openReference) })
-                    Item(tr("Горячие клавиши") + KeyMap.label(KeyAction.KEYS_HELP, IS_MAC).ifEmpty { null }?.let { " ($it)" }.orEmpty(), onClick = { state.showKeys = true })
-                    Item(tr("Что нового"), onClick = { state.showWhatsNew = true })
-                    Item(tr("Сообщить о проблеме"), onClick = {
-                        runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(ProblemReport.url(APP_VERSION, System.getProperty("os.name") + " " + System.getProperty("os.version"), System.getProperty("os.arch")))) }
-                    })
-                }
-            } }
+            key(state.language) { AppMenuBar(state, menu) }
             // Theme from the settings; "system" follows the OS (macOS, Windows).
             val dark = when (state.themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
@@ -420,8 +344,179 @@ fun main() {
                 ) { key(state.language) { App(state, Exports(exportCsv, importCsv, exportAdif, importAdif, exportSelected, exportContest, importContest, saveExport)) } }
             }
         }
+        // "Отдельные окна": the QSO card and the DX cluster in windows of their own; their places are kept while the program runs.
+        val cardWindow = rememberWindowState(width = 640.dp, height = 780.dp)
+        val dxWindow = rememberWindowState(width = 560.dp, height = 760.dp)
+        if (state.separateWindows && (state.pane == Pane.Edit || state.pane == Pane.Contest)) {
+            Window(
+                onCloseRequest = { if (state.pane == Pane.Edit) state.requestClose() else state.requestCloseContest() },
+                title = if (state.form.isNew) tr("Добавить QSO") else tr("QSO с %s", state.form.call),
+                icon = painterResource("icon.png"),
+                state = cardWindow,
+                onPreviewKeyEvent = onKeyAway,
+            ) {
+                LaunchedEffect(Unit) { window.minimumSize = Dimension(480, 520) }
+                if (IS_MAC) mainMenu?.let { key(state.language) { AppMenuBar(state, it) } }
+                WindowTheme(state) {
+                    key(state.language) {
+                        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
+                            if (state.pane == Pane.Contest) key(state.editSession) { ContestPane(state) } else key(state.editSession) { EditPane(state) }
+                        }
+                    }
+                }
+            }
+        }
+        if (state.separateWindows && state.dxWindowOpen) {
+            Window(
+                onCloseRequest = state::closeDxCluster,
+                title = tr("DX-кластер"),
+                icon = painterResource("icon.png"),
+                state = dxWindow,
+                onPreviewKeyEvent = { e ->
+                    val mod = if (IS_MAC) e.isMetaPressed else e.isCtrlPressed
+                    when {
+                        e.type == KeyEventType.KeyDown && !mod && !e.isAltPressed && state.dxKey(dxKeyName(e)) -> true
+                        e.type == KeyEventType.KeyDown && e.key == Key.Escape && !state.dxSpotDialog && !state.dxCommandDialog && !state.dxSettingsDialog -> { state.closeDxCluster(); true }
+                        else -> onKeyAway(e)
+                    }
+                },
+            ) {
+                LaunchedEffect(Unit) { window.minimumSize = Dimension(420, 420) }
+                if (IS_MAC) mainMenu?.let { key(state.language) { AppMenuBar(state, it) } }
+                WindowTheme(state) {
+                    key(state.language) {
+                        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
+                            ru.r3xed.qsolog.ui.DxClusterPane(state)
+                        }
+                    }
+                }
+            }
+        }
         }
     }
+}
+
+/** What the menu bar does with the main window's file dialogs: every window of the program shows the same menu. */
+class MenuActions(
+    val exportAdif: () -> Unit,
+    val importAdif: () -> Unit,
+    val exportCsv: () -> Unit,
+    val importCsv: () -> Unit,
+    val importContest: () -> Unit,
+    val exit: () -> Unit,
+)
+
+/** The program's menu bar; the card's and the cluster's own windows have it too (on a Mac the bar is the window's). */
+@Composable
+fun androidx.compose.ui.window.FrameWindowScope.AppMenuBar(state: AppState, m: MenuActions) {
+    MenuBar {
+        // As in other programs of the system: Файл · Правка · Вид · Трансивер · Сервис · Справка.
+        Menu(tr("Файл")) {
+            Item(tr("Новый QSO"), shortcut = menuShortcut(KeyAction.NEW_QSO), onClick = { state.addQso() })
+            Item(tr("Сохранить связь"), enabled = state.pane == Pane.Edit, shortcut = shortcut(Key.S), onClick = state::trySave)
+            Item(
+                tr("Сохранить и следующая"), enabled = state.pane == Pane.Edit && state.form.isNew,
+                shortcut = KeyShortcut(Key.S, meta = IS_MAC, ctrl = !IS_MAC, shift = true), onClick = { state.saveAndNext() },
+            )
+            Separator()
+            Item(tr("Экспорт лога в ADIF…"), shortcut = menuShortcut(KeyAction.EXPORT_ADIF), onClick = m.exportAdif)
+            Item(tr("Импорт лога из ADIF…"), shortcut = menuShortcut(KeyAction.IMPORT_ADIF), onClick = { state.outsideCard(m.importAdif) })
+            Separator()
+            Item(tr("Экспорт лога в CSV…"), onClick = m.exportCsv)
+            Item(tr("Импорт лога из CSV…"), onClick = m.importCsv)
+            Separator()
+            Item(tr("Экспорт в ЕРМАК / Cabrillo…"), onClick = { state.openContestExport(selectedOnly = false) })
+            Item(tr("Импорт из ЕРМАК / Cabrillo…"), onClick = m.importContest)
+            Separator()
+            Item(tr("Сделать копию журнала"), shortcut = menuShortcut(KeyAction.BACKUP), onClick = { state.backupNow() })
+            Item(tr("Открыть папку копий"), onClick = state::openBackupFolder)
+            if (!IS_MAC) {
+                Separator()
+                Item(tr("Выход"), onClick = { state.flushSettings(); state.stopServer(); state.closeCw(); state.stopStartApps(); m.exit() })
+            }
+        }
+        Menu(tr("Правка")) {
+            Item(tr("Найти в журнале"), onClick = state::requestSearchFocus)
+            Item(tr("Команды…"), shortcut = shortcut(Key.K), onClick = { state.showPalette = true })
+            Separator()
+            Item(tr("Выбрать часть журнала…"), shortcut = menuShortcut(KeyAction.SELECT_PART), onClick = { state.outsideCard { state.showSelect = true } })
+            Item(tr("Снять выбор"), enabled = state.selecting, onClick = state::clearSelection)
+            Item(tr("Печать QSL-наклеек"), enabled = state.selecting, onClick = state::printQslLabels)
+            Item(tr("Отметить: QSL отправлены"), enabled = state.selecting, onClick = state::markQslSent)
+            Item(tr("Удалить выбранные…"), enabled = state.selecting, onClick = { state.askDeleteLog() })
+            Separator()
+            Item(if (state.selecting) tr("Дозаполнить данные корреспондентов (выбранные)") else tr("Дозаполнить данные корреспондентов"), enabled = state.fillProgress == null, onClick = state::fillMissing)
+            Separator()
+            Item(tr("Сбросить фильтр журнала"), enabled = state.logFilter.active, onClick = { state.changeLogFilter(ru.r3xed.qsolog.data.LogFilter()) })
+        }
+        // "Масштаб интерфейса", as in a browser: ⌘+ ⌘− ⌘0 on the Mac, Ctrl elsewhere.
+        Menu(tr("Вид")) {
+            Item(tr("Крупнее"), enabled = state.uiScale != ru.r3xed.qsolog.data.UiScale.STEPS.first(), shortcut = shortcut(Key.Equals), onClick = state::zoomIn)
+            Item(tr("Мельче"), enabled = state.uiScale != ru.r3xed.qsolog.data.UiScale.STEPS.last(), shortcut = shortcut(Key.Minus), onClick = state::zoomOut)
+            Item(tr("Обычный размер (100%)"), shortcut = shortcut(Key.Zero), onClick = state::zoomReset)
+            Menu(tr("Масштаб: %s", state.uiScale.label)) {
+                ru.r3xed.qsolog.data.UiScale.STEPS.forEach { sc ->
+                    CheckboxItem(sc.label, checked = state.uiScale == sc, onCheckedChange = { state.changeUiScale(sc) })
+                }
+            }
+            Separator()
+            CheckboxItem(tr("Компактный журнал"), checked = state.compactLog, onCheckedChange = { state.toggleCompactLog() })
+            CheckboxItem(tr("Отдельные окна: карточка QSO и DX-кластер"), checked = state.separateWindows, onCheckedChange = { state.toggleSeparateWindows() })
+            CheckboxItem(tr("Стрелочный S-метр"), checked = state.analogMeter, onCheckedChange = { state.toggleAnalogMeter() })
+            CheckboxItem(tr("Журнал таблицей"), checked = state.tableMode, shortcut = menuShortcut(KeyAction.LOG_VIEW), onCheckedChange = { state.toggleTableMode() })
+            Menu(tr("Колонки компактного журнала")) {
+                listOf("freq" to tr("Частота"), "rst" to "RST", "name" to tr("Имя и QTH"), "km" to tr("Расстояние")).forEach { (k, t) ->
+                    CheckboxItem(t, checked = k in state.compactColumns, onCheckedChange = { state.toggleCompactColumn(k) })
+                }
+            }
+            Separator()
+            // No shortcut here: Ctrl+D (⌘D) deletes the cursor's row in the log, the menu always opens the dashboard (GitHub #14).
+            Item(tr("Дашборд"), onClick = state::openDashboard)
+            Item(tr("Дипломы"), shortcut = menuShortcut(KeyAction.AWARDS), onClick = { state.outsideCard(state::openAwards) })
+            Item(tr("Прохождение"), shortcut = menuShortcut(KeyAction.PROPAGATION), onClick = { state.outsideCard(state::openPropagation) })
+            Item(tr("Карта QSO"), shortcut = menuShortcut(KeyAction.MAP), onClick = state::openMap)
+            Item(tr("История поиска"), shortcut = menuShortcut(KeyAction.HISTORY), onClick = state::openHistory)
+        }
+        Menu(tr("Трансивер")) {
+            Item(tr("Пульт трансивера"), enabled = state.catConfig.enabled || state.rig != null, onClick = { state.showRigPanel = true })
+            Item(tr("CAT и программы…"), onClick = { state.openSettings(page = ru.r3xed.qsolog.SettingsPage.HARDWARE) })
+            Separator()
+            Item(tr("Следующая своя станция"), enabled = state.stations.size > 1, shortcut = menuShortcut(KeyAction.NEXT_STATION), onClick = { state.outsideCard(state::nextStation) })
+        }
+        Menu(tr("Сервис")) {
+            Item(tr("DX-кластер"), shortcut = menuShortcut(KeyAction.DX_CLUSTER), onClick = { state.openDxClusterAnywhere() })
+            Item(tr("Онлайн-журналы: LoTW, eQSL, Club Log, QRZ.com, HAMLOG…"), shortcut = menuShortcut(KeyAction.ONLINE_LOGS), onClick = { state.openUpload(selectedOnly = false) })
+            Item(tr("Подтверждения LoTW"), shortcut = menuShortcut(KeyAction.LOTW_SYNC), onClick = state::syncLotw)
+            Item(tr("Подтверждения: сводка…"), onClick = { state.showConfirmations = true })
+            // Shown once the table is set up in the settings; the sync runs only when asked.
+            if (ru.r3xed.qsolog.data.SheetSync.isScriptUrl(state.sheetUrl)) {
+                Item(tr("Синхронизировать"), enabled = !state.sheetSyncing, onClick = state::syncSheet)
+            }
+            Item(tr("Обмен по Wi-Fi…"), onClick = { state.showLanSync = true })
+            Separator()
+            Item(tr("Настройки"), shortcut = menuShortcut(KeyAction.SETTINGS), onClick = { state.openSettings() })
+        }
+        Menu(tr("Справка")) {
+            Item(tr("Справка и калькуляторы"), shortcut = menuShortcut(KeyAction.REFERENCE), onClick = { state.outsideCard(state::openReference) })
+            Item(tr("Горячие клавиши") + KeyMap.label(KeyAction.KEYS_HELP, IS_MAC).ifEmpty { null }?.let { " ($it)" }.orEmpty(), onClick = { state.showKeys = true })
+            Item(tr("Что нового"), onClick = { state.showWhatsNew = true })
+            Item(tr("Сообщить о проблеме"), onClick = {
+                runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(ProblemReport.url(APP_VERSION, System.getProperty("os.name") + " " + System.getProperty("os.version"), System.getProperty("os.arch")))) }
+            })
+        }
+    }
+}
+
+/** The program's theme and scale for a window of its own (the card, the cluster). */
+@Composable
+private fun WindowTheme(state: AppState, content: @Composable () -> Unit) {
+    val dark = when (state.themeMode) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+        ThemeMode.CUSTOM -> state.customTheme.dark
+    }
+    QsoTheme(dark, state.uiScale, custom = state.customTheme.takeIf { state.themeMode == ThemeMode.CUSTOM }, focusRing = state.focusRing, content = content)
 }
 
 /** "⌘K": every command of the menus, searchable by name, with its key on the right. */
@@ -449,6 +544,8 @@ fun paletteCommands(state: AppState, files: Exports): List<PaletteCommand> {
         PaletteCommand(tr("Экспорт в ЕРМАК / Cabrillo…")) { state.openContestExport(selectedOnly = false) },
         PaletteCommand(tr("Онлайн-журналы: LoTW, eQSL, Club Log, QRZ.com, HAMLOG…"), k(KeyAction.ONLINE_LOGS)) { state.openUpload(selectedOnly = false) },
         PaletteCommand(tr("Подтверждения LoTW"), k(KeyAction.LOTW_SYNC), state::syncLotw),
+        PaletteCommand(tr("Подтверждения: сводка…")) { state.showConfirmations = true },
+        PaletteCommand(tr("Обмен по Wi-Fi…")) { state.showLanSync = true },
         PaletteCommand(tr("Выбрать часть журнала…"), k(KeyAction.SELECT_PART)) { state.showSelect = true },
         PaletteCommand(tr("Печать QSL-наклеек"), "", state::printQslLabels),
         PaletteCommand(tr("Отметить: QSL отправлены"), "", state::markQslSent),
@@ -500,10 +597,12 @@ fun App(state: AppState, files: Exports) {
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
             // «Журнал таблицей»: the table over the whole window; a contact opens as a card over it, other screens take its place.
+            // "Отдельные окна": the card is in its own window, the main one keeps the log.
+            val cardAway = state.separateWindows && (state.pane == Pane.Edit || state.pane == Pane.Contest)
             val table = state.tableMode && state.pane in setOf(Pane.Empty, Pane.Edit, Pane.Contest)
             if (table) Box(Modifier.weight(1f).fillMaxWidth()) {
                 ru.r3xed.qsolog.ui.LogTable(state, NEW_SHORTCUT, files.exportSelected, Modifier.fillMaxSize())
-                when (state.pane) {
+                if (!cardAway) when (state.pane) {
                     Pane.Edit -> ru.r3xed.qsolog.ui.TableCardOverlay({ state.cardHasFocus = it }) { key(state.editSession) { EditPane(state) } }
                     Pane.Contest -> ru.r3xed.qsolog.ui.TableCardOverlay { key(state.editSession) { ContestPane(state) } }
                     else -> {}
@@ -520,7 +619,7 @@ fun App(state: AppState, files: Exports) {
                     )
                 }
                 Box(Modifier.weight(1f).fillMaxHeight()) {
-                    when (state.pane) {
+                    if (cardAway) EmptyPane(state) else when (state.pane) {
                         Pane.Empty -> EmptyPane(state)
                         // A fresh card (also "＋ Следующая") starts with fresh fields, focus and scroll.
                         Pane.Edit -> key(state.editSession) { EditPane(state) }
@@ -542,6 +641,8 @@ fun App(state: AppState, files: Exports) {
             ru.r3xed.qsolog.ui.StatusBar(state)
             }
             if (state.showPalette) ru.r3xed.qsolog.ui.CommandPalette(paletteCommands(state, files)) { state.showPalette = false }
+            ru.r3xed.qsolog.ui.LanSyncDialog(state)
+            ru.r3xed.qsolog.ui.ConfirmationsDialog(state)
             state.contestTarget?.let { target ->
                 ContestExportDialog(
                     defaults = state.contestDefaults(),

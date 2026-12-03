@@ -114,6 +114,46 @@ class QsoDb(context: Context) : SQLiteOpenHelper(context, "qsolog.db", null, 5),
         writableDatabase.delete("qso", "id = ?", arrayOf(id.toString()))
     }
 
+    /**
+     * Deletes many records in one transaction (43 000 one by one took minutes, and a reload meanwhile brought part of
+     * them back); each UUID is remembered for the table sync, as in [delete].
+     */
+    fun deleteMany(ids: Collection<Long>): Int {
+        if (ids.isEmpty()) return 0
+        val now = System.currentTimeMillis()
+        val db = writableDatabase
+        var n = 0
+        db.beginTransaction()
+        try {
+            val del = db.compileStatement("DELETE FROM qso WHERE id = ?")
+            val mark = db.compileStatement("INSERT OR REPLACE INTO qso_deleted (uid, at) VALUES (?, ?)")
+            for (id in ids) {
+                val uid = db.rawQuery("SELECT uid FROM qso WHERE id = ?", arrayOf(id.toString()))
+                    .use { if (it.moveToFirst()) it.getString(0).orEmpty() else null } ?: continue
+                if (uid.isNotBlank()) { mark.bindString(1, uid); mark.bindLong(2, now); mark.executeInsert() }
+                del.bindLong(1, id)
+                n += del.executeUpdateDelete()
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        return n
+    }
+
+    /** Undo of [deleteMany]: the records come back in one transaction with a fresh change time (it wins over the deletion in the table). */
+    fun restoreMany(list: List<Qso>) {
+        val now = System.currentTimeMillis()
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            for (q in list) save(q.copy(id = 0, updatedAt = now))
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     // ---------- table sync ----------
 
     override fun changedSince(t: Long): List<Qso> =
@@ -138,6 +178,14 @@ class QsoDb(context: Context) : SQLiteOpenHelper(context, "qsolog.db", null, 5),
 
     override fun deleteByUid(uid: String) {
         writableDatabase.delete("qso", "uid = ?", arrayOf(uid))
+    }
+
+    override fun markDeleted(uid: String, at: Long) {
+        writableDatabase.insertWithOnConflict(
+            "qso_deleted", null,
+            ContentValues().apply { put("uid", uid); put("at", at) },
+            SQLiteDatabase.CONFLICT_REPLACE,
+        )
     }
 
     override fun changeUid(old: String, new: String) {

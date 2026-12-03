@@ -77,6 +77,7 @@ class CatAndroid(private val context: Context) {
     /** Opens the link of [c]. Throws with a message for the user when it cannot. */
     fun open(c: CatConfig, baud: Int = c.baud): CatLink = when {
         c.viaIcomLan -> IcomLanLink(c.host, c.port, c.lanUser, c.lanPassword, computer = "QSO-LOG-" + Build.MODEL.take(8))
+        c.protocol == CatProtocol.TCI -> ru.r3xed.qsolog.cat.WebSocketLink.open(c.host, c.port)
         c.protocol.network || c.link == CatLinkType.NETWORK -> tcpLink(c.host, c.port)
         c.link == CatLinkType.BLUETOOTH -> openBluetooth(c)
         else -> openUsb(c, baud)

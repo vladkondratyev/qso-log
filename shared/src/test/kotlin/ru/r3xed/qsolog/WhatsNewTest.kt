@@ -26,15 +26,13 @@ class WhatsNewTest {
 
     @Test
     fun computerAndPhonePoints() {
-        // 3.2: the live CW line on both; the sync crash on the phone, the dashboard menu on the computer.
+        // 3.3: Wi-Fi exchange first on both; windows and OmniRig only on the computer.
         I18n.chosen = Lang.RU
         try {
-            assertTrue(WhatsNew.items(desktop = true).first().startsWith("Живая передача CW"))
-            assertTrue(WhatsNew.items(desktop = false).first().startsWith("Живая передача CW"))
-            assertTrue(WhatsNew.items(desktop = false).any { "синхронизирует настройки" in it })
-            assertTrue(WhatsNew.items(desktop = true).none { "синхронизирует настройки" in it })
-            assertTrue(WhatsNew.items(desktop = true).any { "Дашборд" in it })
-            assertTrue(WhatsNew.items(desktop = false).none { "Дашборд" in it })
+            assertTrue(WhatsNew.items(desktop = true).first().startsWith("Обмен журналами по Wi-Fi"))
+            assertTrue(WhatsNew.items(desktop = false).first().startsWith("Обмен журналами по Wi-Fi"))
+            assertTrue(WhatsNew.items(desktop = true).any { "Отдельные окна" in it })
+            assertTrue(WhatsNew.items(desktop = false).none { "Отдельные окна" in it || "OmniRig" in it })
         } finally {
             I18n.chosen = Lang.SYSTEM
         }
