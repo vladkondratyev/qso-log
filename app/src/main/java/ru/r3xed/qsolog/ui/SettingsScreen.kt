@@ -302,8 +302,10 @@ fun SettingsScreen(
                             if (vm.uiScale != ru.r3xed.qsolog.data.UiScale.S100) tr("масштаб %s", vm.uiScale.label) else null,
                             if (vm.keepScreenOn) tr("экран не гаснет") else null,
                             tr("клавиши: %s", if (vm.keymap.isEmpty()) tr("как в программе") else tr("свои")),
-                        ).joinToString(" · "),
+                        ).joinToString(" · ").let { if (vm.simpleUi) tr("простой") + " · " + it else it },
                     ) {
+                        SwitchLine(tr("Простой интерфейс"), vm.simpleUi) { vm.changeSimpleUi(it) }
+                        Note(tr("Простой интерфейс: в меню ⋮ только частые пункты. CONTEST MODE возвращается, когда режим контеста включён. Вкладки внизу и клавиши внешней клавиатуры работают как раньше. Действует только на этом телефоне."))
                         Text(tr("Язык / Language"), style = MaterialTheme.typography.titleSmall)
                         // Same row of options as the theme; the chosen one is filled.
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

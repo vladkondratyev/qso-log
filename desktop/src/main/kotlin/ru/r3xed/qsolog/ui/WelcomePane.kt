@@ -37,7 +37,7 @@ import ru.r3xed.qsolog.AppState
 import ru.r3xed.qsolog.data.Geo
 
 /**
- * First start: callsign and where the station is — two short steps, then the log. Station data sources (QRZ.ru,
+ * First start: callsign, where the station is and the way of working (the menus' length) — three short steps, then the log. Station data sources (QRZ.ru,
  * QRZ.com) are offered later, where they help: the card says so when a station is found by prefix only.
  * Everything is saved as it is typed; "Настроить позже" leaves at any step, the settings have the same fields.
  */
@@ -46,20 +46,21 @@ fun WelcomePane(vm: AppState) {
     val s = vm.settings
     val x = LocalExtra.current
     var step by rememberSaveable { mutableIntStateOf(0) }
+    var styleOffered by rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     Column(
         Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).verticalScroll(rememberScrollState()).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Column(Modifier.widthIn(max = 560.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             QsoLogo(fontSize = 34.sp)
-            Text(tr("Шаг %s из 2", step + 1), style = MaterialTheme.typography.titleSmall, color = x.muted)
+            Text(tr("Шаг %s из 3", step + 1), style = MaterialTheme.typography.titleSmall, color = x.muted)
             when (step) {
                 0 -> {
                     Text(tr("Ваш позывной"), style = MaterialTheme.typography.headlineSmall)
                     Text(tr("Он попадёт в каждую связь и в файлы ADIF."), style = MaterialTheme.typography.bodyLarge, color = x.muted)
                     SettingField(tr("Мой позывной"), s.myCall, { vm.updateSettings(s.copy(myCall = it.uppercase().trim())) }, mono = true, caps = true)
                 }
-                else -> {
+                1 -> {
                     Text(tr("Где вы находитесь"), style = MaterialTheme.typography.headlineSmall)
                     Text(
                         tr("От QTH-локатора считаются расстояние и азимут до абонента. Не знаете локатор — впишите город и нажмите «Определить по городу»."),
@@ -77,14 +78,21 @@ fun WelcomePane(vm: AppState) {
                         style = MaterialTheme.typography.bodyMedium, color = x.muted,
                     )
                 }
+                else -> {
+                    Text(tr("Как вы работаете?"), style = MaterialTheme.typography.headlineSmall)
+                    Text(tr("От этого зависит только, сколько пунктов в меню. Поменять можно в любой момент: Настройки → Интерфейс."), style = MaterialTheme.typography.bodyLarge, color = x.muted)
+                    StyleChoice(vm.simpleUi, tr("Просто веду журнал"), tr("В меню — то, что нужно каждый день: новая связь, поиск, ADIF, кластер, карта, онлайн-журналы.")) { vm.changeSimpleUi(true) }
+                    StyleChoice(!vm.simpleUi, tr("Трансивер, CW, контесты"), tr("Все пункты меню сразу: дипломы, прохождение, CSV, QSL-наклейки, обмен по Wi-Fi и остальное.")) { vm.changeSimpleUi(false) }
+                }
             }
             Spacer(Modifier.height(4.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (step > 0) TextButton(onClick = { step-- }) { Text(tr("Назад"), fontSize = 17.sp) }
                 Spacer(Modifier.weight(1f))
-                if (step < 1) {
+                if (step < 2) {
                     Button(
-                        onClick = { step++ },
+                        // The first start offers the short menus; the third step shows the choice.
+                        onClick = { if (step == 1 && !styleOffered) { styleOffered = true; vm.changeSimpleUi(true) }; step++ },
                         enabled = step != 0 || s.myCall.length >= 3,
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.height(52.dp),
@@ -98,4 +106,17 @@ fun WelcomePane(vm: AppState) {
             TextButton(onClick = vm::finishWelcome) { Text(tr("Настроить позже"), fontSize = 16.sp, color = x.muted) }
         }
     }
+}
+
+/** One way of working on the first start: the chosen one is filled. */
+@Composable
+private fun StyleChoice(on: Boolean, title: String, text: String, onClick: () -> Unit) {
+    val content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
+        Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(text, style = MaterialTheme.typography.bodyMedium)
+    }
+    val m = Modifier.fillMaxWidth()
+    val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp, vertical = 12.dp)
+    if (on) Button(onClick = onClick, modifier = m, shape = RoundedCornerShape(14.dp), contentPadding = pad) { Column(Modifier.fillMaxWidth(), content = content) }
+    else OutlinedButton(onClick = onClick, modifier = m, shape = RoundedCornerShape(14.dp), contentPadding = pad) { Column(Modifier.fillMaxWidth(), content = content) }
 }

@@ -283,8 +283,10 @@ fun SettingsPane(
                             tr("тема: %s", vm.themeMode.label.lowercase()),
                             if (vm.uiScale != ru.r3xed.qsolog.data.UiScale.S100) tr("масштаб %s", vm.uiScale.label) else null,
                             tr("клавиши: %s", if (vm.keymap.isEmpty()) tr("как в программе") else tr("свои")),
-                        ).joinToString(" · "),
+                        ).joinToString(" · ").let { if (vm.simpleUi) tr("простой") + " · " + it else it },
                     ) {
+                        SwitchRow(tr("Простой интерфейс"), vm.simpleUi) { vm.changeSimpleUi(it) }
+                        Note(tr("Простой интерфейс: в меню только частые пункты. Пункт возвращается, когда его функция включена: «Пульт трансивера» — с CAT, «Следующая своя станция» — когда станций несколько, ЕРМАК / Cabrillo — в режиме контеста. Клавиши и «Команды…» (Ctrl+K, ⌘K) находят всё. Действует только на этом компьютере; меняется и в меню «Вид»."))
                         Text(tr("Язык / Language"), style = MaterialTheme.typography.titleSmall)
                         // Same row of options as the theme; the chosen one is filled.
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
