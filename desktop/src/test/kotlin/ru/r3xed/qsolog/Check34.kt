@@ -55,6 +55,8 @@ fun main(args: Array<String>) {
             shot("w1")
             clicks.forEachIndexed { i, p -> click(p); shot("w${i + 2}") }
             state.finishWelcome()
+            state.openDashboard()
+            shot("d1-first-steps-empty-log")
             state.openSettings()
             state.settingsFocus = "Интерфейс"
             shot("s1-interface-full")

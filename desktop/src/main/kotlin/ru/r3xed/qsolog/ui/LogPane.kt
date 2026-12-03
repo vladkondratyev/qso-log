@@ -344,6 +344,19 @@ fun LogPane(state: AppState, shortcut: String, onExportSelected: () -> Unit, mod
                         tr("Нажмите «Добавить QSO», чтобы записать первую связь. Если удерживать кнопку, запишется голосовая заметка. Старый лог можно загрузить из ADIF или CSV в меню «Файл»."),
                         style = MaterialTheme.typography.bodyLarge, color = x.muted,
                     )
+                    // An empty log: the three ways to start, as buttons.
+                    if (state.allQsos.isEmpty()) {
+                        androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
+                        androidx.compose.material3.Button(onClick = { state.addQso() }, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)) {
+                            Icon(Icons.Filled.Add, null); androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp)); Text(tr("Новая связь"))
+                        }
+                        androidx.compose.material3.OutlinedButton(onClick = { state.outsideCard { state.importAdifTick++ } }, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)) {
+                            Icon(Icons.Filled.ImportExport, null); androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp)); Text(tr("Загрузить старый лог (ADIF)…"))
+                        }
+                        androidx.compose.material3.OutlinedButton(onClick = { state.showLanSync = true }, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)) {
+                            Icon(Icons.Filled.Wifi, null); androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp)); Text(tr("Принять журнал по Wi-Fi…"))
+                        }
+                    }
                 }
             }
         } else {
