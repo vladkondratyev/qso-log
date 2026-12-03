@@ -233,6 +233,12 @@ fun LogScreen(
                             leadingIcon = { Icon(Icons.Filled.ImportExport, null) },
                             onClick = { menu = false; vm.showTransfer = true },
                         )
+                        DropdownMenuItem(
+                            text = { Text(tr("Подтверждения QSO…"), fontSize = 18.sp) },
+                            leadingIcon = { Icon(Icons.Filled.Verified, null) },
+                            onClick = { menu = false; vm.showConfirmations = true },
+                        )
+                        HorizontalDivider()
                         // Shown once the table is set up in the settings; the sync runs only from here or there.
                         if (SheetSync.isScriptUrl(vm.sheetUrl)) {
                             DropdownMenuItem(
@@ -246,11 +252,6 @@ fun LogScreen(
                             text = { Text(tr("Обмен по Wi-Fi…"), fontSize = 18.sp) },
                             leadingIcon = { Icon(Icons.Filled.Wifi, null) },
                             onClick = { menu = false; vm.showLanSync = true },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(tr("Подтверждения QSO…"), fontSize = 18.sp) },
-                            leadingIcon = { Icon(Icons.Filled.Verified, null) },
-                            onClick = { menu = false; vm.showConfirmations = true },
                         )
                         HorizontalDivider()
                         DropdownMenuItem(

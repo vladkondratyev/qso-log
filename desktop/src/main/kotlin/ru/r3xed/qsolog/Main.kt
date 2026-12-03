@@ -460,15 +460,16 @@ fun androidx.compose.ui.window.FrameWindowScope.AppMenuBar(state: AppState, m: M
                 }
             }
             Separator()
-            CheckboxItem(tr("Компактный журнал"), checked = state.compactLog, onCheckedChange = { state.toggleCompactLog() })
-            CheckboxItem(tr("Отдельные окна: карточка QSO и DX-кластер"), checked = state.separateWindows, onCheckedChange = { state.toggleSeparateWindows() })
-            CheckboxItem(tr("Стрелочный S-метр"), checked = state.analogMeter, onCheckedChange = { state.toggleAnalogMeter() })
             CheckboxItem(tr("Журнал таблицей"), checked = state.tableMode, shortcut = menuShortcut(KeyAction.LOG_VIEW), onCheckedChange = { state.toggleTableMode() })
+            CheckboxItem(tr("Компактный журнал"), checked = state.compactLog, onCheckedChange = { state.toggleCompactLog() })
             Menu(tr("Колонки компактного журнала")) {
                 listOf("freq" to tr("Частота"), "rst" to "RST", "name" to tr("Имя и QTH"), "km" to tr("Расстояние")).forEach { (k, t) ->
                     CheckboxItem(t, checked = k in state.compactColumns, onCheckedChange = { state.toggleCompactColumn(k) })
                 }
             }
+            Separator()
+            CheckboxItem(tr("Отдельные окна: карточка QSO и DX-кластер"), checked = state.separateWindows, onCheckedChange = { state.toggleSeparateWindows() })
+            CheckboxItem(tr("Стрелочный S-метр"), checked = state.analogMeter, onCheckedChange = { state.toggleAnalogMeter() })
             Separator()
             // No shortcut here: Ctrl+D (⌘D) deletes the cursor's row in the log, the menu always opens the dashboard (GitHub #14).
             Item(tr("Дашборд"), onClick = state::openDashboard)
@@ -485,9 +486,11 @@ fun androidx.compose.ui.window.FrameWindowScope.AppMenuBar(state: AppState, m: M
         }
         Menu(tr("Сервис")) {
             Item(tr("DX-кластер"), shortcut = menuShortcut(KeyAction.DX_CLUSTER), onClick = { state.openDxClusterAnywhere() })
+            Separator()
             Item(tr("Онлайн-журналы: LoTW, eQSL, Club Log, QRZ.com, HAMLOG…"), shortcut = menuShortcut(KeyAction.ONLINE_LOGS), onClick = { state.openUpload(selectedOnly = false) })
             Item(tr("Подтверждения LoTW"), shortcut = menuShortcut(KeyAction.LOTW_SYNC), onClick = state::syncLotw)
-            Item(tr("Подтверждения: сводка…"), onClick = { state.showConfirmations = true })
+            Item(tr("Подтверждения QSO…"), onClick = { state.showConfirmations = true })
+            Separator()
             // Shown once the table is set up in the settings; the sync runs only when asked.
             if (ru.r3xed.qsolog.data.SheetSync.isScriptUrl(state.sheetUrl)) {
                 Item(tr("Синхронизировать"), enabled = !state.sheetSyncing, onClick = state::syncSheet)
@@ -544,7 +547,7 @@ fun paletteCommands(state: AppState, files: Exports): List<PaletteCommand> {
         PaletteCommand(tr("Экспорт в ЕРМАК / Cabrillo…")) { state.openContestExport(selectedOnly = false) },
         PaletteCommand(tr("Онлайн-журналы: LoTW, eQSL, Club Log, QRZ.com, HAMLOG…"), k(KeyAction.ONLINE_LOGS)) { state.openUpload(selectedOnly = false) },
         PaletteCommand(tr("Подтверждения LoTW"), k(KeyAction.LOTW_SYNC), state::syncLotw),
-        PaletteCommand(tr("Подтверждения: сводка…")) { state.showConfirmations = true },
+        PaletteCommand(tr("Подтверждения QSO…")) { state.showConfirmations = true },
         PaletteCommand(tr("Обмен по Wi-Fi…")) { state.showLanSync = true },
         PaletteCommand(tr("Выбрать часть журнала…"), k(KeyAction.SELECT_PART)) { state.showSelect = true },
         PaletteCommand(tr("Печать QSL-наклеек"), "", state::printQslLabels),

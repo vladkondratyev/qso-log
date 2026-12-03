@@ -163,6 +163,7 @@ fun SettingsScreen(
                 SettingsPage.MAIN -> {
                     // Each block opens on its own; the header sums up what is set. A first start opens what must be filled.
                     val many = vm.stations.size > 1
+                    Section(tr("Станция"))
                     SettingsBlock(
                         if (many) tr("Мои станции") else tr("Моя станция"),
                         (if (many) tr("станций: %s", vm.stations.size) + " · " + tr("в работе: ") else "") +
@@ -203,6 +204,7 @@ fun SettingsScreen(
                         ActivationSettings(vm)
                     }
 
+                    Section(tr("Работа в эфире"))
                     SettingsBlock(
                         tr("Ввод связи"),
                         tr("клавиатура: %s", vm.keypad.label().lowercase()) + " · " +
@@ -245,9 +247,7 @@ fun SettingsScreen(
                         Note(tr("Если у записи диапазон или вид, который здесь выключен, кнопка для него в её карточке всё равно видна."))
                     }
 
-                    PageRow(tr("Оборудование и программы"), hardwareSummary(vm), Icons.Filled.Router, alert = catAlert(vm)) { vm.settingsPage = SettingsPage.HARDWARE }
-                    PageRow(tr("Справочники и онлайн-журналы"), sourcesSummary(vm), Icons.Filled.TravelExplore, alert = sourcesAlert(vm)) { vm.settingsPage = SettingsPage.SOURCES }
-
+                    Section(tr("Журнал и программа"))
                     SettingsBlock(
                         tr("Журнал связей"),
                         // Sync first: the line is cut on narrow phones, and it is the part that changes.
@@ -360,6 +360,10 @@ fun SettingsScreen(
                         KeysSettings(vm)
                     }
 
+                    Section(tr("Подключения"))
+                    PageRow(tr("Оборудование и программы"), hardwareSummary(vm), Icons.Filled.Router, alert = catAlert(vm)) { vm.settingsPage = SettingsPage.HARDWARE }
+                    PageRow(tr("Справочники и онлайн-журналы"), sourcesSummary(vm), Icons.Filled.TravelExplore, alert = sourcesAlert(vm)) { vm.settingsPage = SettingsPage.SOURCES }
+
                     // About: version, tap to open the project page.
                     val uri = LocalUriHandler.current
                     Column(
@@ -406,7 +410,7 @@ fun SettingsScreen(
                         DigiSettings(vm)
                     }
 
-                    SettingsBlock(tr("Телеграф (CW) — DTR/RTS или cwdaemon"), cwSummary(vm)) {
+                    SettingsBlock(tr("Телеграф (CW) — ключ, TCI, cwdaemon"), cwSummary(vm)) {
                         CwSettings(vm)
                     }
 

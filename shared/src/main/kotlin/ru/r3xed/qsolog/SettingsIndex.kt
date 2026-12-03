@@ -17,7 +17,7 @@ object SettingsIndex {
         Entry("Интерфейс", SettingsPage.MAIN, "язык тема масштаб экран клавиши тёмная светлая своя цвет палитра обводка контраст таблица колонки language theme scale zoom keys custom colour contrast table columns"),
         Entry("CAT — трансивер", SettingsPage.HARDWARE, "cat трансивер icom kenwood yaesu omnirig hamlib rigctld com порт usb bluetooth ft-890 ft-990 radio трансвертер transverter xvtr"),
         Entry("Цифровые виды — WSJT-X, JTDX, MSHV", SettingsPage.HARDWARE, "wsjt jtdx mshv ft8 udp цифра digital"),
-        Entry("Телеграф (CW) — DTR/RTS или cwdaemon", SettingsPage.HARDWARE, "cw телеграф ключ dtr rts cwdaemon скорость wpm keyer ptt задержка макросы контест"),
+        Entry("Телеграф (CW) — ключ, TCI, cwdaemon", SettingsPage.HARDWARE, "cw телеграф ключ dtr rts tci cwdaemon скорость wpm keyer ptt задержка макросы контест"),
         Entry("Запускать вместе с QSO-LOG", SettingsPage.HARDWARE, "автозапуск программы запуск start apps"),
         Entry("Данные о корреспонденте", SettingsPage.SOURCES, "qrz.ru qrz.com hamqth qrzcq справочник логин пароль имя фото прошлой связи callbook"),
         Entry("DX-кластер", SettingsPage.SOURCES, "кластер cluster dxspider сервер споты уведомления watch список ожидания"),
