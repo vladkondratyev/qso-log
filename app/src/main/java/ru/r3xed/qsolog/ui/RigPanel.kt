@@ -72,7 +72,7 @@ import ru.r3xed.qsolog.tr
 internal val RIG_MODES = listOf("CW", "SSB", "FT8", "FT4", "RTTY", "AM", "FM")
 
 /** Tuning steps of the panel, Hz. */
-internal val TUNE_STEPS = listOf(10, 100, 1000, 10_000)
+internal val TUNE_STEPS = listOf(10, 100, 500, 1000, 10_000)
 
 internal fun stepLabel(hz: Int): String = if (hz >= 1000) tr("%s кГц", hz / 1000) else tr("%s Гц", hz)
 

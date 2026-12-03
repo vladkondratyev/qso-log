@@ -36,6 +36,7 @@ object CatDesktop {
     fun open(c: CatConfig, baud: Int = c.baud): CatLink = when {
         c.protocol == CatProtocol.OMNIRIG -> openOmniRig(c)
         c.viaIcomLan -> IcomLanLink(c.host, c.port, c.lanUser, c.lanPassword, computer = computerName())
+        c.protocol == CatProtocol.TCI -> ru.r3xed.qsolog.cat.WebSocketLink.open(c.host, c.port)
         c.protocol.network || c.link == CatLinkType.NETWORK -> tcpLink(c.host, c.port)
         else -> openSerial(c, baud)
     }

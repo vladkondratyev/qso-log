@@ -395,7 +395,9 @@ class AppState {
             if (settings.qrzcqLogin.isNotBlank()) add(SearchSource.QRZCQ to { qrzCq.lookup(home) })
         }
         if (books.isEmpty()) throw QrzException(403, tr("Укажите учётную запись QRZ.ru в настройках"))
-        return ru.r3xed.qsolog.data.lookupAll(books)
+        val info = ru.r3xed.qsolog.data.lookupAll(books) ?: return null
+        // "Латиница": name, QTH, region in passport transliteration; the country by its DXCC name.
+        return if (latinLookup) ru.r3xed.qsolog.data.Translit.info(info, ru.r3xed.qsolog.data.Cty.lookup(home)?.entity?.name) else info
     }
 
     /** Region and RDA (QRZ.ru site), region and zones (QRZ.com) into ADIF STATE / CNTY / CQZ / ITUZ unless the card has them. */
@@ -509,6 +511,25 @@ class AppState {
     }
 
     /** The log in two-line rows: more contacts on the screen. Esc on «Готов к записи» switches it. */
+    /** "Отдельные окна": the card and the cluster in windows of their own (Main.kt). */
+    var separateWindows by mutableStateOf(prefs.separateWindows); private set
+
+    fun toggleSeparateWindows() {
+        separateWindows = !separateWindows
+        prefs.separateWindows = separateWindows
+        // The cluster open in the pane moves to its window, and back.
+        if (separateWindows && pane == Pane.DxCluster) { pane = Pane.Empty; dxWindowOpen = true }
+        else if (!separateWindows && dxWindowOpen) { dxWindowOpen = false; pane = Pane.DxCluster }
+    }
+
+    /** "Стрелочный S-метр" in the transceiver panel. */
+    var analogMeter by mutableStateOf(prefs.analogMeter); private set
+
+    fun toggleAnalogMeter() {
+        analogMeter = !analogMeter
+        prefs.analogMeter = analogMeter
+    }
+
     var compactLog by mutableStateOf(prefs.compactLog); private set
 
     fun toggleCompactLog() {
@@ -575,6 +596,14 @@ class AppState {
 
     /** "Только имя": the first name alone goes into the card (no patronymic, no surname). */
     var nameOnly by mutableStateOf(prefs.nameOnly); private set
+
+    /** "Латиница": what the callbooks give goes into the card in Latin letters (see [ru.r3xed.qsolog.data.Translit]). */
+    var latinLookup by mutableStateOf(prefs.latinLookup); private set
+
+    fun changeLatinLookup(on: Boolean) {
+        latinLookup = on
+        prefs.latinLookup = on
+    }
 
     fun changeNameOnly(on: Boolean) {
         nameOnly = on
@@ -944,6 +973,13 @@ class AppState {
             selected = emptySet()
             reload()
             say(tr("История QSO удалена: %s записей", n))
+        }
+    }
+
+    private fun restoreMany(list: List<Qso>) {
+        scope.launch {
+            withContext(Dispatchers.IO) { db.restoreMany(list) }
+            reload()
         }
     }
 
@@ -1892,9 +1928,9 @@ class AppState {
         qsos = qsos.filter { it.id !in ids }
         allQsos = allQsos.filter { it.id !in ids }
         scope.launch {
-            withContext(Dispatchers.IO) { ids.forEach { db.delete(it) } }
+            withContext(Dispatchers.IO) { db.deleteMany(ids) }
             reload()
-            _messages.send(Message(tr("Удалено связей: %s", list.size)) { list.forEach(::restore) })
+            _messages.send(Message(tr("Удалено связей: %s", list.size)) { restoreMany(list) })
         }
     }
 
@@ -2233,6 +2269,73 @@ class AppState {
     }
 
 
+    // ---------- the log exchanged over Wi-Fi, without Google ----------
+
+    /** «Обмен по Wi-Fi» is open, and what it shows. */
+    var showLanSync by mutableStateOf(false)
+    var lanSync by mutableStateOf<ru.r3xed.qsolog.data.LanSyncUi>(ru.r3xed.qsolog.data.LanSyncUi.Idle); private set
+    private var lanHost: ru.r3xed.qsolog.data.LanSyncHost? = null
+    private val lanPending = ru.r3xed.qsolog.data.LanPending(java.io.File(AppDirs.data, "wifi-sync-pending.txt"))
+    private val lanDevice get() = "QSO-LOG · " + (System.getProperty("os.name") ?: "PC")
+
+    /** «Принять обмен»: waits for the other device, showing this one's address and a fresh code. */
+    fun startLanHost() {
+        stopLanHost()
+        val code = ru.r3xed.qsolog.data.LanSync.newCode()
+        val h = try {
+            ru.r3xed.qsolog.data.LanSyncHost(db, code, lanDevice, { r -> scope.launch { lanFinished(r) } })
+        } catch (e: Exception) {
+            lanSync = ru.r3xed.qsolog.data.LanSyncUi.Failed(e.message ?: e.javaClass.simpleName)
+            return
+        }
+        lanHost = h
+        lanSync = ru.r3xed.qsolog.data.LanSyncUi.Hosting(ru.r3xed.qsolog.digi.localAddresses(), h.port, code)
+    }
+
+    fun stopLanHost() {
+        lanHost?.stop()
+        lanHost = null
+        if (lanSync is ru.r3xed.qsolog.data.LanSyncUi.Hosting) lanSync = ru.r3xed.qsolog.data.LanSyncUi.Idle
+    }
+
+    /** The address typed last time: the same computer usually. */
+    var lanLastAddress by mutableStateOf(""); private set
+
+    /** «Подключиться»: the other device waits at [address] with [code]. */
+    fun connectLan(address: String, code: String) {
+        if (lanSync is ru.r3xed.qsolog.data.LanSyncUi.Connecting) return
+        lanLastAddress = address.trim()
+        stopLanHost()
+        lanSync = ru.r3xed.qsolog.data.LanSyncUi.Connecting
+        scope.launch {
+            val r = runCatching { withContext(Dispatchers.IO) { ru.r3xed.qsolog.data.LanSync.connect(address, code.filter(Char::isDigit), db, lanDevice) } }
+            lanFinished(r)
+        }
+    }
+
+    fun closeLanSync() {
+        stopLanHost()
+        showLanSync = false
+        if (lanSync !is ru.r3xed.qsolog.data.LanSyncUi.Connecting) lanSync = ru.r3xed.qsolog.data.LanSyncUi.Idle
+    }
+
+    private fun lanFinished(r: Result<ru.r3xed.qsolog.data.LanSync.Result>) {
+        lanHost = null
+        r.onSuccess { res ->
+            reload()
+            val cloud = SheetSync.isScriptUrl(sheetUrl)
+            // Contacts taken from the other device keep its change time: the table gets them by their UUIDs.
+            if (cloud) lanPending.add(res.touched)
+            val text = tr("Обмен с «%s» завершён: отправлено %s, получено %s, удалено %s.", res.peer.ifBlank { "?" }, res.sent, res.received, res.deleted) +
+                if (cloud) " " + tr("Изменения уходят в Google Таблицу.") else ""
+            lanSync = ru.r3xed.qsolog.data.LanSyncUi.Done(text)
+            say(text)
+            if (cloud && res.touched.isNotEmpty()) syncSheet()
+        }.onFailure { e ->
+            lanSync = ru.r3xed.qsolog.data.LanSyncUi.Failed(e.message ?: e.javaClass.simpleName)
+        }
+    }
+
     // ---------- table sync ----------
 
     /** The Apps Script address of the user's Google Sheet; sync runs only when the user asks for it. */
@@ -2266,13 +2369,14 @@ class AppState {
         sheetSyncing = true
         scope.launch {
             val r = runCatching {
-                withContext(Dispatchers.IO) { SheetSync.sync(url, db, SyncState(prefs.sheetSince, prefs.sheetLastPush)) }
+                withContext(Dispatchers.IO) { SheetSync.sync(url, db, SyncState(prefs.sheetSince, prefs.sheetLastPush), extra = lanPending.read()) }
             }
             sheetSyncing = false
             val time = TIME_FMT.format(LocalDateTime.now(ZoneOffset.UTC)) + " UTC"
             r.onSuccess { res ->
                 prefs.sheetSince = res.state.since
                 prefs.sheetLastPush = res.state.lastPush
+                lanPending.clear()
                 sheetOk = true
                 sheetStatus = tr("Синхронизировано в %s: отправлено %s, получено %s", time, res.sent, res.received)
                 reload()
@@ -2835,7 +2939,8 @@ class AppState {
         lateinit var session: CatSession
         session = CatSession(c, { CatDesktop.open(c) }, { st -> scope.launch { if (catSession === session) onCat(st) } },
             openAt = if (c.serial) ({ b -> CatDesktop.open(c, b) }) else null,
-            onBaud = { b -> scope.launch { if (catSession === session) { catConfig = catConfig.copy(baud = b); prefs.cat = catConfig } } })
+            onBaud = { b -> scope.launch { if (catSession === session) { catConfig = catConfig.copy(baud = b); prefs.cat = catConfig } } },
+            onSpotClick = { call, hz -> scope.launch { if (catSession === session) tciSpotClicked(call, hz) } })
         catSession = session
         session.start()
     }
@@ -2936,7 +3041,10 @@ class AppState {
     }
 
     private fun onCat(st: CatStatus) {
+        val wasUp = catRig != null
         catStatus = st
+        // TCI has just answered: the cluster's spots go onto the SDR's panorama.
+        if (!wasUp && catRig != null && catConfig.protocol == ru.r3xed.qsolog.cat.CatProtocol.TCI) tciAllSpots()
         catRig?.let { r ->
             rememberBand(r)
             applyRig(r)
@@ -2947,6 +3055,49 @@ class AppState {
 
     /** The transceiver panel (a click on the TRX line, or its key) is open. */
     var showRigPanel by mutableStateOf(false)
+
+    // ---------- TCI: CW text, spots on the SDR's panorama ----------
+
+    /** A command straight to a TCI radio; false when CAT is not TCI or not connected. */
+    fun rigRaw(text: String): Boolean {
+        if (catConfig.protocol != ru.r3xed.qsolog.cat.CatProtocol.TCI) return false
+        val s = catSession?.takeIf { it.connected } ?: return false
+        s.send(CatCommand.Raw(text))
+        return true
+    }
+
+    private fun tciSpotColor(s: DxSpot): Long {
+        val idx = dxAlertIndex?.takeIf { it.first === allQsos }?.second ?: ru.r3xed.qsolog.data.DxLogIndex(allQsos).also { dxAlertIndex = allQsos to it }
+        return when (idx.mark(s)) {
+            ru.r3xed.qsolog.data.DxMark.NEW_COUNTRY -> 0xFFE53935L
+            ru.r3xed.qsolog.data.DxMark.NEW_REGION, ru.r3xed.qsolog.data.DxMark.NEW_BAND -> 0xFFFB8C00L
+            ru.r3xed.qsolog.data.DxMark.NEW_MODE -> 0xFFFDD835L
+            ru.r3xed.qsolog.data.DxMark.WORKED -> 0xFF9E9E9EL
+            ru.r3xed.qsolog.data.DxMark.NONE -> 0xFF42A5F5L
+        }
+    }
+
+    private fun tciSpotText(s: DxSpot) = ru.r3xed.qsolog.cat.TciDriver.spot(s.call, s.mode, s.hz, tciSpotColor(s), s.comment.ifBlank { s.spotter })
+
+    /** A new spot onto the panorama; the ones the list has let go (too old) leave it. */
+    private fun tciSpots(was: List<DxSpot>, new: DxSpot) {
+        if (catConfig.protocol != ru.r3xed.qsolog.cat.CatProtocol.TCI || catRig == null) return
+        val now = dxSpots.map { it.call }.toSet()
+        was.map { it.call }.distinct().filter { it !in now }.forEach { rigRaw(ru.r3xed.qsolog.cat.TciDriver.spotDelete(it)) }
+        rigRaw(tciSpotText(new))
+    }
+
+    private fun tciAllSpots() {
+        if (!rigRaw(ru.r3xed.qsolog.cat.TciDriver.SPOT_CLEAR)) return
+        dxSpots.take(150).forEach { rigRaw(tciSpotText(it)) }
+    }
+
+    /** A spot clicked on the SDR's panorama: the card for that station (the SDR has tuned itself). */
+    private fun tciSpotClicked(call: String, hz: Long) {
+        val s = dxSpots.firstOrNull { it.call.equals(call, ignoreCase = true) }
+            ?: DxSpot(khz = hz / 1000.0, call = call, spotter = "", comment = "", timeUtc = System.currentTimeMillis())
+        workSpot(if (hz > 0) s.copy(khz = hz / 1000.0) else s, tune = false)
+    }
 
     // ---------- DX cluster ----------
 
@@ -3015,18 +3166,49 @@ class AppState {
         }
     }
 
+    /** The cluster in its own window ("Отдельные окна"). */
+    var dxWindowOpen by mutableStateOf(false); private set
+
     fun openDxCluster() {
-        pane = Pane.DxCluster
+        if (separateWindows) dxWindowOpen = true else pane = Pane.DxCluster
+    }
+
+    /** The menu and the key: in its own window the cluster opens beside the card; in the pane — after the card. */
+    fun openDxClusterAnywhere() {
+        if (separateWindows) openDxCluster() else outsideCard(::openDxCluster)
     }
 
     fun closeDxCluster() {
-        pane = Pane.Empty
+        if (dxWindowOpen) dxWindowOpen = false else pane = Pane.Empty
+    }
+
+    /** The cluster's band and mode chips follow the radio. */
+    var dxFollowRig by mutableStateOf(prefs.dxFollowRig); private set
+
+    fun toggleDxFollowRig() {
+        dxFollowRig = !dxFollowRig
+        prefs.dxFollowRig = dxFollowRig
+        if (!dxFollowRig) { dxBand = null; dxGroups = emptySet() }
+    }
+
+    /** The user let the node go ("Отключиться"): the list no longer connects by itself until "Подключиться". */
+    var dxManualOff by mutableStateOf(false); private set
+
+    fun dxDisconnect() {
+        dxManualOff = true
+        dxStopJob?.cancel()
+        stopDx()
+    }
+
+    fun dxConnect() {
+        dxManualOff = false
+        startDx()
     }
 
     /** The list is on the screen: connected (again, if the connection had been let go). */
     fun dxShown() {
         dxStopJob?.cancel()
-        startDx()
+        if (!dxManualOff) startDx()
     }
 
     /** The list has left the screen (a card from a spot, the settings, the log): the connection lingers. */
@@ -3044,7 +3226,7 @@ class AppState {
         dxClient = DxClusterClient(
             dxConfig, login,
             onStatus = { st -> scope.launch { if (dxClient != null || st == DxStatus.Off) dxStatus = st } },
-            onSpot = { s -> scope.launch { dxSpots = DxCluster.merge(dxSpots, s, keepMs = dxConfig.keepMinutes * 60_000L); alertSpot(s) } },
+            onSpot = { s -> scope.launch { val was = dxSpots; dxSpots = DxCluster.merge(dxSpots, s, keepMs = dxConfig.keepMinutes * 60_000L); alertSpot(s); tciSpots(was, s) } },
             onLine = { l -> scope.launch { dxLines = (dxLines + l).takeLast(200) } },
         ).also { it.start() }
     }
@@ -3060,7 +3242,7 @@ class AppState {
         dxStopJob = scope.launch {
             delay(5 * 60_000L)
             // Notifications keep the connection going.
-            if (pane != Pane.DxCluster && !dxAlerts.enabled) stopDx()
+            if (pane != Pane.DxCluster && !dxWindowOpen && !dxAlerts.enabled) stopDx()
         }
     }
 
@@ -3085,7 +3267,8 @@ class AppState {
      */
     fun workSpot(s: DxSpot, tune: Boolean = true) {
         newQso()
-        editReturn = Pane.DxCluster
+        // In its own window the cluster stays open beside the card: closing the card goes back to the log.
+        editReturn = if (dxWindowOpen) Pane.Empty else Pane.DxCluster
         val mhz = String.format(java.util.Locale.ROOT, "%.4f", s.khz / 1000).trimEnd('0').trimEnd('.')
         setFreq(mhz)
         s.mode.takeIf { it in MODES && it != form.mode }?.let { form = withMode(form, it) }
@@ -3192,7 +3375,9 @@ class AppState {
         cwConfig = c
         prefs.cw = c
         keyer?.wpm = c.wpm
-        if (c.copy(wpm = old.wpm, messages = old.messages, contestMessages = old.contestMessages) != old) restartCw()
+        // The beep's loudness and pitch change while it plays: no new keyer for them.
+        cwTone?.let { it.volume = c.sidetoneVolume; it.hz = c.sidetoneHz }
+        if (c.copy(wpm = old.wpm, messages = old.messages, contestMessages = old.contestMessages, sidetoneVolume = old.sidetoneVolume, sidetoneHz = old.sidetoneHz) != old) restartCw()
         // The hand keyer counts its dots from the speed: a new speed, a new keyer at the next key.
         else if (c.wpm != old.wpm) closeCwHand(keepTape = true)
     }
@@ -3207,10 +3392,14 @@ class AppState {
         val onState = { st: CwState -> scope.launch { if (keyer === k) cwState = st }; Unit }
         // cwdaemon on another computer keys its radio; otherwise a line of the adapter here.
         // The speaker beeps along when asked: with each key of the line here, or with a copy of cwdaemon's texts.
-        val tone = if (c.sidetone) ru.r3xed.qsolog.ui.CwSidetone() else null
+        val tone = if (c.sidetone) ru.r3xed.qsolog.ui.CwSidetone(c.sidetoneHz, c.sidetoneVolume) else null
         cwTone = tone
         val onKey = { down: Boolean -> tone?.key(down); Unit }
-        k = if (c.via == ru.r3xed.qsolog.cw.CwVia.CWDAEMON) {
+        k = if (c.via == ru.r3xed.qsolog.cw.CwVia.TCI) {
+            // The SDR keys itself from the text; the speaker here beeps along only when asked.
+            val tci = ru.r3xed.qsolog.cat.TciCw(::rigRaw, onState, c.wpm)
+            if (tone == null) tci else ru.r3xed.qsolog.cw.MirroredSender(tci, CwKeyer({ ru.r3xed.qsolog.cw.NoLine }, {}, c.wpm, onKey = onKey))
+        } else if (c.via == ru.r3xed.qsolog.cw.CwVia.CWDAEMON) {
             val daemon = ru.r3xed.qsolog.cw.CwDaemon(c.daemon, onState, c.wpm)
             if (tone == null) daemon else ru.r3xed.qsolog.cw.MirroredSender(daemon, CwKeyer({ ru.r3xed.qsolog.cw.NoLine }, {}, c.wpm, onKey = onKey))
         } else CwKeyer({ CatDesktop.openKeyLine(c) }, onState, c.wpm, c.ptt, onKey, c.pttLeadMs, c.pttTailMs, ::logCwTiming)
@@ -3977,6 +4166,9 @@ class AppState {
     }
 
     var lotwSyncing by mutableStateOf(false); private set
+
+    /** «Подтверждения»: sent and confirmed per service. */
+    var showConfirmations by mutableStateOf(false)
 
     /** Downloads LoTW's confirmations since the last time and marks the matching contacts (they turn green in the log). */
     fun syncLotw() {

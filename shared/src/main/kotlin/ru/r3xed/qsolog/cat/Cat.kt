@@ -22,16 +22,22 @@ enum class CatProtocol {
     /** DXLab Commander (Windows), which holds the radio itself and takes directives over TCP. */
     COMMANDER,
     /** OmniRig (Windows): a COM server holding the radio; QSO-LOG asks it through PowerShell. */
-    OMNIRIG;
+    OMNIRIG,
+    /** TCI of ExpertSDR / SunSDR, Thetis and others: a WebSocket server, see [TciDriver]. */
+    TCI;
 
     /** Reached over the network only, never a port of its own. */
-    val network: Boolean get() = this == RIGCTLD || this == COMMANDER
+    val network: Boolean get() = this == RIGCTLD || this == COMMANDER || this == TCI
 
     /** Neither a port nor the network: another program of this computer holds the radio. */
     val local: Boolean get() = this == OMNIRIG
 
     /** Its usual TCP port. */
-    val defaultPort: Int get() = if (this == COMMANDER) CommanderDriver.DEFAULT_PORT else 4532
+    val defaultPort: Int get() = when (this) {
+        COMMANDER -> CommanderDriver.DEFAULT_PORT
+        TCI -> TciDriver.DEFAULT_PORT
+        else -> 4532
+    }
 
     val title: String
         get() = when (this) {
@@ -43,6 +49,7 @@ enum class CatProtocol {
             RIGCTLD -> tr("Hamlib rigctld (по сети)")
             COMMANDER -> tr("DXLab Commander (по сети, Windows)")
             OMNIRIG -> tr("OmniRig (Windows)")
+            TCI -> tr("TCI — SDR (ExpertSDR, SunSDR, Thetis)")
         }
 }
 
@@ -65,6 +72,7 @@ object Rigs {
     const val RIGCTLD = "Hamlib rigctld / wfview / flrig"
     const val COMMANDER = "DXLab Commander"
     const val OMNIRIG = "OmniRig"
+    const val TCI = "TCI (ExpertSDR / SunSDR / Thetis)"
 
     val ALL: List<RigModel> = listOf(
         RigModel("IC-705", CatProtocol.ICOM, 0xA4, 115200),
@@ -128,6 +136,7 @@ object Rigs {
         RigModel(RIGCTLD, CatProtocol.RIGCTLD),
         RigModel(COMMANDER, CatProtocol.COMMANDER),
         RigModel(OMNIRIG, CatProtocol.OMNIRIG),
+        RigModel(TCI, CatProtocol.TCI),
     )
 
     fun byName(name: String): RigModel = ALL.firstOrNull { it.name == name } ?: ALL.first { it.name == "IC-7300" }
@@ -436,6 +445,8 @@ sealed interface CatCommand {
     data class Mode(val mode: RadioMode) : CatCommand
     /** Transmit on or off: for programs that key the radio through QSO-LOG (JTDX, WSJT-X via the rigctld server). */
     data class Ptt(val on: Boolean) : CatCommand
+    /** A command of the protocol as it is (TCI: CW text, spots on the panorama); sent in order, none dropped. */
+    data class Raw(val text: String) : CatCommand
 }
 
 /**

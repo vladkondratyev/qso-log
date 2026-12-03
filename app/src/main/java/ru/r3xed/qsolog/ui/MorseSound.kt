@@ -99,7 +99,11 @@ class MorseSidetone(private val session: ru.r3xed.qsolog.morse.MorseKeySession, 
  * The telegraph's self-monitoring beep from the phone's speaker: sounds while [key] says the key is down. The sound
  * stream starts with the first key and stops after a few seconds of silence, so it costs nothing between transmissions.
  */
-class CwSidetone(private val hz: Double = 700.0) {
+class CwSidetone(hz: Int = 700, volume: Int = 50) {
+    /** Pitch and loudness (0–100 %) are changed in the settings while it plays. */
+    @Volatile var hz: Int = hz
+    @Volatile var volume: Int = volume
+
     @Volatile private var on = false
     @Volatile private var running = false
     @Volatile private var lastOn = 0L
@@ -136,12 +140,13 @@ class CwSidetone(private val hz: Double = 700.0) {
         var phase = 0.0
         var env = 0.0
         val step = 1.0 / (rate * 0.005) // 5 ms fade, no clicks
-        val dPhase = 2 * Math.PI * hz / rate
         while (running && (on || System.currentTimeMillis() - lastOn < 5000)) {
             val down = on
+            val dPhase = 2 * Math.PI * hz / rate
+            val amp = volume.coerceIn(0, 100) / 100.0
             for (i in 0 until frames) {
                 env = if (down) minOf(1.0, env + step) else maxOf(0.0, env - step)
-                buf[i] = (kotlin.math.sin(phase) * env * 0.5 * Short.MAX_VALUE).toInt().toShort()
+                buf[i] = (kotlin.math.sin(phase) * env * amp * Short.MAX_VALUE).toInt().toShort()
                 phase += dPhase
                 if (phase > 2 * Math.PI) phase -= 2 * Math.PI
             }

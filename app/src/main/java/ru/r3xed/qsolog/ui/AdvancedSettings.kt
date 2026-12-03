@@ -97,7 +97,8 @@ internal fun SwitchLine(text: String, on: Boolean, strong: Boolean = false, onCh
 /** The summary line of the telegraph block. */
 fun cwSummary(vm: AppViewModel): String =
     if (!vm.cwConfig.enabled) tr("выключено")
-    else (if (vm.cwConfig.via == CwVia.CWDAEMON) tr("cwdaemon %s · %s WPM", vm.cwConfig.daemon.ifBlank { "?" }, vm.cwConfig.wpm)
+    else (if (vm.cwConfig.via == CwVia.TCI) tr("TCI · %s WPM", vm.cwConfig.wpm)
+    else if (vm.cwConfig.via == CwVia.CWDAEMON) tr("cwdaemon %s · %s WPM", vm.cwConfig.daemon.ifBlank { "?" }, vm.cwConfig.wpm)
     else tr("ключ на %s · %s WPM", vm.cwConfig.line.name, vm.cwConfig.wpm)) +
         ((vm.cwState as? CwState.Failed)?.let { " · " + it.message } ?: "")
 
@@ -112,7 +113,7 @@ fun CwSettings(vm: AppViewModel) {
     (vm.cwState as? CwState.Failed)?.let { Text(it.message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
     Section(tr("Чем замыкать ключ"))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(CwVia.SERIAL to tr("Линия адаптера"), CwVia.CWDAEMON to tr("cwdaemon по сети")).forEach { (v, title) ->
+        listOf(CwVia.SERIAL to tr("Линия адаптера"), CwVia.CWDAEMON to tr("cwdaemon по сети"), CwVia.TCI to "TCI").forEach { (v, title) ->
             val on = c.via == v
             Box(
                 Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(14.dp))
@@ -120,11 +121,17 @@ fun CwSettings(vm: AppViewModel) {
                     .selectable(selected = on, role = Role.RadioButton) { vm.changeCw(c.copy(via = v)) },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(title, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
+                Text(title, fontWeight = FontWeight.Bold, fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2, color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
             }
         }
     }
-    if (c.via == CwVia.CWDAEMON) {
+    if (c.via == CwVia.TCI) {
+        Note(tr("SDR с TCI (ExpertSDR, SunSDR, Thetis) передаёт телеграф сам: QSO-LOG отдаёт ему текст сообщений и скорость через то же подключение TCI, что и CAT. Включите в настройках CAT «TCI» и укажите адрес программы SDR (порт 40001). Самоконтроль слышен в самой программе SDR; звук через динамик здесь можно выключить."))
+        if (vm.catConfig.protocol != ru.r3xed.qsolog.cat.CatProtocol.TCI || !vm.catConfig.enabled) Text(
+            tr("CAT сейчас не TCI: выберите в настройках CAT трансивер «TCI (ExpertSDR / SunSDR / Thetis)»."),
+            color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium,
+        )
+    } else if (c.via == CwVia.CWDAEMON) {
         SettingField(tr("Адрес cwdaemon: IP или имя, порт через «:» (по умолчанию 6789)"), c.daemon, { vm.changeCw(c.copy(daemon = it.trim())) }, mono = true)
         Note(tr("cwdaemon работает на компьютере, к которому подключён трансивер (Linux, Raspberry Pi: sudo apt install cwdaemon), и манипулирует ключом через свой COM- или LPT-порт. QSO-LOG передаёт ему текст сообщений и скорость по UDP, Esc останавливает передачу. Пример запуска: cwdaemon -d ttyUSB0 -p 6789. Если ключ не работает, проверьте, что порт 6789/UDP открыт в брандмауэре."))
     } else {
@@ -220,6 +227,19 @@ fun CwSettings(vm: AppViewModel) {
     }
     Note(tr("Кнопки ключа появляются на своей клавиатуре в карточке QSO с видом CW, под рядом F1–F8: «·» и «—» для ямбического ключа или одна кнопка «КЛЮЧ». Ключ замкнут, пока палец на кнопке; на ямбическом можно нажать обе кнопки сразу."))
     SwitchLine(tr("Звук самоконтроля через динамик"), c.sidetone) { vm.changeCw(c.copy(sidetone = it)) }
+    if (c.sidetone) {
+        Section(tr("Громкость самоконтроля: %s%%", c.sidetoneVolume))
+        Slider(
+            value = c.sidetoneVolume.toFloat(), onValueChange = { vm.changeCw(c.copy(sidetoneVolume = (it / 5).toInt() * 5)) },
+            valueRange = 0f..100f,
+        )
+        Section(tr("Тон самоконтроля: %s Гц", c.sidetoneHz))
+        Slider(
+            value = c.sidetoneHz.toFloat(), onValueChange = { vm.changeCw(c.copy(sidetoneHz = (it / 10).toInt() * 10)) },
+            valueRange = CwConfig.MIN_TONE_HZ.toFloat()..CwConfig.MAX_TONE_HZ.toFloat(),
+        )
+        Note(tr("Громкость своя, не зависит от микшера системы: регулирует только этот звук. Системная громкость остаётся верхним пределом."))
+    }
     Note(tr("Ключ можно не носить с собой: пока карточка QSO в виде CW, клавиши внешней клавиатуры работают ключом. «Прямой ключ» — ключ замкнут, пока клавиша нажата. «Ямбический A/B» — электронный ключ: по умолчанию левый Ctrl или [ — точка, правый Ctrl или ] — тире (так шлют и USB-адаптеры манипуляторов), прямой ключ — любой Ctrl; в режиме B ключ дописывает знак, начатый при сжатых манипуляторах. Клавиши можно переназначить: «Назначить» и нажмите нужную клавишу. Скорость — та же, что у сообщений. Когда в карточке начинают работать ключом, под кнопками сообщений появляется лента переданных знаков. Звук через динамик телефона или компьютера — когда не слышно самоконтроля трансивера; cwdaemon принимает только текст: ему уходят готовые буквы."))
     Section(tr("Сообщения"))
     var contestSet by remember { mutableStateOf(false) }

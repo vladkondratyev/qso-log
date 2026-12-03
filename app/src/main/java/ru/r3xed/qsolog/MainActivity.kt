@@ -467,6 +467,8 @@ class MainActivity : ComponentActivity() {
                             onDismiss = { vm.showTransfer = false },
                         )
                         if (vm.showSelect) ru.r3xed.qsolog.ui.SelectDialog(vm.allQsos, onPick = vm::selectIds, onDismiss = { vm.showSelect = false })
+                        ru.r3xed.qsolog.ui.LanSyncDialog(vm)
+                        ru.r3xed.qsolog.ui.ConfirmationsDialog(vm)
                         if (!vm.showWhatsNew) ru.r3xed.qsolog.ui.UpdateDialog(vm)
                         vm.adifImport?.let { (name, bytes) -> ru.r3xed.qsolog.ui.AdifImportDialog(name, bytes, onImport = { vm.importAdif(bytes, it) }, onDismiss = { vm.adifImport = null }) }
                         // Not over the first-start setup: it waits until the log.

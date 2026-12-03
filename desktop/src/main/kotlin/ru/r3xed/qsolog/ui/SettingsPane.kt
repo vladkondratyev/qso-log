@@ -2,6 +2,7 @@ package ru.r3xed.qsolog.ui
 
 import androidx.compose.foundation.ScrollState
 import ru.r3xed.qsolog.SettingsPage
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.Router
 import androidx.compose.material.icons.filled.TravelExplore
 import androidx.compose.material.icons.filled.ImportExport
@@ -440,6 +441,16 @@ fun SettingsPane(
                             Switch(checked = vm.nameOnly, onCheckedChange = null)
                         }
                         Note(tr("В карточку попадает только имя корреспондента, без отчества и фамилии: «Иван», а не «Иван Петрович Демонстров»."))
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(x.field)
+                                .toggleable(value = vm.latinLookup, role = Role.Switch, onValueChange = vm::changeLatinLookup)
+                                .padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(tr("Латиницей (как в загранпаспорте)"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).padding(end = 12.dp))
+                            Switch(checked = vm.latinLookup, onCheckedChange = null)
+                        }
+                        Note(tr("Имя, QTH и область из справочников записываются латиницей: «Shchukin», «Khabarovsk», «Moskovskaia oblast», страна — по списку DXCC («European Russia»). Удобно для выгрузки в LoTW, eQSL, Club Log и на сайты, которые плохо понимают кириллицу. Уже сохранённые связи и данные из прошлых связей не меняются."))
                         Note(tr("Данные корреспондента ищутся по порядку: 1) XML API QRZ.ru — основной и правильный способ; 2) сайт QRZ.ru по вашим e-mail и паролю — запасной, если XML API не указан или не ответил; 3) сайт QRZ.com — если QRZ.ru не знает позывного (зарубежные станции) или не ответил; 4) HamQTH — только страна и область, если остальные ничего не дали."))
                         Section(tr("1. QRZ.ru — XML API (основной)"))
                         SettingField(tr("Логин"), s.qrzLogin, { vm.updateSettings(s.copy(qrzLogin = it.trim())) }, mono = true)
@@ -918,6 +929,9 @@ internal fun SettingField(
 private fun SheetSyncSettings(vm: AppState) {
     val x = LocalExtra.current
     val clipboard = LocalClipboardManager.current
+    Section(tr("Обмен по Wi-Fi, без Google"))
+    Note(tr("Два устройства в одной сети объединяют журналы напрямую: на одном «Принять обмен» (адрес и код), на другом «Подключиться»."))
+    ActionButton(tr("Обмен по Wi-Fi…"), Icons.Filled.Wifi) { vm.showLanSync = true }
     Section(tr("Синхронизация через Google Таблицу"))
     Note(tr("Один журнал на нескольких устройствах — телефонах, планшете, компьютере. Связи собираются в вашей Google Таблице; синхронизация — по кнопке «Синхронизировать»."))
     val steps = listOf(
@@ -1241,7 +1255,8 @@ private fun CatSettings(vm: AppState) {
             SettingField(tr("Адрес (IP или имя)"), c.host, { vm.changeCat(c.copy(host = it.trim())) }, mono = true)
             SettingField(tr("Порт"), c.port.toString(), { v -> v.filter(Char::isDigit).take(5).toIntOrNull()?.takeIf { it in 1..65535 }?.let { vm.changeCat(c.copy(port = it)) } }, mono = true)
             Note(
-                if (c.protocol == CatProtocol.COMMANDER) tr("DXLab Commander держит трансивер сам, QSO-LOG спрашивает у него частоту, вид и передачу и перестраивает трансивер через него — вместе с DXKeeper, WinWarbler и другими программами DXLab. В Commander: Configuration → Radio → Net Serv — порт 52002 (база 52000 + 2). На этом же компьютере адрес 127.0.0.1.")
+                if (c.protocol == CatProtocol.TCI) tr("TCI (Transceiver Control Interface) — сеть WebSocket программы SDR: ExpertSDR2/3 (SunSDR, MB1), Thetis, SparkSDR. Включите в ней сервер TCI (ExpertSDR: Options → TCI → Enable, порт 40001) и укажите здесь адрес компьютера с программой SDR. QSO-LOG берёт частоту, вид, передачу и S-метр, перестраивает SDR, передаёт телеграф (в настройках CW — «TCI») и показывает споты DX-кластера на панораме: щелчок по споту на панораме открывает карточку этой станции.")
+                else if (c.protocol == CatProtocol.COMMANDER) tr("DXLab Commander держит трансивер сам, QSO-LOG спрашивает у него частоту, вид и передачу и перестраивает трансивер через него — вместе с DXKeeper, WinWarbler и другими программами DXLab. В Commander: Configuration → Radio → Net Serv — порт 52002 (база 52000 + 2). На этом же компьютере адрес 127.0.0.1.")
                 else if (c.protocol == CatProtocol.RIGCTLD) tr("Hamlib rigctld на этом компьютере (127.0.0.1, порт 4532) или на Raspberry Pi рядом с трансивером, или программы с таким же сервером: wfview (4533), SDR++, flrig. Так QSO-LOG работает с трансивером одновременно с WSJT-X, если обе программы подключены к одному rigctld.")
                 else tr("Трансивер за сетевым CAT-адаптером или сервером последовательного порта (ser2net, ESP32, Wi-Fi-адаптер): программа шлёт команды выбранного трансивера прямо в TCP-соединение.")
             )
@@ -1285,6 +1300,11 @@ private fun CatSettings(vm: AppState) {
     SwitchRow(tr("Вид связи"), c.followMode) { vm.changeCat(c.copy(followMode = it)) }
     SwitchRow(tr("S-метр — в RST отправленный"), c.sMeterToRst) { vm.changeCat(c.copy(sMeterToRst = it)) }
     SwitchRow(tr("Кнопки диапазона и вида в карточке перестраивают трансивер"), c.control) { vm.changeCat(c.copy(control = it)) }
+    Section(tr("Пульт трансивера"))
+    SwitchRow(tr("Стрелочный S-метр"), vm.analogMeter) { vm.toggleAnalogMeter() }
+    Note(tr("Вместо полоски — шкала со стрелкой, как на передней панели трансивера: S1–S9 и +20…+60 дБ на приёме, мощность на передаче. То же — в меню «Вид»."))
+    SwitchRow(tr("Отдельные окна: карточка QSO и DX-кластер"), vm.separateWindows) { vm.toggleSeparateWindows() }
+    Note(tr("Карточка QSO и DX-кластер открываются в своих окнах: их можно разложить по экрану или по двум мониторам, журнал остаётся в главном окне. В кластере кнопка «По трансиверу» показывает споты диапазона и вида, на котором стоит трансивер (CAT)."))
 
     TransverterSettings(c, vm::changeCat)
 

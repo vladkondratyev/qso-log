@@ -76,8 +76,11 @@ interface RigDriver {
     /** Transmit on or off (CAT PTT). */
     fun setPtt(io: CatIo, on: Boolean): Boolean
 
+    /** A command of the protocol as it is (TCI: CW text, spots); false when this protocol takes none. */
+    fun raw(io: CatIo, text: String): Boolean = false
+
     companion object {
-        fun of(c: CatConfig, sMeter: Boolean = true): RigDriver = when (c.protocol) {
+        fun of(c: CatConfig, sMeter: Boolean = true, onSpotClick: ((String, Long) -> Unit)? = null): RigDriver = when (c.protocol) {
             CatProtocol.ICOM -> CivDriver(c.civAddress, true, c.model.name, sMeter)
             CatProtocol.KENWOOD -> KenwoodDriver(c.model.name, c.model.elecraft, sMeter)
             CatProtocol.YAESU -> YaesuDriver(c.model.name, sMeter)
@@ -86,6 +89,7 @@ interface RigDriver {
             CatProtocol.RIGCTLD -> RigctldDriver(sMeter)
             CatProtocol.COMMANDER -> CommanderDriver()
             CatProtocol.OMNIRIG -> OmniRigDriver(c.omniRig)
+            CatProtocol.TCI -> TciDriver(onSpotClick)
         }
     }
 }
@@ -856,7 +860,15 @@ while (${'$'}true) {
   ${'$'}p = ${'$'}l.Trim().Split(' ')
   try {
     switch (${'$'}p[0]) {
-      'poll' { [Console]::Out.WriteLine('S ' + [int]${'$'}r.Status + ' ' + ${'$'}r.Freq + ' ' + ${'$'}r.Mode + ' ' + ${'$'}r.Tx + ' ' + ${'$'}r.StatusStr) }
+      'poll' {
+        # Many rig files (FTX-1, FT-710…) read only FreqA/FreqB and leave Freq at 0: take the VFO in use then.
+        ${'$'}f = [long]${'$'}r.Freq
+        if (${'$'}f -le 0) {
+          ${'$'}onB = ([int]${'$'}r.Vfo -band 0x1600) -ne 0
+          ${'$'}f = if (${'$'}onB -and [long]${'$'}r.FreqB -gt 0) { [long]${'$'}r.FreqB } elseif ([long]${'$'}r.FreqA -gt 0) { [long]${'$'}r.FreqA } else { [long]${'$'}r.FreqB }
+        }
+        [Console]::Out.WriteLine('S ' + [int]${'$'}r.Status + ' ' + ${'$'}f + ' ' + ${'$'}r.Mode + ' ' + ${'$'}r.Tx + ' ' + ${'$'}r.StatusStr)
+      }
       'freq' {
         # Many rig files write only FreqA/FreqB (no plain Freq): setting Freq then does nothing. Pick what the rig
         # can write, the VFO in use first; SetSimplexMode as the last resort.

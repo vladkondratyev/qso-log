@@ -159,6 +159,11 @@ class Settings(context: Context) {
         get() = bool("info_from_log", false)
         set(v) = prefs.edit().putBoolean("info_from_log", v).apply()
     /** "Только имя": the callbooks' name goes into the card without the patronymic and the surname. */
+    /** "Латиница": the callbooks' answers in Latin letters. */
+    var latinLookup: Boolean
+        get() = bool("lookup_latin", false)
+        set(v) = prefs.edit().putBoolean("lookup_latin", v).apply()
+
     var nameOnly: Boolean
         get() = bool("name_only", false)
         set(v) = prefs.edit().putBoolean("name_only", v).apply()
@@ -395,7 +400,7 @@ class Settings(context: Context) {
         val BOOL_KEYS = setOf(
             "adif_utf8", "auto_update_check", "contest_grids", "contest_keypad", "contest_rst_shown", "contest_sent_fixed",
             "focus_ring", "hamqth_enabled", "info_from_log", "keep_screen_on", "name_only", "search_history", "time_on_save",
-            "compact_log", "contest_participants",
+            "compact_log", "contest_participants", "lookup_latin",
         )
         val INT_KEYS = setOf("cat_tune_step", "keypad_hold_ms")
         val FLOAT_KEYS = setOf("log_pane_fraction")

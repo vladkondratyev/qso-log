@@ -2,6 +2,7 @@ package ru.r3xed.qsolog.ui
 
 import androidx.compose.foundation.ScrollState
 import ru.r3xed.qsolog.SettingsPage
+import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.Router
 import androidx.compose.material.icons.filled.TravelExplore
 import androidx.compose.material.icons.filled.ImportExport
@@ -466,6 +467,16 @@ fun SettingsScreen(
                             Switch(checked = vm.nameOnly, onCheckedChange = null)
                         }
                         Note(tr("В карточку попадает только имя корреспондента, без отчества и фамилии: «Иван», а не «Иван Петрович Демонстров»."))
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(x.field)
+                                .toggleable(value = vm.latinLookup, role = Role.Switch, onValueChange = vm::changeLatinLookup)
+                                .padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(tr("Латиницей (как в загранпаспорте)"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).padding(end = 12.dp))
+                            Switch(checked = vm.latinLookup, onCheckedChange = null)
+                        }
+                        Note(tr("Имя, QTH и область из справочников записываются латиницей: «Shchukin», «Khabarovsk», «Moskovskaia oblast», страна — по списку DXCC («European Russia»). Удобно для выгрузки в LoTW, eQSL, Club Log и на сайты, которые плохо понимают кириллицу. Уже сохранённые связи и данные из прошлых связей не меняются."))
                         Note(tr("Данные корреспондента ищутся по порядку: 1) XML API QRZ.ru — основной и правильный способ; 2) сайт QRZ.ru по вашим e-mail и паролю — запасной, если XML API не указан или не ответил; 3) сайт QRZ.com — если QRZ.ru не знает позывного (зарубежные станции) или не ответил; 4) HamQTH — только страна и область, если остальные ничего не дали."))
                         Section(tr("1. QRZ.ru — XML API (основной)"))
                         SettingField(tr("Логин"), s.qrzLogin, { vm.updateSettings(s.copy(qrzLogin = it.trim())) }, mono = true)
@@ -880,6 +891,9 @@ private fun ToggleGrid(items: List<String>, enabled: Set<String>, onToggle: (Str
 private fun SheetSyncSettings(vm: AppViewModel) {
     val x = LocalExtra.current
     val clipboard = LocalClipboardManager.current
+    Section(tr("Обмен по Wi-Fi, без Google"))
+    Note(tr("Два устройства в одной сети объединяют журналы напрямую: на одном «Принять обмен» (адрес и код), на другом «Подключиться»."))
+    ActionButton(tr("Обмен по Wi-Fi…"), Icons.Filled.Wifi) { vm.showLanSync = true }
     Section(tr("Синхронизация через Google Таблицу"))
     Note(tr("Один журнал на нескольких устройствах — телефонах, планшете, компьютере. Связи собираются в вашей Google Таблице; синхронизация — по кнопке «Синхронизировать»."))
     val steps = listOf(
@@ -1312,7 +1326,8 @@ private fun CatSettings(vm: AppViewModel) {
             SettingField(tr("Адрес (IP или имя)"), c.host, { vm.changeCat(c.copy(host = it.trim())) }, mono = true)
             SettingField(tr("Порт"), c.port.toString(), { v -> v.filter(Char::isDigit).take(5).toIntOrNull()?.takeIf { it in 1..65535 }?.let { vm.changeCat(c.copy(port = it)) } }, mono = true)
             Note(
-                if (c.protocol == CatProtocol.COMMANDER) tr("DXLab Commander на компьютере с Windows держит трансивер сам, QSO-LOG спрашивает у него частоту, вид и передачу и перестраивает трансивер через него. В Commander: Configuration → Radio → Net Serv — порт 52002 (база 52000 + 2). Укажите IP компьютера с Commander; телефон и компьютер — в одной сети Wi-Fi, порт 52002 открыт в брандмауэре Windows.")
+                if (c.protocol == CatProtocol.TCI) tr("TCI (Transceiver Control Interface) — сеть WebSocket программы SDR: ExpertSDR2/3 (SunSDR, MB1), Thetis, SparkSDR. Включите в ней сервер TCI (ExpertSDR: Options → TCI → Enable, порт 40001) и укажите здесь адрес компьютера с программой SDR. QSO-LOG берёт частоту, вид, передачу и S-метр, перестраивает SDR, передаёт телеграф (в настройках CW — «TCI») и показывает споты DX-кластера на панораме: щелчок по споту на панораме открывает карточку этой станции.")
+                else if (c.protocol == CatProtocol.COMMANDER) tr("DXLab Commander на компьютере с Windows держит трансивер сам, QSO-LOG спрашивает у него частоту, вид и передачу и перестраивает трансивер через него. В Commander: Configuration → Radio → Net Serv — порт 52002 (база 52000 + 2). Укажите IP компьютера с Commander; телефон и компьютер — в одной сети Wi-Fi, порт 52002 открыт в брандмауэре Windows.")
                 else if (c.protocol == CatProtocol.RIGCTLD) tr("Hamlib rigctld на компьютере или Raspberry Pi рядом с трансивером (порт 4532), или программы с таким же сервером: wfview (4533), SDR++, flrig. Телефон и компьютер — в одной сети Wi-Fi.")
                 else tr("Трансивер за сетевым CAT-адаптером или сервером последовательного порта (ser2net, ESP32, Wi-Fi-адаптер): программа шлёт команды выбранного трансивера прямо в TCP-соединение.")
             )
