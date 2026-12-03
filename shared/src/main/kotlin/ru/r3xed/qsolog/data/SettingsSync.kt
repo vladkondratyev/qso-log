@@ -30,7 +30,7 @@ object SettingsSync {
     ) + OnlineConfig.SECRET_KEYS
 
     private val LOCAL_KEYS = setOf(
-        "ui_scale", "launch_count", "welcome_done", "whats_new_seen", "update_dismissed", "cat_device", "cw_device",
+        "ui_scale", "ui_simple", "launch_count", "welcome_done", "whats_new_seen", "update_dismissed", "cat_device", "cw_device",
         "cw_ptt_device", "tqsl_path", "start_apps", "start_apps_return", "backup_last", "last_band", "last_freq",
         "last_mode", "last_power", "contest_serial", "settings", "secret_fallback", "last_dir",
     )

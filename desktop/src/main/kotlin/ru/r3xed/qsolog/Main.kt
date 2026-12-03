@@ -97,6 +97,17 @@ private val MENU_ACTIONS = setOf(
     KeyAction.IMPORT_ADIF, KeyAction.SELECT_PART, KeyAction.BACKUP, KeyAction.LOG_VIEW, KeyAction.NEXT_STATION,
 )
 
+/**
+ * The menu bar shows [a]'s item: always in the full interface; in "Простой интерфейс" only the everyday ones and those
+ * whose feature is in use. A hidden item's key is done by the window's key handler instead of the menu.
+ */
+internal fun menuShows(state: AppState, a: KeyAction): Boolean = !state.simpleUi || when (a) {
+    KeyAction.AWARDS, KeyAction.PROPAGATION, KeyAction.HISTORY -> false
+    KeyAction.LOTW_SYNC -> state.uploadProblem(ru.r3xed.qsolog.data.OnlineLog.LOTW) == null
+    KeyAction.NEXT_STATION -> state.stations.size > 1
+    else -> true
+}
+
 private val DASH_KEYS = listOf(Key.One, Key.Two, Key.Three, Key.Four)
 
 /** Keys held down now, to tell the computer's auto-repeat from a new press of the Morse key. */
@@ -204,7 +215,7 @@ fun main() {
             val c = if (e.type == KeyEventType.KeyDown) e.chord() else null
             val inCard = state.pane == Pane.Edit || state.pane == Pane.Contest
             // The menu bar has the first key of these actions as its shortcut and does them itself.
-            fun hit(a: KeyAction) = KeyMap.hit(a, c) && (!menuHere || a !in MENU_ACTIONS || c != KeyMap.chords(a).firstOrNull())
+            fun hit(a: KeyAction) = KeyMap.hit(a, c) && (!menuHere || a !in MENU_ACTIONS || !menuShows(state, a) || c != KeyMap.chords(a).firstOrNull())
             // No menu bar here: ⌘S / ⌘⇧S of "Файл" save the card.
             if (!menuHere && e.type == KeyEventType.KeyDown && mod && !e.isAltPressed && e.key == Key.S && state.pane == Pane.Edit) {
                 if (e.isShiftPressed) { if (state.form.isNew) state.saveAndNext() } else state.trySave()
@@ -411,6 +422,8 @@ class MenuActions(
 fun androidx.compose.ui.window.FrameWindowScope.AppMenuBar(state: AppState, m: MenuActions) {
     MenuBar {
         // As in other programs of the system: Файл · Правка · Вид · Трансивер · Сервис · Справка.
+        // "Простой интерфейс" hides the rare items, never a menu; an item whose feature is in use stays (see [menuShows]).
+        val full = !state.simpleUi
         Menu(tr("Файл")) {
             Item(tr("Новый QSO"), shortcut = menuShortcut(KeyAction.NEW_QSO), onClick = { state.addQso() })
             Item(tr("Сохранить связь"), enabled = state.pane == Pane.Edit, shortcut = shortcut(Key.S), onClick = state::trySave)
@@ -421,15 +434,19 @@ fun androidx.compose.ui.window.FrameWindowScope.AppMenuBar(state: AppState, m: M
             Separator()
             Item(tr("Экспорт лога в ADIF…"), shortcut = menuShortcut(KeyAction.EXPORT_ADIF), onClick = m.exportAdif)
             Item(tr("Импорт лога из ADIF…"), shortcut = menuShortcut(KeyAction.IMPORT_ADIF), onClick = { state.outsideCard(m.importAdif) })
-            Separator()
-            Item(tr("Экспорт лога в CSV…"), onClick = m.exportCsv)
-            Item(tr("Импорт лога из CSV…"), onClick = m.importCsv)
-            Separator()
-            Item(tr("Экспорт в ЕРМАК / Cabrillo…"), onClick = { state.openContestExport(selectedOnly = false) })
-            Item(tr("Импорт из ЕРМАК / Cabrillo…"), onClick = m.importContest)
+            if (full) {
+                Separator()
+                Item(tr("Экспорт лога в CSV…"), onClick = m.exportCsv)
+                Item(tr("Импорт лога из CSV…"), onClick = m.importCsv)
+            }
+            if (full || state.contestMode) {
+                Separator()
+                Item(tr("Экспорт в ЕРМАК / Cabrillo…"), onClick = { state.openContestExport(selectedOnly = false) })
+                Item(tr("Импорт из ЕРМАК / Cabrillo…"), onClick = m.importContest)
+            }
             Separator()
             Item(tr("Сделать копию журнала"), shortcut = menuShortcut(KeyAction.BACKUP), onClick = { state.backupNow() })
-            Item(tr("Открыть папку копий"), onClick = state::openBackupFolder)
+            if (full) Item(tr("Открыть папку копий"), onClick = state::openBackupFolder)
             if (!IS_MAC) {
                 Separator()
                 Item(tr("Выход"), onClick = { state.flushSettings(); state.stopServer(); state.closeCw(); state.stopStartApps(); m.exit() })
@@ -441,11 +458,13 @@ fun androidx.compose.ui.window.FrameWindowScope.AppMenuBar(state: AppState, m: M
             Separator()
             Item(tr("Выбрать часть журнала…"), shortcut = menuShortcut(KeyAction.SELECT_PART), onClick = { state.outsideCard { state.showSelect = true } })
             Item(tr("Снять выбор"), enabled = state.selecting, onClick = state::clearSelection)
-            Item(tr("Печать QSL-наклеек"), enabled = state.selecting, onClick = state::printQslLabels)
-            Item(tr("Отметить: QSL отправлены"), enabled = state.selecting, onClick = state::markQslSent)
+            if (full) Item(tr("Печать QSL-наклеек"), enabled = state.selecting, onClick = state::printQslLabels)
+            if (full) Item(tr("Отметить: QSL отправлены"), enabled = state.selecting, onClick = state::markQslSent)
             Item(tr("Удалить выбранные…"), enabled = state.selecting, onClick = { state.askDeleteLog() })
-            Separator()
-            Item(if (state.selecting) tr("Дозаполнить данные корреспондентов (выбранные)") else tr("Дозаполнить данные корреспондентов"), enabled = state.fillProgress == null, onClick = state::fillMissing)
+            if (full) {
+                Separator()
+                Item(if (state.selecting) tr("Дозаполнить данные корреспондентов (выбранные)") else tr("Дозаполнить данные корреспондентов"), enabled = state.fillProgress == null, onClick = state::fillMissing)
+            }
             Separator()
             Item(tr("Сбросить фильтр журнала"), enabled = state.logFilter.active, onClick = { state.changeLogFilter(ru.r3xed.qsolog.data.LogFilter()) })
         }
@@ -454,7 +473,7 @@ fun androidx.compose.ui.window.FrameWindowScope.AppMenuBar(state: AppState, m: M
             Item(tr("Крупнее"), enabled = state.uiScale != ru.r3xed.qsolog.data.UiScale.STEPS.first(), shortcut = shortcut(Key.Equals), onClick = state::zoomIn)
             Item(tr("Мельче"), enabled = state.uiScale != ru.r3xed.qsolog.data.UiScale.STEPS.last(), shortcut = shortcut(Key.Minus), onClick = state::zoomOut)
             Item(tr("Обычный размер (100%)"), shortcut = shortcut(Key.Zero), onClick = state::zoomReset)
-            Menu(tr("Масштаб: %s", state.uiScale.label)) {
+            if (full) Menu(tr("Масштаб: %s", state.uiScale.label)) {
                 ru.r3xed.qsolog.data.UiScale.STEPS.forEach { sc ->
                     CheckboxItem(sc.label, checked = state.uiScale == sc, onCheckedChange = { state.changeUiScale(sc) })
                 }
@@ -462,40 +481,45 @@ fun androidx.compose.ui.window.FrameWindowScope.AppMenuBar(state: AppState, m: M
             Separator()
             CheckboxItem(tr("Журнал таблицей"), checked = state.tableMode, shortcut = menuShortcut(KeyAction.LOG_VIEW), onCheckedChange = { state.toggleTableMode() })
             CheckboxItem(tr("Компактный журнал"), checked = state.compactLog, onCheckedChange = { state.toggleCompactLog() })
-            Menu(tr("Колонки компактного журнала")) {
+            if (full || state.compactLog) Menu(tr("Колонки компактного журнала")) {
                 listOf("freq" to tr("Частота"), "rst" to "RST", "name" to tr("Имя и QTH"), "km" to tr("Расстояние")).forEach { (k, t) ->
                     CheckboxItem(t, checked = k in state.compactColumns, onCheckedChange = { state.toggleCompactColumn(k) })
                 }
             }
-            Separator()
-            CheckboxItem(tr("Отдельные окна: карточка QSO и DX-кластер"), checked = state.separateWindows, onCheckedChange = { state.toggleSeparateWindows() })
-            CheckboxItem(tr("Стрелочный S-метр"), checked = state.analogMeter, onCheckedChange = { state.toggleAnalogMeter() })
+            if (full || state.separateWindows || state.catConfig.enabled) Separator()
+            if (full || state.separateWindows) CheckboxItem(tr("Отдельные окна: карточка QSO и DX-кластер"), checked = state.separateWindows, onCheckedChange = { state.toggleSeparateWindows() })
+            if (full || state.catConfig.enabled) CheckboxItem(tr("Стрелочный S-метр"), checked = state.analogMeter, onCheckedChange = { state.toggleAnalogMeter() })
             Separator()
             // No shortcut here: Ctrl+D (⌘D) deletes the cursor's row in the log, the menu always opens the dashboard (GitHub #14).
             Item(tr("Дашборд"), onClick = state::openDashboard)
-            Item(tr("Дипломы"), shortcut = menuShortcut(KeyAction.AWARDS), onClick = { state.outsideCard(state::openAwards) })
-            Item(tr("Прохождение"), shortcut = menuShortcut(KeyAction.PROPAGATION), onClick = { state.outsideCard(state::openPropagation) })
+            if (menuShows(state, KeyAction.AWARDS)) Item(tr("Дипломы"), shortcut = menuShortcut(KeyAction.AWARDS), onClick = { state.outsideCard(state::openAwards) })
+            if (menuShows(state, KeyAction.PROPAGATION)) Item(tr("Прохождение"), shortcut = menuShortcut(KeyAction.PROPAGATION), onClick = { state.outsideCard(state::openPropagation) })
             Item(tr("Карта QSO"), shortcut = menuShortcut(KeyAction.MAP), onClick = state::openMap)
-            Item(tr("История поиска"), shortcut = menuShortcut(KeyAction.HISTORY), onClick = state::openHistory)
+            if (menuShows(state, KeyAction.HISTORY)) Item(tr("История поиска"), shortcut = menuShortcut(KeyAction.HISTORY), onClick = state::openHistory)
+            Separator()
+            CheckboxItem(tr("Простой интерфейс"), checked = state.simpleUi, onCheckedChange = state::changeSimpleUi)
         }
         Menu(tr("Трансивер")) {
-            Item(tr("Пульт трансивера"), enabled = state.catConfig.enabled || state.rig != null, onClick = { state.showRigPanel = true })
+            if (full || state.catConfig.enabled || state.rig != null) Item(tr("Пульт трансивера"), enabled = state.catConfig.enabled || state.rig != null, onClick = { state.showRigPanel = true })
             Item(tr("CAT и программы…"), onClick = { state.openSettings(page = ru.r3xed.qsolog.SettingsPage.HARDWARE) })
-            Separator()
-            Item(tr("Следующая своя станция"), enabled = state.stations.size > 1, shortcut = menuShortcut(KeyAction.NEXT_STATION), onClick = { state.outsideCard(state::nextStation) })
+            if (menuShows(state, KeyAction.NEXT_STATION)) {
+                Separator()
+                Item(tr("Следующая своя станция"), enabled = state.stations.size > 1, shortcut = menuShortcut(KeyAction.NEXT_STATION), onClick = { state.outsideCard(state::nextStation) })
+            }
         }
         Menu(tr("Сервис")) {
             Item(tr("DX-кластер"), shortcut = menuShortcut(KeyAction.DX_CLUSTER), onClick = { state.openDxClusterAnywhere() })
             Separator()
             Item(tr("Онлайн-журналы: LoTW, eQSL, Club Log, QRZ.com, HAMLOG…"), shortcut = menuShortcut(KeyAction.ONLINE_LOGS), onClick = { state.openUpload(selectedOnly = false) })
-            Item(tr("Подтверждения LoTW"), shortcut = menuShortcut(KeyAction.LOTW_SYNC), onClick = state::syncLotw)
-            Item(tr("Подтверждения QSO…"), onClick = { state.showConfirmations = true })
-            Separator()
+            if (menuShows(state, KeyAction.LOTW_SYNC)) Item(tr("Подтверждения LoTW"), shortcut = menuShortcut(KeyAction.LOTW_SYNC), onClick = state::syncLotw)
+            if (full) Item(tr("Подтверждения QSO…"), onClick = { state.showConfirmations = true })
+            val sheet = ru.r3xed.qsolog.data.SheetSync.isScriptUrl(state.sheetUrl)
+            if (sheet || full) Separator()
             // Shown once the table is set up in the settings; the sync runs only when asked.
-            if (ru.r3xed.qsolog.data.SheetSync.isScriptUrl(state.sheetUrl)) {
+            if (sheet) {
                 Item(tr("Синхронизировать"), enabled = !state.sheetSyncing, onClick = state::syncSheet)
             }
-            Item(tr("Обмен по Wi-Fi…"), onClick = { state.showLanSync = true })
+            if (full) Item(tr("Обмен по Wi-Fi…"), onClick = { state.showLanSync = true })
             Separator()
             Item(tr("Настройки"), shortcut = menuShortcut(KeyAction.SETTINGS), onClick = { state.openSettings() })
         }

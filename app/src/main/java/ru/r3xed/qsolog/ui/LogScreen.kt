@@ -202,18 +202,22 @@ fun LogScreen(
                     }
                     // Grouped: the log's views, files, help, the contest mode, then the keys and the settings.
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        // «Простой интерфейс» hides the rare items; one whose feature is in use stays. Their keys still work.
+                        val full = !vm.simpleUi
                         // Кластер, карта и статистика — on the bottom bar; here the rest of the log's views.
-                        DropdownMenuItem(
-                            text = { MenuText(tr("Дипломы"), KeyMap.label(KeyAction.AWARDS, false), vm.hardKeyboard) },
-                            leadingIcon = { Icon(Icons.Filled.EmojiEvents, null) },
-                            onClick = { menu = false; vm.openAwards() },
-                        )
-                        DropdownMenuItem(
-                            text = { MenuText(tr("Прохождение"), KeyMap.label(KeyAction.PROPAGATION, false), vm.hardKeyboard) },
-                            leadingIcon = { Icon(Icons.Filled.Public, null) },
-                            onClick = { menu = false; vm.openPropagation() },
-                        )
-                        HistoryMenuItem(vm) { menu = false; vm.openHistory() }
+                        if (full) {
+                            DropdownMenuItem(
+                                text = { MenuText(tr("Дипломы"), KeyMap.label(KeyAction.AWARDS, false), vm.hardKeyboard) },
+                                leadingIcon = { Icon(Icons.Filled.EmojiEvents, null) },
+                                onClick = { menu = false; vm.openAwards() },
+                            )
+                            DropdownMenuItem(
+                                text = { MenuText(tr("Прохождение"), KeyMap.label(KeyAction.PROPAGATION, false), vm.hardKeyboard) },
+                                leadingIcon = { Icon(Icons.Filled.Public, null) },
+                                onClick = { menu = false; vm.openPropagation() },
+                            )
+                            HistoryMenuItem(vm) { menu = false; vm.openHistory() }
+                        }
                         // One line a contact: twice as many on the screen.
                         DropdownMenuItem(
                             text = { Text(tr("Плотный журнал"), fontSize = 18.sp) },
@@ -221,7 +225,7 @@ fun LogScreen(
                             trailingIcon = { androidx.compose.material3.Switch(checked = vm.compactLog, onCheckedChange = null) },
                             onClick = { vm.toggleCompactLog() },
                         )
-                        DropdownMenuItem(
+                        if (full) DropdownMenuItem(
                             text = { Text(tr("Дозаполнить данные корреспондентов"), fontSize = 18.sp) },
                             leadingIcon = { Icon(Icons.Filled.PersonSearch, null) },
                             enabled = vm.fillProgress == null,
@@ -233,14 +237,15 @@ fun LogScreen(
                             leadingIcon = { Icon(Icons.Filled.ImportExport, null) },
                             onClick = { menu = false; vm.showTransfer = true },
                         )
-                        DropdownMenuItem(
+                        if (full) DropdownMenuItem(
                             text = { Text(tr("Подтверждения QSO…"), fontSize = 18.sp) },
                             leadingIcon = { Icon(Icons.Filled.Verified, null) },
                             onClick = { menu = false; vm.showConfirmations = true },
                         )
-                        HorizontalDivider()
+                        val sheet = SheetSync.isScriptUrl(vm.sheetUrl)
+                        if (sheet || full) HorizontalDivider()
                         // Shown once the table is set up in the settings; the sync runs only from here or there.
-                        if (SheetSync.isScriptUrl(vm.sheetUrl)) {
+                        if (sheet) {
                             DropdownMenuItem(
                                 text = { MenuText(if (vm.sheetSyncing) tr("Синхронизация…") else tr("Синхронизировать"), KeyMap.label(KeyAction.SYNC, false), vm.hardKeyboard) },
                                 leadingIcon = { Icon(Icons.Filled.Sync, null) },
@@ -248,7 +253,7 @@ fun LogScreen(
                                 onClick = { menu = false; vm.syncSheet() },
                             )
                         }
-                        DropdownMenuItem(
+                        if (full) DropdownMenuItem(
                             text = { Text(tr("Обмен по Wi-Fi…"), fontSize = 18.sp) },
                             leadingIcon = { Icon(Icons.Filled.Wifi, null) },
                             onClick = { menu = false; vm.showLanSync = true },
@@ -259,14 +264,16 @@ fun LogScreen(
                             leadingIcon = { Icon(Icons.AutoMirrored.Filled.MenuBook, null) },
                             onClick = { menu = false; vm.openReference() },
                         )
-                        HorizontalDivider()
                         // The whole row switches contest mode; the menu stays open so the contest book shows up under it.
-                        DropdownMenuItem(
-                            text = { MenuText("CONTEST MODE", KeyMap.label(KeyAction.CONTEST_MODE, false), vm.hardKeyboard) },
-                            leadingIcon = { Icon(Icons.Filled.Flag, null) },
-                            trailingIcon = { Switch(checked = vm.contestMode, onCheckedChange = null) },
-                            onClick = { vm.toggleContestMode() },
-                        )
+                        if (full || vm.contestMode) {
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { MenuText("CONTEST MODE", KeyMap.label(KeyAction.CONTEST_MODE, false), vm.hardKeyboard) },
+                                leadingIcon = { Icon(Icons.Filled.Flag, null) },
+                                trailingIcon = { Switch(checked = vm.contestMode, onCheckedChange = null) },
+                                onClick = { vm.toggleContestMode() },
+                            )
+                        }
                         if (vm.contestMode) {
                             DropdownMenuItem(
                                 text = { Text(tr("Справочник контестов"), fontSize = 18.sp) },

@@ -274,6 +274,10 @@ class Settings(context: Context) {
     var contestRstShown: Boolean
         get() = bool("contest_rst_shown", true)
         set(v) = prefs.edit().putBoolean("contest_rst_shown", v).apply()
+    /** «Простой интерфейс»: the ⋮ menu shows the everyday items; this device only. */
+    var simpleUi: Boolean
+        get() = bool("ui_simple", false)
+        set(v) = prefs.edit().putBoolean("ui_simple", v).apply()
     /** «Плотный журнал»: one line a contact in the log. */
     var compactLog: Boolean
         get() = bool("compact_log", false)
@@ -400,7 +404,7 @@ class Settings(context: Context) {
         val BOOL_KEYS = setOf(
             "adif_utf8", "auto_update_check", "contest_grids", "contest_keypad", "contest_rst_shown", "contest_sent_fixed",
             "focus_ring", "hamqth_enabled", "info_from_log", "keep_screen_on", "name_only", "search_history", "time_on_save",
-            "compact_log", "contest_participants", "lookup_latin",
+            "compact_log", "contest_participants", "lookup_latin", "ui_simple",
         )
         val INT_KEYS = setOf("cat_tune_step", "keypad_hold_ms")
         val FLOAT_KEYS = setOf("log_pane_fraction")

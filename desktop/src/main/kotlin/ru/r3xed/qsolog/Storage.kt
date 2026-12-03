@@ -701,6 +701,10 @@ class Settings {
         set(v) = put("separate_windows", v.toString())
 
     /** The transceiver panel's S-meter as a dial with a needle. */
+    /** "Простой интерфейс": the rarely used menu items are hidden until their feature is in use; this device only. */
+    var simpleUi: Boolean
+        get() = get("ui_simple", "false") == "true"
+        set(v) = put("ui_simple", v.toString())
     var analogMeter: Boolean
         get() = get("analog_meter", "false") == "true"
         set(v) = put("analog_meter", v.toString())

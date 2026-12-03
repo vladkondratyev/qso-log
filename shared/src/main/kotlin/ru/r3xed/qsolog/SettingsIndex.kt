@@ -14,7 +14,7 @@ object SettingsIndex {
         Entry("Соревнования", SettingsPage.MAIN, "контест contest ермак cabrillo номер обмен"),
         Entry("Диапазоны и виды связи", SettingsPage.MAIN, "диапазон вид связи band mode cw ssb ft8"),
         Entry("Журнал связей", SettingsPage.MAIN, "экспорт импорт adif csv google таблица синхронизация настроек учётные записи облако автокопия резервная копия удалить backup export import sync"),
-        Entry("Интерфейс", SettingsPage.MAIN, "язык тема масштаб экран клавиши тёмная светлая своя цвет палитра обводка контраст таблица колонки language theme scale zoom keys custom colour contrast table columns"),
+        Entry("Интерфейс", SettingsPage.MAIN, "простой полный интерфейс меню simple язык тема масштаб экран клавиши тёмная светлая своя цвет палитра обводка контраст таблица колонки language theme scale zoom keys custom colour contrast table columns"),
         Entry("CAT — трансивер", SettingsPage.HARDWARE, "cat трансивер icom kenwood yaesu omnirig hamlib rigctld com порт usb bluetooth ft-890 ft-990 radio трансвертер transverter xvtr"),
         Entry("Цифровые виды — WSJT-X, JTDX, MSHV", SettingsPage.HARDWARE, "wsjt jtdx mshv ft8 udp цифра digital"),
         Entry("Телеграф (CW) — ключ, TCI, cwdaemon", SettingsPage.HARDWARE, "cw телеграф ключ dtr rts tci cwdaemon скорость wpm keyer ptt задержка макросы контест"),

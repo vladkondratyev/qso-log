@@ -2807,6 +2807,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- layout ----------
 
+    /** «Простой интерфейс»: the ⋮ menu shows the everyday items; a feature in use shows its items again. */
+    var simpleUi by mutableStateOf(prefs.simpleUi); private set
+
+    fun changeSimpleUi(on: Boolean) {
+        simpleUi = on
+        prefs.simpleUi = on
+    }
+
     /** «Плотный журнал»: one line a contact. */
     var compactLog by mutableStateOf(prefs.compactLog); private set
 

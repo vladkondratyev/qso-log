@@ -522,6 +522,14 @@ class AppState {
         else if (!separateWindows && dxWindowOpen) { dxWindowOpen = false; pane = Pane.DxCluster }
     }
 
+    /** "Простой интерфейс": the menus show the everyday items; a feature in use shows its items again. */
+    var simpleUi by mutableStateOf(prefs.simpleUi); private set
+
+    fun changeSimpleUi(on: Boolean) {
+        simpleUi = on
+        prefs.simpleUi = on
+    }
+
     /** "Стрелочный S-метр" in the transceiver panel. */
     var analogMeter by mutableStateOf(prefs.analogMeter); private set
 
