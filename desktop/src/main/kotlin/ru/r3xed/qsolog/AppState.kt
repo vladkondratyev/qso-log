@@ -530,6 +530,14 @@ class AppState {
         prefs.simpleUi = on
     }
 
+    /** «Первые шаги» in the dashboard, closed by the user for good. */
+    var firstStepsHidden by mutableStateOf(prefs.text("first_steps_hidden", "false") == "true"); private set
+
+    fun hideFirstSteps() {
+        firstStepsHidden = true
+        prefs.putText("first_steps_hidden", "true")
+    }
+
     /** "Стрелочный S-метр" in the transceiver panel. */
     var analogMeter by mutableStateOf(prefs.analogMeter); private set
 

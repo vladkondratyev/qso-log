@@ -1,5 +1,8 @@
 package ru.r3xed.qsolog.ui
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -169,6 +172,7 @@ fun DashboardScreen(vm: AppViewModel) {
             if (hasContest || f.contestOnly) Pill(tr("Контест"), selected = f.contestOnly, icon = true) { vm.changeDashFilter(f.copy(contestOnly = !f.contestOnly)) }
         }
 
+        FirstSteps(vm)
         val d = data
         if (d == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -472,3 +476,40 @@ private fun continentName(code: String) = when (code) {
     "AN" -> tr("Антарктида")
     else -> code
 }
+
+/** «Первые шаги»: what a new station still has to set up, one click each; gone when all is done or closed by the user. */
+@Composable
+private fun FirstSteps(vm: AppViewModel) {
+    // For a new station only: a log of a hundred contacts and more is not a first start.
+    if (vm.firstStepsHidden || vm.allQsos.size >= 100) return
+    val x = LocalExtra.current
+    val s = vm.settings
+    val steps: List<Triple<String, Boolean, () -> Unit>> = listOf(
+        Triple(tr("Позывной и QTH-локатор"), s.myCall.isNotBlank() && ru.r3xed.qsolog.data.Geo.isLocator(s.myLocator)) { vm.openSettings(from = ru.r3xed.qsolog.Screen.Dashboard) },
+        Triple(tr("Справочник: QRZ.ru, QRZ.com или HamQTH"), listOf(s.qrzLogin, s.qrzSiteEmail, s.qrzComLogin, s.qrzComXmlLogin, s.hamqthLogin).any { it.isNotBlank() }) { vm.openSettings(from = ru.r3xed.qsolog.Screen.Dashboard, page = ru.r3xed.qsolog.SettingsPage.SOURCES) },
+        Triple(tr("Первая связь"), vm.allQsos.isNotEmpty()) { vm.addQso() },
+        Triple(tr("Копия журнала"), vm.backupLast > 0) { vm.backupNow() },
+        Triple(tr("Онлайн-журнал: LoTW, eQSL, Club Log…"), ru.r3xed.qsolog.data.OnlineLog.entries.any { vm.uploadProblem(it) == null }) { vm.openSettings(from = ru.r3xed.qsolog.Screen.Dashboard, page = ru.r3xed.qsolog.SettingsPage.SOURCES) },
+    )
+    val done = steps.count { it.second }
+    if (done == steps.size) return
+    Box(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).widthIn(max = 960.dp)) {
+        ChartCard(tr("Первые шаги"), tr("сделано %s из %s", done, steps.size)) {
+            steps.forEach { (title, ok, go) ->
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(enabled = !ok, onClick = go).padding(vertical = 8.dp, horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        if (ok) Icons.Filled.CheckCircle else Icons.Filled.RadioButtonUnchecked, null,
+                        tint = if (ok) x.ok else x.muted, modifier = Modifier.size(22.dp),
+                    )
+                    Text(title, style = MaterialTheme.typography.bodyLarge, color = if (ok) x.muted else MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                    if (!ok) Text("›", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+            androidx.compose.material3.TextButton(onClick = vm::hideFirstSteps) { Text(tr("Скрыть")) }
+        }
+    }
+}
+

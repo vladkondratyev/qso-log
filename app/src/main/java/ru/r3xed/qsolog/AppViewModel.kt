@@ -2815,6 +2815,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         prefs.simpleUi = on
     }
 
+    /** «Первые шаги» in the dashboard, closed by the user for good. */
+    var firstStepsHidden by mutableStateOf(prefs.text("first_steps_hidden", "false") == "true"); private set
+
+    fun hideFirstSteps() {
+        firstStepsHidden = true
+        prefs.putText("first_steps_hidden", "true")
+    }
+
     /** «Плотный журнал»: one line a contact. */
     var compactLog by mutableStateOf(prefs.compactLog); private set
 
