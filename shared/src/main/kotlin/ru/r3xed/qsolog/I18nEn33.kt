@@ -104,4 +104,6 @@ internal val EN_3_3: Map<String, String> = mapOf(
     "Первые шаги" to "First steps",
     "сделано %s из %s" to "%s of %s done",
     "Скрыть" to "Hide",
+    "Бендмап" to "Bandmap",
+    "На %s спотов пока нет" to "No spots on %s yet",
 )

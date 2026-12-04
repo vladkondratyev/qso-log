@@ -1915,52 +1915,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         networkError(e)
     }
 
-    /** «Дозаполнить данные корреспондентов»: how far it has gone (done, of all); null — not running. */
-    var fillProgress by mutableStateOf<Pair<Int, Int>?>(null); private set
-    private var fillJob: Job? = null
-
-    /** The contacts of [from] without the station's name or QTH, or marked as not looked up when saved. */
-    private fun lackingInfo(from: List<Qso>) = from.filter { it.pendingLookup || it.name.isBlank() || it.qth.isBlank() }
-
-    /**
-     * «Дозаполнить данные корреспондентов»: the empty name, QTH, country and locator of the picked contacts (none
-     * picked — the whole log) from the callbooks, one after another. What is already filled stays. It stops at the
-     * first error (no internet), so it can simply be run again once the internet is back.
-     */
-    fun fillMissing() {
-        if (fillJob?.isActive == true) return
-        if (!hasQrzAccount) return say(tr("Укажите учётную запись справочника (QRZ.ru, QRZ.com, HamQTH) в настройках"))
-        val list = lackingInfo(if (selecting) allQsos.filter { it.id in selected } else allQsos)
-        if (list.isEmpty()) return say(tr("У всех связей есть имя и QTH"))
-        fillJob = viewModelScope.launch {
-            var filled = 0
-            var stopped: String? = null
-            try {
-                for ((i, q) in list.withIndex()) {
-                    fillProgress = i to list.size
-                    refreshing = refreshing + q.id
-                    var ok: Boolean? = false
-                    val msg = try { fillFromQrz(q) { ok = it } } finally { refreshing = refreshing - q.id }
-                    if (ok == null) { stopped = msg; break }
-                    if (ok == true) filled++
-                    if ((i + 1) % 10 == 0) reload()
-                    delay(FILL_PAUSE_MS)
-                }
-            } finally {
-                fillProgress = null
-                reload()
-            }
-            say(stopped?.let { tr("Дозаполнено связей: %s из %s. Остановлено: %s", filled, list.size, it) } ?: tr("Дозаполнено связей: %s из %s", filled, list.size))
-        }
-    }
-
-    fun stopFillMissing() {
-        fillJob?.cancel()
-        fillJob = null
-        fillProgress = null
-        say(tr("Дозаполнение остановлено"))
-    }
-
     /**
      * Contacts saved while the callbooks did not answer are looked up again by themselves every few minutes, so they
      * get the name and QTH once the internet is back; the first failure waits for the next round.
@@ -1968,7 +1922,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun retryPendingLookups() {
         while (true) {
             delay(RETRY_LOOKUP_MS)
-            if (fillJob?.isActive == true || !hasQrzAccount) continue
+            if (!hasQrzAccount) continue
             val pending = allQsos.filter { it.pendingLookup && it.id !in refreshing }
             var done = 0
             for (q in pending) {
@@ -4030,9 +3984,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     var lotwSyncing by mutableStateOf(false); private set
 
-    /** «Подтверждения»: sent and confirmed per service. */
-    var showConfirmations by mutableStateOf(false)
-
     /** Downloads LoTW's confirmations since the last time and marks the matching contacts (they turn green in the log). */
     fun syncLotw() {
         if (lotwSyncing) return
@@ -4542,7 +4493,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 }
-/** A pause between two callbook lookups of «Дозаполнить данные корреспондентов», not to hammer the callbooks. */
+/** A pause between two callbook lookups of the contacts saved without an answer, not to hammer the callbooks. */
 private const val FILL_PAUSE_MS = 400L
 
 /** How often contacts saved without the callbook's answer are looked up again. */

@@ -1,7 +1,6 @@
 package ru.r3xed.qsolog.ui
 
 import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Tune
 import ru.r3xed.qsolog.keys.KeyAction
 import ru.r3xed.qsolog.keys.KeyMap
@@ -85,7 +84,6 @@ import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SelectAll
-import androidx.compose.material.icons.filled.PersonSearch
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.MoreVert
@@ -225,22 +223,11 @@ fun LogScreen(
                             trailingIcon = { androidx.compose.material3.Switch(checked = vm.compactLog, onCheckedChange = null) },
                             onClick = { vm.toggleCompactLog() },
                         )
-                        if (full) DropdownMenuItem(
-                            text = { Text(tr("Дозаполнить данные корреспондентов"), fontSize = 18.sp) },
-                            leadingIcon = { Icon(Icons.Filled.PersonSearch, null) },
-                            enabled = vm.fillProgress == null,
-                            onClick = { menu = false; vm.fillMissing() },
-                        )
                         HorizontalDivider()
                         DropdownMenuItem(
                             text = { Text(tr("Экспорт и импорт…"), fontSize = 18.sp) },
                             leadingIcon = { Icon(Icons.Filled.ImportExport, null) },
                             onClick = { menu = false; vm.showTransfer = true },
-                        )
-                        if (full) DropdownMenuItem(
-                            text = { Text(tr("Подтверждения QSO…"), fontSize = 18.sp) },
-                            leadingIcon = { Icon(Icons.Filled.Verified, null) },
-                            onClick = { menu = false; vm.showConfirmations = true },
                         )
                         val sheet = SheetSync.isScriptUrl(vm.sheetUrl)
                         if (sheet || full) HorizontalDivider()
@@ -306,7 +293,6 @@ fun LogScreen(
 
             // "Выезд": the activation in progress, its count and the button that ends it.
             ActivationBanner(vm)
-            FillBanner(vm)
 
             // Ctrl+F on a physical keyboard puts the cursor here; Enter opens a new card for the station found, Esc clears.
             val searchFocus = remember { FocusRequester() }
@@ -809,11 +795,6 @@ private fun SelectionBar(vm: AppViewModel) {
                     text = { Text(tr("Отметить: QSL отправлены"), fontSize = 17.sp) },
                     leadingIcon = { Icon(Icons.Filled.MarkEmailRead, null) },
                     onClick = { menu = false; vm.markQslSent() },
-                )
-                DropdownMenuItem(
-                    text = { Text(tr("Дозаполнить данные корреспондентов"), fontSize = 17.sp) },
-                    leadingIcon = { Icon(Icons.Filled.PersonSearch, null) },
-                    onClick = { menu = false; vm.fillMissing() },
                 )
             }
         }

@@ -235,7 +235,6 @@ fun LogTable(state: AppState, shortcut: String, onExportSelected: () -> Unit, mo
             }
         }
         ActivationBanner(state)
-        FillBanner(state)
         HorizontalDivider(color = x.line)
 
         val cols = state.tableColumns

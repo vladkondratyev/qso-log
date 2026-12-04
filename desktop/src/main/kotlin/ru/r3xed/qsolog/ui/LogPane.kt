@@ -5,7 +5,6 @@ import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberCoroutineScope
 
 import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.Star
 
 import androidx.compose.ui.input.pointer.isShiftPressed
@@ -215,11 +214,6 @@ fun LogPane(state: AppState, shortcut: String, onExportSelected: () -> Unit, mod
                         leadingIcon = { Icon(Icons.Filled.Wifi, null) },
                         onClick = { menu = false; state.showLanSync = true },
                     )
-                    DropdownMenuItem(
-                        text = { Text(tr("Подтверждения QSO…"), fontSize = 17.sp) },
-                        leadingIcon = { Icon(Icons.Filled.Verified, null) },
-                        onClick = { menu = false; state.showConfirmations = true },
-                    )
                     HorizontalDivider()
                     DropdownMenuItem(
                         text = { Text(tr("Справка и калькуляторы"), fontSize = 17.sp) },
@@ -258,7 +252,6 @@ fun LogPane(state: AppState, shortcut: String, onExportSelected: () -> Unit, mod
 
         // "Выезд": the activation in progress, its count and the button that ends it.
         ActivationBanner(state)
-        FillBanner(state)
 
         // Ctrl+F (⌘F) puts the cursor here; Enter opens a new card for the station found, Esc clears the search.
         val searchFocus = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -686,7 +679,6 @@ internal fun SelectionBar(state: AppState, onExport: () -> Unit) {
                 HorizontalDivider()
                 DropdownMenuItem(text = { Text(tr("Печать QSL-наклеек"), fontSize = 17.sp) }, onClick = { menu = false; state.printQslLabels() })
                 DropdownMenuItem(text = { Text(tr("Отметить: QSL отправлены"), fontSize = 17.sp) }, onClick = { menu = false; state.markQslSent() })
-                DropdownMenuItem(text = { Text(tr("Дозаполнить данные корреспондентов"), fontSize = 17.sp) }, onClick = { menu = false; state.fillMissing() })
             }
         }
     }

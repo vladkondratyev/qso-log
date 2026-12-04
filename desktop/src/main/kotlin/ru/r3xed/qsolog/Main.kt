@@ -172,7 +172,17 @@ fun main() {
     application {
         val state = remember { AppState() }
         var mainMenu by remember { mutableStateOf<MenuActions?>(null) }
-        val windowState = rememberWindowState(width = 1024.dp, height = 700.dp, position = WindowPosition(Alignment.Center))
+        // The windows come back where and as big as they were (WindowPlaces).
+        val windowState = rememberKeptWindow(state, "main", 1024.dp, 700.dp, centered = true)
+        val cardWindow = rememberKeptWindow(state, "card", 640.dp, 780.dp)
+        val dxWindow = rememberKeptWindow(state, "dx", 560.dp, 760.dp)
+        val bandmapWindow = rememberKeptWindow(state, "bandmap", 300.dp, 760.dp)
+        val keepWindows = {
+            state.keepWindow("main", windowState)
+            state.keepWindow("card", cardWindow)
+            state.keepWindow("dx", dxWindow)
+            state.keepWindow("bandmap", bandmapWindow)
+        }
         // Errors inside the window: the lost focus of Compose 1.6 is reset quietly, the rest is written to errors.log.
         androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.window.LocalWindowExceptionHandlerFactory provides WindowErrors) {
         // The window's keys; the card's own window ("Отдельные окна") uses them too.
@@ -288,7 +298,7 @@ fun main() {
         // A Mac shows the menu bar for these windows too (it does its shortcuts); Windows and Linux windows have none.
         val onKeyAway: (androidx.compose.ui.input.key.KeyEvent) -> Boolean = { handleKey(it, IS_MAC) }
         Window(
-            onCloseRequest = { state.flushSettings(); state.stopServer(); state.stopCat(); state.stopDigi(); state.stopDxCluster(); state.closeCw(); state.stopStartApps(); exitApplication() },
+            onCloseRequest = { keepWindows(); state.flushSettings(); state.stopServer(); state.stopCat(); state.stopDigi(); state.stopDxCluster(); state.closeCw(); state.stopStartApps(); exitApplication() },
             title = "QSO-LOG",
             icon = painterResource("icon.png"),
             state = windowState,
@@ -328,7 +338,7 @@ fun main() {
                 chooseFile(window, tr("Импорт из ЕРМАК / Cabrillo"), save = false, ext = "cbr")?.let(state::importContest)
                 Unit
             }
-            val menu = MenuActions(exportAdif, importAdif, exportCsv, importCsv, importContest) { exitApplication() }
+            val menu = MenuActions(exportAdif, importAdif, exportCsv, importCsv, importContest) { keepWindows(); exitApplication() }
             androidx.compose.runtime.SideEffect { mainMenu = menu }
             // Texts are read through tr() while composing: a new language rebuilds the menu and the window.
             key(state.language) { AppMenuBar(state, menu) }
@@ -355,9 +365,7 @@ fun main() {
                 ) { key(state.language) { App(state, Exports(exportCsv, importCsv, exportAdif, importAdif, exportSelected, exportContest, importContest, saveExport)) } }
             }
         }
-        // "Отдельные окна": the QSO card and the DX cluster in windows of their own; their places are kept while the program runs.
-        val cardWindow = rememberWindowState(width = 640.dp, height = 780.dp)
-        val dxWindow = rememberWindowState(width = 560.dp, height = 760.dp)
+        // "Отдельные окна": the QSO card and the DX cluster in windows of their own.
         if (state.separateWindows && (state.pane == Pane.Edit || state.pane == Pane.Contest)) {
             Window(
                 onCloseRequest = { if (state.pane == Pane.Edit) state.requestClose() else state.requestCloseContest() },
@@ -398,6 +406,27 @@ fun main() {
                     key(state.language) {
                         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
                             ru.r3xed.qsolog.ui.DxClusterPane(state)
+                        }
+                    }
+                }
+            }
+        }
+        if (state.bandmapOpen) {
+            Window(
+                onCloseRequest = state::closeBandmap,
+                title = tr("Бендмап"),
+                icon = painterResource("icon.png"),
+                state = bandmapWindow,
+                onPreviewKeyEvent = { e ->
+                    if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) { state.closeBandmap(); true } else onKeyAway(e)
+                },
+            ) {
+                LaunchedEffect(Unit) { window.minimumSize = Dimension(240, 360) }
+                if (IS_MAC) mainMenu?.let { key(state.language) { AppMenuBar(state, it) } }
+                WindowTheme(state) {
+                    key(state.language) {
+                        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
+                            ru.r3xed.qsolog.ui.BandmapPane(state)
                         }
                     }
                 }
@@ -461,10 +490,6 @@ fun androidx.compose.ui.window.FrameWindowScope.AppMenuBar(state: AppState, m: M
             if (full) Item(tr("Печать QSL-наклеек"), enabled = state.selecting, onClick = state::printQslLabels)
             if (full) Item(tr("Отметить: QSL отправлены"), enabled = state.selecting, onClick = state::markQslSent)
             Item(tr("Удалить выбранные…"), enabled = state.selecting, onClick = { state.askDeleteLog() })
-            if (full) {
-                Separator()
-                Item(if (state.selecting) tr("Дозаполнить данные корреспондентов (выбранные)") else tr("Дозаполнить данные корреспондентов"), enabled = state.fillProgress == null, onClick = state::fillMissing)
-            }
             Separator()
             Item(tr("Сбросить фильтр журнала"), enabled = state.logFilter.active, onClick = { state.changeLogFilter(ru.r3xed.qsolog.data.LogFilter()) })
         }
@@ -509,10 +534,10 @@ fun androidx.compose.ui.window.FrameWindowScope.AppMenuBar(state: AppState, m: M
         }
         Menu(tr("Сервис")) {
             Item(tr("DX-кластер"), shortcut = menuShortcut(KeyAction.DX_CLUSTER), onClick = { state.openDxClusterAnywhere() })
+            if (full || state.bandmapOpen) CheckboxItem(tr("Бендмап"), checked = state.bandmapOpen, onCheckedChange = { if (it) state.openBandmap() else state.closeBandmap() })
             Separator()
             Item(tr("Онлайн-журналы: LoTW, eQSL, Club Log, QRZ.com, HAMLOG…"), shortcut = menuShortcut(KeyAction.ONLINE_LOGS), onClick = { state.openUpload(selectedOnly = false) })
             if (menuShows(state, KeyAction.LOTW_SYNC)) Item(tr("Подтверждения LoTW"), shortcut = menuShortcut(KeyAction.LOTW_SYNC), onClick = state::syncLotw)
-            if (full) Item(tr("Подтверждения QSO…"), onClick = { state.showConfirmations = true })
             val sheet = ru.r3xed.qsolog.data.SheetSync.isScriptUrl(state.sheetUrl)
             if (sheet || full) Separator()
             // Shown once the table is set up in the settings; the sync runs only when asked.
@@ -558,6 +583,7 @@ fun paletteCommands(state: AppState, files: Exports): List<PaletteCommand> {
         PaletteCommand(tr("Прохождение"), k(KeyAction.PROPAGATION), state::openPropagation),
         PaletteCommand(tr("Карта QSO"), k(KeyAction.MAP), state::openMap),
         PaletteCommand(tr("DX-кластер"), k(KeyAction.DX_CLUSTER), state::openDxCluster),
+        PaletteCommand(tr("Бендмап"), "", state::openBandmap),
         PaletteCommand(tr("История поиска"), k(KeyAction.HISTORY), state::openHistory),
         PaletteCommand(tr("Справка и калькуляторы"), k(KeyAction.REFERENCE), state::openReference),
         PaletteCommand(tr("Настройки"), k(KeyAction.SETTINGS)) { state.openSettings() },
@@ -571,12 +597,10 @@ fun paletteCommands(state: AppState, files: Exports): List<PaletteCommand> {
         PaletteCommand(tr("Экспорт в ЕРМАК / Cabrillo…")) { state.openContestExport(selectedOnly = false) },
         PaletteCommand(tr("Онлайн-журналы: LoTW, eQSL, Club Log, QRZ.com, HAMLOG…"), k(KeyAction.ONLINE_LOGS)) { state.openUpload(selectedOnly = false) },
         PaletteCommand(tr("Подтверждения LoTW"), k(KeyAction.LOTW_SYNC), state::syncLotw),
-        PaletteCommand(tr("Подтверждения QSO…")) { state.showConfirmations = true },
         PaletteCommand(tr("Обмен по Wi-Fi…")) { state.showLanSync = true },
         PaletteCommand(tr("Выбрать часть журнала…"), k(KeyAction.SELECT_PART)) { state.showSelect = true },
         PaletteCommand(tr("Печать QSL-наклеек"), "", state::printQslLabels),
         PaletteCommand(tr("Отметить: QSL отправлены"), "", state::markQslSent),
-        PaletteCommand(tr("Дозаполнить данные корреспондентов"), "", state::fillMissing),
         PaletteCommand(tr("Сделать копию журнала"), k(KeyAction.BACKUP)) { state.backupNow() },
         PaletteCommand(tr("Открыть папку копий"), "", state::openBackupFolder),
         PaletteCommand(tr("Компактный журнал"), "", state::toggleCompactLog),
@@ -669,7 +693,6 @@ fun App(state: AppState, files: Exports) {
             }
             if (state.showPalette) ru.r3xed.qsolog.ui.CommandPalette(paletteCommands(state, files)) { state.showPalette = false }
             ru.r3xed.qsolog.ui.LanSyncDialog(state)
-            ru.r3xed.qsolog.ui.ConfirmationsDialog(state)
             state.contestTarget?.let { target ->
                 ContestExportDialog(
                     defaults = state.contestDefaults(),

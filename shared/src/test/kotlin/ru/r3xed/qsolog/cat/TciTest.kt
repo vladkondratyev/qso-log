@@ -13,7 +13,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** A TCI server of a few lines: answers queries like ExpertSDR and remembers what it was told. */
-private class FakeTci {
+private class FakeTci(private val answers: Boolean = true) {
     val server = ServerSocket(0)
     val heard = CopyOnWriteArrayList<String>()
     @Volatile var freq = 14_074_000L
@@ -48,7 +48,7 @@ private class FakeTci {
                 if (b0 and 0x0F == 8) break
                 val m = String(p)
                 heard += m
-                when {
+                if (answers || !m.matches(Regex("[a-z_]+:[0-9,]*;"))) when {
                     m == "vfo:0,0;" -> push("vfo:0,0,$freq;")
                     m == "modulation:0;" -> push("modulation:0,$mode;")
                     m == "trx:0;" -> push("trx:0,false;")
@@ -101,6 +101,34 @@ class TciTest {
         Thread.sleep(300)
         assertTrue("trx:0,true;" in fake.heard)
         assertTrue("spot:R1DEMO,cw,14025000,4293212469,TNX  599  QRZ?;" in fake.heard, fake.heard.toString())
+        link.close()
+    }
+
+    /** SDRoxide: no answer to a question, only news when something changes. A quiet radio must stay connected. */
+    @Test
+    fun aServerThatOnlyTellsOfChangesStaysHeard() {
+        val fake = FakeTci(answers = false)
+        val link = WebSocketLink.open("127.0.0.1", fake.server.localPort)
+        val d = TciDriver()
+        val io = CatIo(link)
+        var s = d.poll(io, RigState())
+        assertTrue(d.answered) // the greeting
+        fake.push("vfo:0,0,7020000;")
+        s = d.poll(io, s)
+        assertEquals(7_020_000L, s.freqHz)
+        repeat(5) {
+            s = d.poll(io, s)
+            assertTrue(d.answered, "silent poll ${it + 1}")
+        }
+        assertEquals(7_020_000L, s.freqHz)
+        // Another connection starts unheard.
+        val other = CatIo(object : CatLink {
+            override fun write(b: ByteArray) = Unit
+            override fun read(buf: ByteArray, timeoutMs: Int): Int { Thread.sleep(timeoutMs.toLong()); return 0 }
+            override fun close() = Unit
+        })
+        d.poll(other, s)
+        assertTrue(!d.answered)
         link.close()
     }
 
