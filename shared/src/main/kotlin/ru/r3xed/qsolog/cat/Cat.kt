@@ -191,6 +191,13 @@ data class CatConfig(
     val omniRig: Int = 1,
     /** Transverters: the radio's IF range shown and logged as the real band (see [Transverter]). */
     val transverters: List<Transverter> = emptyList(),
+    /**
+     * An SDR on TCI (SDRoxide, ExpertSDR, Thetis) kept on the transceiver's frequency and mode, both ways: the SDR as the
+     * transceiver's panorama (see [RigBridge]). Desktop only; meaningless when CAT itself is TCI.
+     */
+    val sdrSync: Boolean = false,
+    val sdrHost: String = "127.0.0.1",
+    val sdrPort: Int = TciDriver.DEFAULT_PORT,
 ) {
     /** The real frequency of what the radio reports: through the first switched-on transverter whose IF it is in. */
     fun realHz(rigHz: Long): Long = transverters.firstOrNull { it.enabled && it.coversRig(rigHz) }?.let { rigHz + it.loHz } ?: rigHz
@@ -208,6 +215,12 @@ data class CatConfig(
     val viaIcomLan: Boolean get() = protocol == CatProtocol.ICOM && link == CatLinkType.NETWORK && icomLan
 
     /** The link is a serial port (USB, a COM port), where the speed matters. */
+    /** The SDR bridge is on and has something to bridge: the transceiver itself is not on TCI. */
+    val bridgeSdr: Boolean get() = enabled && sdrSync && protocol != CatProtocol.TCI
+
+    /** How the bridge reaches the SDR: TCI at [sdrHost]:[sdrPort]. */
+    fun sdrConfig(): CatConfig = CatConfig(enabled = true, rig = Rigs.TCI, link = CatLinkType.NETWORK, host = sdrHost.ifBlank { "127.0.0.1" }, port = sdrPort)
+
     val serial: Boolean get() = !protocol.network && !protocol.local && (link == CatLinkType.USB || link == CatLinkType.SERIAL)
 
     fun toMap(): Map<String, String> = mapOf(
@@ -219,6 +232,7 @@ data class CatConfig(
         "cat_icom_lan" to icomLan.toString(), "cat_lan_user" to lanUser, LAN_PASSWORD to lanPassword,
         "cat_rts" to (rts?.toString() ?: "auto"), "cat_omnirig" to omniRig.toString(),
         "cat_transverters" to transverters.joinToString("|") { it.encode() },
+        "cat_sdr_sync" to sdrSync.toString(), "cat_sdr_host" to sdrHost, "cat_sdr_port" to sdrPort.toString(),
     )
 
     companion object {
@@ -247,6 +261,9 @@ data class CatConfig(
                 rts = m["cat_rts"]?.toBooleanStrictOrNull(),
                 omniRig = m["cat_omnirig"]?.toIntOrNull()?.takeIf { it == 1 || it == 2 } ?: d.omniRig,
                 transverters = m["cat_transverters"].orEmpty().split('|').mapNotNull { Transverter.decode(it) },
+                sdrSync = m["cat_sdr_sync"]?.toBooleanStrictOrNull() ?: d.sdrSync,
+                sdrHost = m["cat_sdr_host"]?.ifBlank { null } ?: d.sdrHost,
+                sdrPort = m["cat_sdr_port"]?.toIntOrNull()?.takeIf { it in 1..65535 } ?: d.sdrPort,
             )
         }
 

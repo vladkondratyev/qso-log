@@ -2886,8 +2886,16 @@ class AppState {
         val relink = c.copy(
             followFreq = old.followFreq, followMode = old.followMode, sMeterToRst = old.sMeterToRst, control = old.control,
             serve = old.serve, servePort = old.servePort, serveLan = old.serveLan,
+            sdrSync = old.sdrSync, sdrHost = old.sdrHost, sdrPort = old.sdrPort,
         ) != old
         if (c.serve != old.serve || c.servePort != old.servePort || c.serveLan != old.serveLan) restartServer()
+        if (!relink && (c.sdrSync != old.sdrSync || c.sdrHost != old.sdrHost || c.sdrPort != old.sdrPort)) {
+            sdrRestartJob?.cancel()
+            sdrRestartJob = scope.launch {
+                if (c.sdrSync == old.sdrSync) delay(700)
+                restartSdr()
+            }
+        }
         if (relink) {
             catRestartJob?.cancel()
             catRestartJob = scope.launch {
@@ -2905,6 +2913,7 @@ class AppState {
         val c = catConfig
         // The server goes with CAT: on when both are, off when CAT is switched off.
         if ((rigServer != null) != (c.enabled && c.serve)) restartServer()
+        restartSdr()
         if (!c.enabled) return
         lateinit var session: CatSession
         session = CatSession(c, { CatDesktop.open(c) }, { st -> scope.launch { if (catSession === session) onCat(st) } },
@@ -2913,6 +2922,38 @@ class AppState {
             onSpotClick = { call, hz -> scope.launch { if (catSession === session) tciSpotClicked(call, hz) } })
         catSession = session
         session.start()
+    }
+
+    // ---------- an SDR on TCI kept on the transceiver's frequency (SDRoxide as the TS-590's panorama) ----------
+
+    var sdrStatus by mutableStateOf<CatStatus>(CatStatus.Off); private set
+    private var sdrSession: CatSession? = null
+    private var sdrRestartJob: Job? = null
+    private val rigBridge = ru.r3xed.qsolog.cat.RigBridge(
+        toRadio = { cmd -> catSession?.send(cmd) },
+        toSdr = { cmd -> sdrSession?.send(cmd) },
+    )
+
+    fun restartSdr() {
+        sdrRestartJob?.cancel()
+        sdrSession?.stop()
+        sdrSession = null
+        sdrStatus = CatStatus.Off
+        rigBridge.sdrLost()
+        val c = catConfig
+        if (!c.bridgeSdr) return
+        val sc = c.sdrConfig()
+        lateinit var session: CatSession
+        // A short pause: TCI changes are read as soon as they come, the SDR's tuning reaches the transceiver at once.
+        session = CatSession(sc, { CatDesktop.open(sc) }, { st -> scope.launch { if (sdrSession === session) onSdr(st) } }, pollMs = 40)
+        sdrSession = session
+        session.start()
+    }
+
+    private fun onSdr(st: CatStatus) {
+        sdrStatus = st
+        val s = (st as? CatStatus.Connected)?.takeIf { !it.silent }?.state
+        if (s == null) rigBridge.sdrLost() else rigBridge.fromSdr(s)
     }
 
     // ---------- the radio shared with JTDX, WSJT-X… (a Hamlib rigctld server) ----------
@@ -2945,6 +2986,8 @@ class AppState {
     fun stopCat() {
         catSession?.stop()
         catSession = null
+        sdrSession?.stop()
+        sdrSession = null
     }
 
     fun catPorts(): List<CatDevice> = CatDesktop.ports()
@@ -3019,6 +3062,7 @@ class AppState {
             rememberBand(r)
             applyRig(r)
         }
+        if (catConfig.bridgeSdr) catRig?.let(rigBridge::fromRadio) ?: rigBridge.radioLost()
     }
 
     // ---------- the transceiver panel: the app tunes the radio ----------

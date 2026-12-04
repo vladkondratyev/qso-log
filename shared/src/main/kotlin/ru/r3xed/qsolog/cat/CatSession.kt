@@ -89,7 +89,9 @@ class CatSession(
                 link = l
                 if (!running) { l.close(); break }
                 val io = CatIo(l)
-                runCatching { io.clear() }
+                // Old bytes of a serial port go; a TCI server's greeting (protocol, device, its VFO, "ready") is the first
+                // word of a server that answers no query (SDRoxide) — kept, else it stays unheard until its dial moves.
+                if (config.protocol != CatProtocol.TCI) runCatching { io.clear() }
                 var silentPolls = 0
                 var heard = false
                 onStatus(CatStatus.Connected(driver.what, null))

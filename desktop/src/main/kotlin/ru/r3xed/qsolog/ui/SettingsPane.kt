@@ -1314,6 +1314,21 @@ private fun CatSettings(vm: AppState) {
 
     TransverterSettings(c, vm::changeCat)
 
+    if (c.protocol != CatProtocol.TCI) {
+        Section(tr("SDR-панорама по TCI"))
+        SwitchRow(tr("Синхронизировать перестройку с SDR (TCI)"), c.sdrSync) { vm.changeCat(c.copy(sdrSync = it)) }
+        if (c.sdrSync) {
+            val st = vm.sdrStatus
+            Text(
+                if (!c.enabled) tr("Включите CAT трансивера выше") else st.describe(), style = MaterialTheme.typography.bodyMedium, fontFamily = Mono,
+                color = if (st is CatStatus.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            )
+            SettingField(tr("Адрес SDR-программы"), c.sdrHost, { v -> vm.changeCat(c.copy(sdrHost = v.trim())) }, mono = true)
+            SettingField(tr("Порт TCI"), c.sdrPort.toString(), { v -> v.filter(Char::isDigit).take(5).toIntOrNull()?.takeIf { it in 1..65535 }?.let { vm.changeCat(c.copy(sdrPort = it)) } }, mono = true)
+        }
+        Note(tr("Для SDR-приёмника, который показывает панораму рядом с трансивером (SDRoxide с RSP1A, ExpertSDR, Thetis). Трансивер подключён к QSO-LOG выше (COM-порт), SDR-программа — по TCI, и QSO-LOG сам держит их на одной частоте и виде связи в обе стороны: крутите ручку трансивера — следует SDR, щёлкаете по водопаду SDR — перестраивается трансивер. Пульт QSO-LOG и программы через rigctld перестраивают оба. Второе радио в SDR-программе и rigctlsync не нужны. При подключении SDR встаёт на частоту трансивера."))
+    }
+
     Section(tr("Для JTDX, WSJT-X и других программ"))
     SwitchRow(tr("Делиться трансивером: сервер Hamlib rigctld"), c.serve) { vm.changeCat(c.copy(serve = it)) }
     if (c.serve) {
