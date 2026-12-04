@@ -29,6 +29,9 @@ class TciDriver(private val onSpotClick: ((call: String, hz: Long) -> Unit)? = n
     /** The radio's state as the server told it: changes come by themselves between polls, so they build on this. */
     private var state = RigState(freqHz = null)
 
+    /** The connection the server has said something on: TCI tells of changes, and a server may leave the polls unanswered. */
+    private var heardOn: CatIo? = null
+
     override fun poll(io: CatIo, last: RigState): RigState {
         answered = false
         state = last
@@ -40,6 +43,9 @@ class TciDriver(private val onSpotClick: ((call: String, hz: Long) -> Unit)? = n
             wait = 60
             take(m)
         }
+        // A quiet radio is not a lost one: SDRoxide and others answer no question and speak only when something changes
+        // (the link looked dead a second after the dial stopped). A closed socket still ends the session.
+        if (answered) heardOn = io else if (heardOn === io) answered = true
         return state
     }
 

@@ -234,7 +234,7 @@ fun DxClusterPane(vm: AppState) {
 }
 
 @Composable
-private fun DxStatusLine(st: DxStatus, count: Int) {
+internal fun DxStatusLine(st: DxStatus, count: Int) {
     val x = LocalExtra.current
     val (dot, text) = when (st) {
         is DxStatus.Connected -> x.ok to (st.server + " · " + tr("спотов: %s", count))
