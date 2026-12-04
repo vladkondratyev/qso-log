@@ -1492,4 +1492,10 @@ internal val EN: Map<String, String> = hashMapOf(
     "Снять все" to "Untick all",
     "Отметить все" to "Tick all",
     "Укажите адрес cwdaemon в настройках CW" to "Enter the cwdaemon address in the CW settings",
+    "SDR-панорама по TCI" to "SDR panorama over TCI",
+    "Синхронизировать перестройку с SDR (TCI)" to "Keep an SDR (TCI) on the transceiver's frequency",
+    "Включите CAT трансивера выше" to "Switch on the transceiver's CAT above",
+    "Адрес SDR-программы" to "SDR program's address",
+    "Порт TCI" to "TCI port",
+    "Для SDR-приёмника, который показывает панораму рядом с трансивером (SDRoxide с RSP1A, ExpertSDR, Thetis). Трансивер подключён к QSO-LOG выше (COM-порт), SDR-программа — по TCI, и QSO-LOG сам держит их на одной частоте и виде связи в обе стороны: крутите ручку трансивера — следует SDR, щёлкаете по водопаду SDR — перестраивается трансивер. Пульт QSO-LOG и программы через rigctld перестраивают оба. Второе радио в SDR-программе и rigctlsync не нужны. При подключении SDR встаёт на частоту трансивера." to "For an SDR receiver showing a panorama beside the transceiver (SDRoxide with an RSP1A, ExpertSDR, Thetis). The transceiver is connected to QSO-LOG above (a COM port), the SDR program over TCI, and QSO-LOG keeps them on one frequency and mode both ways: turn the transceiver's dial and the SDR follows, click the SDR's waterfall and the transceiver retunes. QSO-LOG's panel and programs on rigctld tune both. No second radio in the SDR program and no rigctlsync are needed. When the SDR connects it goes to the transceiver's frequency.",
 ).apply { putAll(EN_2_7); putAll(EN_2_8); putAll(EN_2_9); putAll(EN_2_9_1); putAll(EN_2_9_2); putAll(EN_2_9_3); putAll(EN_2_9_4); putAll(EN_2_9_5); putAll(EN_2_9_6); putAll(EN_3_2); putAll(EN_3_3) }

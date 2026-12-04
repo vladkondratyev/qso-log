@@ -13,7 +13,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** A TCI server of a few lines: answers queries like ExpertSDR and remembers what it was told. */
-private class FakeTci(private val answers: Boolean = true) {
+internal class FakeTci(private val answers: Boolean = true) {
     val server = ServerSocket(0)
     val heard = CopyOnWriteArrayList<String>()
     @Volatile var freq = 14_074_000L
@@ -48,7 +48,7 @@ private class FakeTci(private val answers: Boolean = true) {
                 if (b0 and 0x0F == 8) break
                 val m = String(p)
                 heard += m
-                if (answers || !m.matches(Regex("[a-z_]+:[0-9,]*;"))) when {
+                if (answers || m !in QUESTIONS) when {
                     m == "vfo:0,0;" -> push("vfo:0,0,$freq;")
                     m == "modulation:0;" -> push("modulation:0,$mode;")
                     m == "trx:0;" -> push("trx:0,false;")
@@ -59,6 +59,9 @@ private class FakeTci(private val answers: Boolean = true) {
             }
         }
     }
+
+    /** The queries a quiet server (SDRoxide) leaves unanswered; what it is told to change it still does and tells. */
+    private val QUESTIONS = setOf("vfo:0,0;", "modulation:0;", "trx:0;", "rx_smeter:0,0;")
 
     @Synchronized
     fun push(text: String) {
