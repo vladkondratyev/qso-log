@@ -3159,6 +3159,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var dxBand by mutableStateOf<String?>(null)
     var dxGroups by mutableStateOf<Set<String>>(emptySet())
     var dxOnlyNew by mutableStateOf(false)
+    /** The list by frequency (low to high) instead of newest first; kept between runs. */
+    var dxByFreq by mutableStateOf(prefs.text("dx_sort_freq") == "true"); private set
+
+    fun toggleDxByFreq() {
+        dxByFreq = !dxByFreq
+        prefs.putText("dx_sort_freq", dxByFreq.toString())
+    }
 
     /** The cluster's list as shown (after the filters) and the bands that have spots: set by the screen for its keys. */
     var dxShownSpots: List<ru.r3xed.qsolog.data.DxSpot> = emptyList()

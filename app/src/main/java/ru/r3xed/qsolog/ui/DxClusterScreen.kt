@@ -99,7 +99,7 @@ fun DxClusterScreen(vm: AppViewModel) {
         (vm.dxBand == null || s.band == vm.dxBand) &&
             (vm.dxGroups.isEmpty() || DxCluster.group(s.mode) in vm.dxGroups) &&
             (!vm.dxOnlyNew || marks[s] in setOf(DxMark.NEW_COUNTRY, DxMark.NEW_REGION, DxMark.NEW_BAND, DxMark.NEW_MODE))
-    }
+    }.let { if (vm.dxByFreq) it.sortedBy { s -> s.khz } else it }
     var spotDialog by vm::dxSpotDialog
     var commandDialog by vm::dxCommandDialog
     var settingsDialog by vm::dxSettingsDialog
@@ -136,6 +136,7 @@ fun DxClusterScreen(vm: AppViewModel) {
                 DxPill(g, g in vm.dxGroups) { vm.dxGroups = if (g in vm.dxGroups) vm.dxGroups - g else vm.dxGroups + g }
             }
             DxPill(tr("Только новые"), vm.dxOnlyNew) { vm.dxOnlyNew = !vm.dxOnlyNew }
+            DxPill(tr("По частоте"), vm.dxByFreq, vm::toggleDxByFreq)
         }
 
         Box(Modifier.weight(1f).fillMaxWidth()) {

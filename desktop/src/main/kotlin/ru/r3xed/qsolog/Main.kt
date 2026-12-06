@@ -164,7 +164,9 @@ private fun dxKeyName(e: androidx.compose.ui.input.key.KeyEvent): String? = when
 }
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-fun main() {
+fun main(args: Array<String>) {
+    // "--cli …": the terminal, no window (see Cli).
+    if (Cli.wanted(args)) kotlin.system.exitProcess(Cli.run(args))
     if (IS_MAC) {
         System.setProperty("apple.laf.useScreenMenuBar", "true")
         System.setProperty("apple.awt.application.name", "QSO-LOG")
@@ -374,7 +376,7 @@ fun main() {
                 state = cardWindow,
                 onPreviewKeyEvent = onKeyAway,
             ) {
-                LaunchedEffect(Unit) { window.minimumSize = Dimension(480, 520) }
+                LaunchedEffect(Unit) { keepPlace(state, "card", window, Dimension(480, 520)) }
                 if (IS_MAC) mainMenu?.let { key(state.language) { AppMenuBar(state, it) } }
                 WindowTheme(state) {
                     key(state.language) {
@@ -400,7 +402,7 @@ fun main() {
                     }
                 },
             ) {
-                LaunchedEffect(Unit) { window.minimumSize = Dimension(420, 420) }
+                LaunchedEffect(Unit) { keepPlace(state, "dx", window, Dimension(420, 420)) }
                 if (IS_MAC) mainMenu?.let { key(state.language) { AppMenuBar(state, it) } }
                 WindowTheme(state) {
                     key(state.language) {
@@ -421,7 +423,7 @@ fun main() {
                     if (e.type == KeyEventType.KeyDown && e.key == Key.Escape) { state.closeBandmap(); true } else onKeyAway(e)
                 },
             ) {
-                LaunchedEffect(Unit) { window.minimumSize = Dimension(240, 360) }
+                LaunchedEffect(Unit) { keepPlace(state, "bandmap", window, Dimension(240, 360)) }
                 if (IS_MAC) mainMenu?.let { key(state.language) { AppMenuBar(state, it) } }
                 WindowTheme(state) {
                     key(state.language) {

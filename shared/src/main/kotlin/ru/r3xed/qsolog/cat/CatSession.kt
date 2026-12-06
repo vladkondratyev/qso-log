@@ -68,6 +68,11 @@ class CatSession(
         thread = null
     }
 
+    private companion object {
+        /** The pause between polls while the frequency keeps changing. */
+        const val TURNING_MS = 30L
+    }
+
     /** The speeds to try, the set one first; one speed (no trying) when the radio's speed cannot be guessed so. */
     private val bauds: List<Int> =
         if (openAt != null && config.protocol in setOf(CatProtocol.KENWOOD, CatProtocol.YAESU, CatProtocol.YAESU_OLD, CatProtocol.YAESU_LEGACY))
@@ -108,7 +113,11 @@ class CatSession(
                     // A transverter: the real frequency asked becomes the radio's IF.
                     freq.getAndSet(null)?.let { io.clear(); driver.setFreq(io, config.rigHz(it.hz)) }
                     mode.getAndSet(null)?.let { io.clear(); driver.setMode(io, it.mode) }
+                    val wasHz = state.freqHz
                     state = driver.poll(io, state)
+                    // The dial is turning: the next poll comes almost at once, so whoever follows it (the panel, an SDR
+                    // panorama through the bridge) moves in small steps; when it rests the usual pause comes back.
+                    val turning = wasHz != null && state.freqHz != wasHz
                     if (driver.answered) {
                         heard = true
                         silentPolls = 0
@@ -128,7 +137,7 @@ class CatSession(
                     val shown = state.freqHz?.let { hz -> state.copy(freqHz = config.realHz(hz)) } ?: state
                     onStatus(CatStatus.Connected(if (baudFound) driver.what else label, if (heard) shown else null, silent))
                     // A command wakes the loop at once; otherwise the next poll comes after the pause.
-                    wake.tryAcquire(pollMs, TimeUnit.MILLISECONDS)
+                    wake.tryAcquire(if (turning) minOf(pollMs, TURNING_MS) else pollMs, TimeUnit.MILLISECONDS)
                     wake.drainPermits()
                 }
                 connected = false

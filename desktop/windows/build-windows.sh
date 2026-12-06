@@ -52,6 +52,8 @@ sed -e "s/@VERSION@\.0/$WINVER.0/g" -e "s/@VERSION@/$VERSION/g" "$HERE/launch4j.
 [ -f "$OUT/QSO-LOG.exe" ] || { echo "Launch4j не создал exe" >&2; exit 1; }
 # Latin file name (Cyrillic names in a zip made on a Mac can look garbled in Explorer); BOM + CRLF for Notepad.
 { printf '\xef\xbb\xbf'; sed 's/$/\r/' "$HERE/README.txt"; } > "$OUT/README.txt"
+# The terminal (QSO-LOG.exe is a window program, its output goes nowhere): qso-log-cli help
+printf '@echo off\r\nchcp 65001 > nul\r\n"%%~dp0runtime\\bin\\java.exe" -Dfile.encoding=UTF-8 -Dsun.stdout.encoding=UTF-8 -Dsun.stderr.encoding=UTF-8 -jar "%%~dp0app\\qsolog.jar" --cli %%*\r\n' > "$OUT/qso-log-cli.bat"
 
 echo "4/4 Архив"
 ZIP="$ROOT/dist/QSO-LOG-$VERSION-windows-x64.zip"

@@ -26,13 +26,13 @@ class WhatsNewTest {
 
     @Test
     fun computerAndPhonePoints() {
-        // 3.3: Wi-Fi exchange first on both; windows and OmniRig only on the computer.
+        // 3.4: the terminal first on the computer, the cluster's sorting first on the phone; CLI, Pi and windows only on the computer.
         I18n.chosen = Lang.RU
         try {
-            assertTrue(WhatsNew.items(desktop = true).first().startsWith("Обмен журналами по Wi-Fi"))
-            assertTrue(WhatsNew.items(desktop = false).first().startsWith("Обмен журналами по Wi-Fi"))
-            assertTrue(WhatsNew.items(desktop = true).any { "Отдельные окна" in it })
-            assertTrue(WhatsNew.items(desktop = false).none { "Отдельные окна" in it || "OmniRig" in it })
+            assertTrue(WhatsNew.items(desktop = true).first().startsWith("Работа в терминале"))
+            assertTrue(WhatsNew.items(desktop = false).first().startsWith("DX-кластер: кнопка «По частоте»"))
+            assertTrue(WhatsNew.items(desktop = true).any { "Raspberry Pi" in it })
+            assertTrue(WhatsNew.items(desktop = false).none { "--cli" in it || "Raspberry Pi" in it || "Бендмап" in it || "SDR-панорама" in it })
         } finally {
             I18n.chosen = Lang.SYSTEM
         }

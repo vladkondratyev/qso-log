@@ -173,6 +173,34 @@ class CatTest {
     }
 
     @Test
+    fun kenwoodTurningDialAsksOnlyTheFrequency() {
+        // The dial turns: each poll finds a new frequency and asks nothing else, so the next comes at once (an SDR
+        // panorama follows smoothly); after 8 such polls, or when the dial rests, the mode and the rest are asked again.
+        var hz = 14_000_000L
+        var mdAsked = 0
+        val radio = FakeRadio(::text) { c ->
+            when (c.toString(Charsets.US_ASCII)) {
+                "FA" -> "FA%011d;".format(hz)
+                "MD" -> { mdAsked++; "MD2;" }
+                else -> "?;"
+            }.toByteArray()
+        }
+        val d = KenwoodDriver("TS-590S", elecraft = false)
+        val io = CatIo(radio)
+        var s = d.poll(io, RigState())
+        assertEquals(1, mdAsked)
+        repeat(8) { hz += 100; s = d.poll(io, s) }
+        assertEquals(1, mdAsked)
+        hz += 100
+        s = d.poll(io, s)
+        assertEquals(2, mdAsked)
+        assertEquals(hz, s.freqHz)
+        // The dial rests: the full poll.
+        s = d.poll(io, s)
+        assertEquals(3, mdAsked)
+    }
+
+    @Test
     fun kenwoodDaRefusedOnceIsAskedAgain() {
         // A radio that once answers "?;" (busy, or a stray reply to another program's command), then "DA1;".
         var asked = 0

@@ -3125,6 +3125,13 @@ class AppState {
     var dxBand by mutableStateOf<String?>(null)
     var dxGroups by mutableStateOf<Set<String>>(emptySet())
     var dxOnlyNew by mutableStateOf(false)
+    /** The list by frequency (low to high) instead of newest first; kept between runs. */
+    var dxByFreq by mutableStateOf(prefs.text("dx_sort_freq") == "true"); private set
+
+    fun toggleDxByFreq() {
+        dxByFreq = !dxByFreq
+        prefs.putText("dx_sort_freq", dxByFreq.toString())
+    }
 
     /** The cluster's list as shown (after the filters) and the bands that have spots: set by the screen for its keys. */
     var dxShownSpots: List<ru.r3xed.qsolog.data.DxSpot> = emptyList()
@@ -3180,8 +3187,14 @@ class AppState {
         }
     }
 
-    /** The cluster in its own window ("Отдельные окна"). */
-    var dxWindowOpen by mutableStateOf(false); private set
+    /** The cluster in its own window ("Отдельные окна"); open again after a restart if it was open when the program closed. */
+    private var dxWindowOpenState by mutableStateOf(prefs.separateWindows && prefs.text("window_dx_open") == "true")
+    var dxWindowOpen: Boolean
+        get() = dxWindowOpenState
+        private set(v) {
+            dxWindowOpenState = v
+            prefs.putText("window_dx_open", v.toString())
+        }
 
     fun openDxCluster() {
         if (separateWindows) dxWindowOpen = true else pane = Pane.DxCluster
@@ -4457,6 +4470,10 @@ class AppState {
 
     /** The kept place of a window (see WindowPlaces). */
     fun windowPlace(name: String): String = prefs.text("window_$name")
+
+    fun keepWindowText(name: String, text: String) {
+        if (text != prefs.text("window_$name")) prefs.putText("window_$name", text)
+    }
 
     fun keepWindow(name: String, ws: androidx.compose.ui.window.WindowState) {
         val was = prefs.text("window_$name")

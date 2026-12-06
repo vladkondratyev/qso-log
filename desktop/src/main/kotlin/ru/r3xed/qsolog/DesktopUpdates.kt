@@ -42,7 +42,8 @@ object DesktopUpdates {
         // Intel Macs run the x86_64 runtime (os.arch "x86_64"); Apple Silicon — "aarch64".
         IS_MAC -> "QSO-LOG-$version-macos-" + (if (System.getProperty("os.arch") == "aarch64") "arm64" else "x64") + ".dmg"
         IS_WINDOWS -> "QSO-LOG-$version-windows-x64.zip"
-        else -> "QSO-LOG-$version-linux-amd64.deb"
+        // Raspberry Pi and other 64-bit ARM Linux computers (3.4 and newer have their own package).
+        else -> "QSO-LOG-$version-linux-" + (if (System.getProperty("os.arch") == "aarch64") "arm64" else "amd64") + ".deb"
     }
 
     /** True when [candidate] ("1.3.0") is newer than [current] ("1.2.0"). Missing parts count as 0. */

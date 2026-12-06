@@ -312,12 +312,19 @@ class KenwoodDriver(private val name: String, private val elecraft: Boolean, pri
     /** "DA;" left unanswered (a "?;" or silence) this many polls in a row; at 3 it is asked only once a minute or so. */
     private var daMisses = 0
     private var polls = 0
+    /** Polls in a row that asked only the frequency (the dial was turning). */
+    private var quick = 0
 
     override fun poll(io: CatIo, last: RigState): RigState {
         var s = last
         answered = false
         ask(io, "FA;")?.let { r -> digits(r.removePrefix("FA"))?.let { s = s.copy(freqHz = it, at = System.currentTimeMillis()) } }
         if (!answered) return s
+        // The dial is turning: only the frequency, so the next one comes at once (an SDR panorama follows it smoothly);
+        // the mode, transmit and the S-meter are asked when the dial rests, or every few polls if it keeps turning.
+        val moving = last.freqHz != null && s.freqHz != last.freqHz
+        if (moving && quick++ < 8) return s
+        quick = 0
         ask(io, "MD;")?.let { r -> r.getOrNull(2)?.let { c -> s = s.copy(radioMode = (if (elecraft) ELECRAFT_MODES else MODES)[c] ?: s.radioMode) } }
         // TS-590, TS-890, TS-990: USB or LSB with the data switch on ("DA1;") is USB-D / LSB-D — the FT8 button lights.
         // A radio without the command answers "?;" (TS-480, TS-2000): after three misses it is asked only now and then,

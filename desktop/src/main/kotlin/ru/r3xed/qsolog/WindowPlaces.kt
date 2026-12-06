@@ -52,6 +52,21 @@ object WindowPlaces {
         )
     }
 
+    /** The kept place as a rectangle, null when nothing is kept. */
+    fun awtBounds(saved: String): Rectangle? = parse(saved)?.let { Rectangle(it.x, it.y, it.w, it.h) }
+
+    /** What to keep for an AWT [w] as it is now; a maximized one keeps the place it had before ([was]). */
+    fun awtText(w: java.awt.Window, was: String): String? {
+        if (!w.isShowing) return null
+        if (w is java.awt.Frame && w.extendedState and java.awt.Frame.MAXIMIZED_BOTH != 0) {
+            val p = parse(was) ?: return null
+            return "${p.x},${p.y},${p.w},${p.h},1"
+        }
+        val b = w.bounds
+        if (b.width < 200 || b.height < 150) return null
+        return "${b.x},${b.y},${b.width},${b.height},0"
+    }
+
     /** What to keep for [ws]; null while it has no place of its own yet. [was] — the kept text, for a maximized one. */
     fun text(ws: WindowState, was: String): String? {
         if (ws.placement != WindowPlacement.Floating) {
@@ -63,6 +78,28 @@ object WindowPlaces {
         val h = ws.size.height.value.takeIf { it.isFinite() } ?: return null
         return String.format(Locale.ROOT, "%d,%d,%d,%d,0", pos.x.value.roundToInt(), pos.y.value.roundToInt(), w.roundToInt(), h.roundToInt())
     }
+}
+
+/**
+ * Keeps [window]'s place from the window itself, besides its WindowState: a window resized but never moved has no
+ * absolute position in the state, and its size went unkept (the card's window came back at its first size). Also sets
+ * its [min] size and gives it the kept size again once that is set: a size given before it may have been cut.
+ */
+fun keepPlace(state: AppState, name: String, window: java.awt.Window, min: java.awt.Dimension) {
+    window.minimumSize = min
+    WindowPlaces.awtBounds(state.windowPlace(name))?.let { r ->
+        if (window is java.awt.Frame && window.extendedState and java.awt.Frame.MAXIMIZED_BOTH != 0) return@let
+        if (window.width != r.width || window.height != r.height) window.setSize(maxOf(r.width, min.width), maxOf(r.height, min.height))
+    }
+    var job: javax.swing.Timer? = null
+    val save = {
+        job?.stop()
+        job = javax.swing.Timer(500) { WindowPlaces.awtText(window, state.windowPlace(name))?.let { state.keepWindowText(name, it) } }.apply { isRepeats = false; start() }
+    }
+    window.addComponentListener(object : java.awt.event.ComponentAdapter() {
+        override fun componentResized(e: java.awt.event.ComponentEvent) = save()
+        override fun componentMoved(e: java.awt.event.ComponentEvent) = save()
+    })
 }
 
 /** A window whose place and size [state] keeps under [name]; first time — [width]×[height], in the middle if [centered]. */

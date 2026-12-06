@@ -98,7 +98,7 @@ fun DxClusterPane(vm: AppState) {
         (vm.dxBand == null || s.band == vm.dxBand) &&
             (vm.dxGroups.isEmpty() || DxCluster.group(s.mode) in vm.dxGroups) &&
             (!vm.dxOnlyNew || marks[s] in setOf(DxMark.NEW_COUNTRY, DxMark.NEW_REGION, DxMark.NEW_BAND, DxMark.NEW_MODE))
-    }
+    }.let { if (vm.dxByFreq) it.sortedBy { s -> s.khz } else it }
     // "По трансиверу": the band and the mode group follow the radio's CAT.
     val rig = vm.catRig
     val rigBand = rig?.freqHz?.let { ru.r3xed.qsolog.data.bandForFreq(it / 1e6) }
@@ -161,6 +161,7 @@ fun DxClusterPane(vm: AppState) {
                 DxPill(g, g in vm.dxGroups) { vm.dxGroups = if (g in vm.dxGroups) vm.dxGroups - g else vm.dxGroups + g }
             }
             DxPill(tr("Только новые"), vm.dxOnlyNew) { vm.dxOnlyNew = !vm.dxOnlyNew }
+            DxPill(tr("По частоте"), vm.dxByFreq, vm::toggleDxByFreq)
         }
 
         Box(Modifier.weight(1f).fillMaxWidth()) {

@@ -30,11 +30,12 @@ The app is free and open source. The interface is in Russian and English.
 
 | System | Version | File |
 |---|---|---|
-| Android 8.0 or newer | 3.3 | [QSO-LOG-3.3.apk](../../releases/tag/v3.3) |
-| macOS 11 or newer, Apple silicon (M1 and newer) | 3.3 | [QSO-LOG-3.3-macos-arm64.dmg](../../releases/tag/desktop-v3.3) |
-| macOS 11 or newer, Intel | 3.3 | [QSO-LOG-3.3-macos-x64.dmg](../../releases/tag/desktop-v3.3) |
-| Windows 10 and 11, 64-bit | 3.3 | [QSO-LOG-3.3-windows-x64.zip](../../releases/tag/desktop-v3.3) |
-| Linux: Ubuntu 22.04+, Debian 12, Mint | 3.3 | [QSO-LOG-3.3-linux-amd64.deb](../../releases/tag/desktop-v3.3) |
+| Android 8.0 or newer | 3.4 | [QSO-LOG-3.4.apk](../../releases/tag/v3.4) |
+| macOS 11 or newer, Apple silicon (M1 and newer) | 3.4 | [QSO-LOG-3.4-macos-arm64.dmg](../../releases/tag/desktop-v3.4) |
+| macOS 11 or newer, Intel | 3.4 | [QSO-LOG-3.4-macos-x64.dmg](../../releases/tag/desktop-v3.4) |
+| Windows 10 and 11, 64-bit | 3.4 | [QSO-LOG-3.4-windows-x64.zip](../../releases/tag/desktop-v3.4) |
+| Linux: Ubuntu 22.04+, Debian 12, Mint | 3.4 | [QSO-LOG-3.4-linux-amd64.deb](../../releases/tag/desktop-v3.4) |
+| Raspberry Pi 3/4/5 and other ARM, 64-bit Linux | 3.4 | [QSO-LOG-3.4-linux-arm64.deb](../../releases/tag/desktop-v3.4) |
 
 How to install: [Android](#android) · [macOS](#macos) · [Windows](#windows) · [Linux](#linux).
 Nothing to install: [QSO-LOG Web](https://qso-log.ru/app/) is a light version in the browser (the log, country and distance, dupes, ADIF and CSV, statistics, CAT in Chrome and Edge); it works offline and installs to the home screen. The log stays in the browser only.
@@ -166,6 +167,11 @@ Thetis)» in the radio list, give the address of the computer running the SDR pr
 Options → TCI → Enable). The program takes the frequency, mode, transmit and S-meter, tunes the SDR, keys CW (choose
 «TCI» in the CW settings: the SDR keys itself from the text) and puts the DX cluster's spots on the panorama; a click
 on a spot there opens a card for that station.
+
+**SDR panorama over TCI** (on the computer, Settings → CAT): the transceiver stays on CAT and an SDR (SDRoxide,
+ExpertSDR, Thetis) on TCI serves as its panorama — both keep one frequency and mode both ways: the radio's dial moves
+the waterfall, a click on the waterfall tunes the radio. Since 3.4 a Kenwood's frequency (TS-590S and others) reaches
+the SDR without jerks: while the dial turns the program asks the radio only for the frequency, with almost no pause.
 
 **The transceiver panel** (since 2.2.0) opens with a tap on that line, from the ⋮ menu or with **Ctrl+T**, the same on
 the phone and the computer. It has a large frequency you drag left or right like a tuning knob (a finger or the mouse),
@@ -359,6 +365,7 @@ you come back without reconnecting.
 
 Since 3.3 **«By the radio»** shows the spots of the band and mode the radio is on (CAT), and the chain-link button
 disconnects the cluster from the server and connects it again.
+Since 3.4 the **«By frequency»** button orders the spots by frequency (low to high) instead of arrival; the choice is kept.
 
 Every spot is checked against the log:
 
@@ -651,9 +658,8 @@ callsign (since 2.9.6).
 QSOs are grouped by day, newest first. A row shows callsign, time, frequency, mode, RST, distance, name and city.
 A microphone icon means the QSO has a voice note.
 
-- **Fill in stations' data** (since 2.9.5; Edit menu, ⋮ or the selection bar): for the selected QSOs or the whole log
-  the app asks the callbooks again and fills an empty name, QTH, country and locator. QSOs logged without internet are
-  also filled in by themselves, every two minutes, once the internet is back.
+- QSOs logged without internet are filled in from the callbooks by themselves, every two minutes, once the internet
+  is back (the «Fill in» item was removed in 3.3).
 - **Deleting several QSOs** (since 2.9.5): select them with a long press (on a computer ⌘/Ctrl-click, in the table also
   Shift-click for a range) and press the bin or Delete; the message after it offers to undo.
 - QSOs uploaded to HAMLOG have a purple dot next to the ADIF and CSV export dots (since 2.9.6, a stripe before; the colour is in "Custom theme"). On a computer, hover over the dots to see where and when a QSO went.
@@ -849,12 +855,6 @@ Since 2.3.0 QSOs go to LoTW (ARRL), Club Log and the QRZ.com logbook, since 2.6.
 or "Export" on picked records. The dialog asks which logbook, only new QSOs (the default) or all, and whether to mark
 them. The mark with date and time shows in the QSO card; take it off and the QSO goes again.
 
-**QSO confirmations** (since 3.3, ⋮ → «QSO confirmations…», on the computer — «Service»): per service — how many
-contacts were sent, confirmed and waiting, with «Check LoTW» and «Check eQSL». «Sent» only means the service took
-the contact; a confirmation appears once the other station uploads its log and the service matches the two records
-(callsigns, band, mode, time ±30 minutes). The program learns of it only when it asks. QRZ.com, Club Log and HAMLOG
-give the program no confirmations.
-
 - **QRZ.com Logbook** needs the logbook's API key: qrz.com → My Logbook → Settings → "API Access Key" (logbook API
   access comes with a QRZ.com subscription). Duplicates count as "already there".
 - **Club Log** needs the account's e-mail and password and an application key, which Club Log gives on request
@@ -1036,27 +1036,56 @@ Install a new version over the old one; the log and settings are kept.
 
 ### Android
 
-Download `QSO-LOG-3.3.apk` from the [release page](../../releases/tag/v3.3) and open it on the phone; allow
+Download `QSO-LOG-3.4.apk` from the [release page](../../releases/tag/v3.4) and open it on the phone; allow
 installing from this source if Android asks.
 
 ### macOS
 
-Download `QSO-LOG-3.3-macos-arm64.dmg` (Apple silicon) or `-macos-x64.dmg` (Intel) from the
-[release page](../../releases/tag/desktop-v3.3), open it and drag QSO-LOG to Applications. The app is not signed by
+Download `QSO-LOG-3.4-macos-arm64.dmg` (Apple silicon) or `-macos-x64.dmg` (Intel) from the
+[release page](../../releases/tag/desktop-v3.4), open it and drag QSO-LOG to Applications. The app is not signed by
 Apple: on the first start go to System Settings → Privacy & Security and click "Open Anyway".
 
 ### Windows
 
-Download `QSO-LOG-3.3-windows-x64.zip` from the [release page](../../releases/tag/desktop-v3.3), unpack the
+Download `QSO-LOG-3.4-windows-x64.zip` from the [release page](../../releases/tag/desktop-v3.4), unpack the
 whole archive and run `QSO-LOG.exe` (Java is included). If SmartScreen warns, click "More info" → "Run anyway".
 
 ### Linux
 
-Download `QSO-LOG-3.3-linux-amd64.deb` from the [release page](../../releases/tag/desktop-v3.3) and install it:
+Download `QSO-LOG-3.4-linux-amd64.deb` from the [release page](../../releases/tag/desktop-v3.4) and install it:
 
 ```bash
-sudo apt install ./QSO-LOG-3.3-linux-amd64.deb
+sudo apt install ./QSO-LOG-3.4-linux-amd64.deb
 ```
+
+**Raspberry Pi** (since 3.4): a Pi 3, 4 or 5 with 64-bit Raspberry Pi OS (or another 64-bit ARM Linux). Download
+`QSO-LOG-3.4-linux-arm64.deb` and install it the same way: `sudo apt install ./QSO-LOG-3.4-linux-arm64.deb`.
+There is no 32-bit package: Compose's graphics library exists for 64-bit only.
+
+### Terminal mode
+
+Since 3.4 the program also works without a window — on a Pi over SSH, in scripts, from cron. The log and settings are
+the window's own (settings are changed in the window). On Linux the command is `qso-log-cli`, on Windows
+`qso-log-cli.bat` in the program folder, on a Mac `/Applications/QSO-LOG.app/Contents/MacOS/QSO-LOG --cli`.
+
+```bash
+qso-log-cli help
+qso-log-cli add UA9DEMO --rig            # frequency and mode from the radio, name and QTH from the callbooks
+qso-log-cli add R3DEMO --band 40m --mode CW --rst 599 --rcvd 579 --time "2026-12-06 18:30"
+qso-log-cli list --last 10              # or --call, --band, --mode, --csv, --tsv
+qso-log-cli find UA9DEMO                 # worked before, on which bands and modes
+qso-log-cli lookup UA9DEMO               # callbooks and DXCC: country, zones, bearing
+qso-log-cli import old.adi              # ADIF or CSV, repeats skipped
+qso-log-cli export new.adi --new        # only those not exported yet, marked
+qso-log-cli stats ; qso-log-cli backup ; qso-log-cli rig
+qso-log-cli daemon                      # until Ctrl+C: CAT, rigctld for JTDX/WSJT-X, the SDR bridge over TCI, cluster spots
+```
+
+Exit codes: 0 — done, 1 — failed, 2 — a wrong command line.
+
+![Terminal mode: the radio's frequency, logging a QSO, the log, statistics](docs/screenshots/desktop-en-50-cli.png)
+
+![qso-log-cli daemon: CAT, rigctld for JTDX/WSJT-X, cluster spots](docs/screenshots/desktop-en-51-cli-daemon.png)
 
 ## Where the data is kept
 
