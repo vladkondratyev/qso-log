@@ -29,7 +29,7 @@ data class DxClusterConfig(
     val login: String = "",
     /** A tap on a spot also tunes the radio (when CAT is on). */
     val tune: Boolean = true,
-    /** Spots older than this leave the list, minutes. */
+    /** Spots older than this leave the list, minutes ([KEEP_RANGE]: any the user types, up to a week). */
     val keepMinutes: Int = 30,
 ) {
     val host: String get() = server.substringBeforeLast(':').trim()
@@ -46,11 +46,15 @@ data class DxClusterConfig(
                 server = m["dxc_server"]?.trim()?.ifBlank { null } ?: d.server,
                 login = m["dxc_login"]?.trim()?.uppercase() ?: d.login,
                 tune = m["dxc_tune"]?.toBooleanStrictOrNull() ?: d.tune,
-                keepMinutes = m["dxc_keep"]?.toIntOrNull()?.takeIf { it in 5..720 } ?: d.keepMinutes,
+                keepMinutes = m["dxc_keep"]?.toIntOrNull()?.takeIf { it in KEEP_RANGE } ?: d.keepMinutes,
             )
         }
 
         val KEYS = DxClusterConfig().toMap().keys
+
+        /** "Хранить споты": the chips; any other time is typed in the field beside them. */
+        val KEEP_PRESETS = listOf(15, 30, 60, 120)
+        val KEEP_RANGE = 1..10_080
     }
 }
 
@@ -153,10 +157,13 @@ object DxCluster {
      * [spot] added to [list] (newest first): the same station on the same frequency (±1 kHz) is replaced, spots older
      * than [keepMs] go.
      */
+    /** The list never holds more: a long "Хранить споты" on a busy node (RBN) would grow without end. */
+    const val MAX_SPOTS = 2000
+
     fun merge(list: List<DxSpot>, spot: DxSpot, now: Long = System.currentTimeMillis(), keepMs: Long = 30 * 60_000L): List<DxSpot> {
         if (spot.timeUtc < now - keepMs) return list
         val rest = list.filter { it.timeUtc >= now - keepMs && !(it.call == spot.call && kotlin.math.abs(it.khz - spot.khz) <= 1.0) }
-        return (rest + spot).sortedByDescending { it.timeUtc }.take(400)
+        return (rest + spot).sortedByDescending { it.timeUtc }.take(MAX_SPOTS)
     }
 
     /** The last characters of what the node has sent ask for the callsign. */

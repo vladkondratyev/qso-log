@@ -276,6 +276,18 @@ class QsoDb(file: File = File(AppDirs.data, "qsolog.db")) : SyncStore {
         }
     }
 
+    /** The same station (as stored), band and mode within [ms] of [qso]'s time: a contact from WSJT-X already in the log. */
+    @Synchronized
+    fun existsNear(qso: Qso, ms: Long): Boolean =
+        conn.prepareStatement("SELECT 1 FROM qso WHERE call = ? AND band = ? AND mode = ? AND ABS(time_utc - ?) <= ? LIMIT 1").use { st ->
+            st.setString(1, qso.call)
+            st.setString(2, qso.band)
+            st.setString(3, qso.mode)
+            st.setLong(4, qso.timeUtc)
+            st.setLong(5, ms)
+            st.executeQuery().use { it.next() }
+        }
+
     @Synchronized
     fun insertAll(list: List<Qso>): Int {
         conn.autoCommit = false
@@ -695,10 +707,16 @@ class Settings {
         set(v) = put("table_group", v)
 
     /** The log shows two-line rows (Esc on «Готов к записи» switches). */
-    /** "Отдельные окна": the QSO card and the DX cluster open in windows of their own. */
-    var separateWindows: Boolean
-        get() = get("separate_windows", "false") == "true"
-        set(v) = put("separate_windows", v.toString())
+    /**
+     * "Отдельное окно: карточка QSO" / "… DX-кластер": each opens in a window of its own, apart (wish 07.12.2026).
+     * Before 3.4 one switch "separate_windows" did both: it is the default of each.
+     */
+    var separateCard: Boolean
+        get() = get("separate_card", get("separate_windows", "false")) == "true"
+        set(v) = put("separate_card", v.toString())
+    var separateDx: Boolean
+        get() = get("separate_dx", get("separate_windows", "false")) == "true"
+        set(v) = put("separate_dx", v.toString())
 
     /** The transceiver panel's S-meter as a dial with a needle. */
     /** "Простой интерфейс": the rarely used menu items are hidden until their feature is in use; this device only. */

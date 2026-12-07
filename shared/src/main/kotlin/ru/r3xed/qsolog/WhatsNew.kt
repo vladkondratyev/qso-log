@@ -11,9 +11,14 @@ object WhatsNew {
 
     /**
      * Points of this release: 3.4 — users' wishes of 2026-12-05/06; and what came after the first 3.3 files as their
-     * replacements (b3cbe27, 16396bd, 78a6a1e, d1f7e06, 229727f), told here since an update did not show them.
+     * replacements (b3cbe27, 16396bd, 78a6a1e, d1f7e06, 229727f), told here since an update did not show them; the first
+     * three — the replacement files of 3.4 (07.12.2026).
      */
     fun items(desktop: Boolean): List<String> = listOfNotNull(
+        // Replacement files of 3.4 (07.12.2026): users' wish and GitHub #17.
+        if (desktop) tr("Отдельные окна — по отдельности: «Вид → Отдельное окно: карточка QSO» и «… DX-кластер». У каждого окна свой масштаб: ⌘+ / ⌘− (Ctrl на Windows и Linux) или колёсико с ⌘/Ctrl в самом окне, либо «Вид → Масштаб окон».") else null,
+        tr("DX-кластер: время хранения спотов — любое, от 1 минуты до недели (настройки кластера, «Своё время»)."),
+        tr("WSJT-X / JTDX: связь, сохранённая и карточкой, и из программы, больше не записывается дважды; повторный вызов только что сработанной станции снова открывает карточку с отметкой повтора."),
         if (desktop) tr("Работа в терминале без окна: QSO-LOG --cli help (в Windows — qso-log-cli.bat, в Linux — qso-log-cli). Записать связь, найти позывной, справочники, импорт и экспорт ADIF/CSV, статистика, копия журнала, частота трансивера; режим службы — CAT, сервер для JTDX/WSJT-X, мост к SDR и споты кластера.") else null,
         if (desktop) tr("Версия для Raspberry Pi и других компьютеров ARM с 64-битным Linux (пакет linux-arm64.deb).") else null,
         if (desktop) tr("SDR-панорама по TCI (Настройки → CAT): трансивер на CAT и SDR (SDRoxide и др.) на одной частоте и виде в обе стороны — ручка трансивера двигает панораму, щелчок по водопаду перестраивает трансивер. Частота с трансивера Kenwood теперь приходит в SDR без рывков.") else null,

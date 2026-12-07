@@ -6,6 +6,13 @@ import ru.r3xed.qsolog.data.HamQth
 import ru.r3xed.qsolog.data.Qso
 
 /**
+ * A contact WSJT-X sends that the log already has: the same station, band and mode this close in time. The card saved
+ * by hand ("+ следующая") takes its own time, WSJT-X sends the start of the contact a minute or two before: one contact,
+ * not two (GitHub #17).
+ */
+const val DIGI_SAME_QSO_MS = 10 * 60_000L
+
+/**
  * A contact logged in WSJT-X while its card was open ([DigiConfig.openCard]): the program's fields (time, reports,
  * frequency) stay, the card adds what it knows of the station — name, QTH, region from the callbooks — and what the
  * user typed: a note, a voice note. The card's precise position wins over the program's 4-character locator it agrees with.

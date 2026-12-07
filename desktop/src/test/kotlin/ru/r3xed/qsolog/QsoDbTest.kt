@@ -17,6 +17,19 @@ class QsoDbTest {
     }
 
     @Test
+    fun aContactFromWsjtxNearOneSavedByHandIsTheSame() {
+        // GitHub #17: the card saved at 12:03, WSJT-X sends the start of the contact, 12:01 — one contact.
+        val db = QsoDb(tempDb())
+        val t = 1_790_341_380_000L
+        db.save(Qso(call = "R9DEMO", timeUtc = t, band = "20m", mode = "FT8"))
+        val wsjtx = Qso(call = "R9DEMO", timeUtc = t - 2 * 60_000, band = "20m", mode = "FT8")
+        assertEquals(false, db.exists(wsjtx))
+        assertEquals(true, db.existsNear(wsjtx, ru.r3xed.qsolog.digi.DIGI_SAME_QSO_MS))
+        assertEquals(false, db.existsNear(wsjtx.copy(timeUtc = t + 15 * 60_000), ru.r3xed.qsolog.digi.DIGI_SAME_QSO_MS))
+        assertEquals(false, db.existsNear(wsjtx.copy(band = "40m"), ru.r3xed.qsolog.digi.DIGI_SAME_QSO_MS))
+    }
+
+    @Test
     fun databaseFromVersion10IsUpgraded() {
         val file = tempDb()
         // Schema of desktop 1.0.0, without adif_extra.

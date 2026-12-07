@@ -207,6 +207,12 @@ class QsoDb(context: Context) : SQLiteOpenHelper(context, "qsolog.db", null, 5),
         ).use { it.moveToFirst() }
     }
 
+    /** The same station (as stored), band and mode within [ms] of [qso]'s time: a contact from WSJT-X already in the log. */
+    fun existsNear(qso: Qso, ms: Long): Boolean = readableDatabase.rawQuery(
+        "SELECT 1 FROM qso WHERE call = ? AND band = ? AND mode = ? AND ABS(time_utc - CAST(? AS INTEGER)) <= CAST(? AS INTEGER) LIMIT 1",
+        arrayOf(qso.call, qso.band, qso.mode, qso.timeUtc.toString(), ms.toString()),
+    ).use { it.moveToFirst() }
+
     fun insertAll(list: List<Qso>): Int {
         var added = 0
         writableDatabase.beginTransaction()

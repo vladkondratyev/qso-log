@@ -129,6 +129,9 @@ private const val HAMLOG_QUEUE = "hamlog_queue"
 /** Callsign length at which the QRZ.ru / HamQTH lookup starts. */
 const val MIN_LOOKUP_LENGTH = 4
 
+/** The windows that can have a scale of their own (AppState.windowScales). */
+val WINDOW_NAMES = listOf("card", "dx", "bandmap")
+
 /** A log search that looks like a callsign: 4–6 Latin letters and digits, at least one of each. */
 private val SEARCH_CALL = Regex("^(?=.*[A-Z])(?=.*\\d)[A-Z0-9]{4,6}$")
 
@@ -511,16 +514,57 @@ class AppState {
     }
 
     /** The log in two-line rows: more contacts on the screen. Esc on «Готов к записи» switches it. */
-    /** "Отдельные окна": the card and the cluster in windows of their own (Main.kt). */
-    var separateWindows by mutableStateOf(prefs.separateWindows); private set
+    /** "Отдельное окно: карточка QSO": the card in a window of its own (Main.kt), the log stays in the main one. */
+    var separateCard by mutableStateOf(prefs.separateCard); private set
 
-    fun toggleSeparateWindows() {
-        separateWindows = !separateWindows
-        prefs.separateWindows = separateWindows
-        // The cluster open in the pane moves to its window, and back.
-        if (separateWindows && pane == Pane.DxCluster) { pane = Pane.Empty; dxWindowOpen = true }
-        else if (!separateWindows && dxWindowOpen) { dxWindowOpen = false; pane = Pane.DxCluster }
+    fun toggleSeparateCard() {
+        separateCard = !separateCard
+        prefs.separateCard = separateCard
     }
+
+    /** "Отдельное окно: DX-кластер": the cluster in a window of its own, apart from the card's (wish 07.12.2026). */
+    var separateDx by mutableStateOf(prefs.separateDx); private set
+
+    fun toggleSeparateDx() {
+        separateDx = !separateDx
+        prefs.separateDx = separateDx
+        // The cluster open in the pane moves to its window, and back.
+        if (separateDx && pane == Pane.DxCluster) { pane = Pane.Empty; dxWindowOpen = true }
+        else if (!separateDx && dxWindowOpen) { dxWindowOpen = false; pane = Pane.DxCluster }
+    }
+
+    /**
+     * Each window's own scale (wish 07.12.2026): "card", "dx", "bandmap" — percent, 0 — as the main window.
+     * ⌘+ ⌘− ⌘0 and ⌘ with the wheel scale the window that has the keyboard ([activeWindow]).
+     */
+    var windowScales by mutableStateOf(WINDOW_NAMES.associateWith { prefs.text("window_${it}_scale").toIntOrNull() ?: 0 }); private set
+
+    /** The window the user works in: "main", "card", "dx" or "bandmap" (Main.kt sets it when a window gets the focus). */
+    var activeWindow by mutableStateOf("main")
+
+    /** The scale [name]'s window is drawn at: its own, or the main window's. */
+    fun windowScale(name: String): ru.r3xed.qsolog.data.UiScale =
+        windowScales[name]?.takeIf { it > 0 }?.let { ru.r3xed.qsolog.data.UiScale.of(it, ru.r3xed.qsolog.data.UiScale.DESKTOP) } ?: uiScale
+
+    /** [s] null: [name]'s window follows the main one again. */
+    fun changeWindowScale(name: String, s: ru.r3xed.qsolog.data.UiScale?) {
+        windowScales = windowScales + (name to (s?.percent ?: 0))
+        prefs.putText("window_${name}_scale", (s?.percent ?: 0).toString())
+    }
+
+    /** The window ⌘+ ⌘− ⌘0 act on: a window of its own that is open and has the keyboard, else the main one. */
+    private val zoomWindow: String?
+        get() = activeWindow.takeIf { w ->
+            when (w) {
+                "card" -> separateCard && (pane == Pane.Edit || pane == Pane.Contest)
+                "dx" -> separateDx && dxWindowOpen
+                "bandmap" -> bandmapOpen
+                else -> false
+            }
+        }
+
+    /** The scale of the window the keys act on (the menu shows it). */
+    val activeScale: ru.r3xed.qsolog.data.UiScale get() = zoomWindow?.let(::windowScale) ?: uiScale
 
     /** "Простой интерфейс": the menus show the everyday items; a feature in use shows its items again. */
     var simpleUi by mutableStateOf(prefs.simpleUi); private set
@@ -635,9 +679,12 @@ class AppState {
         prefs.uiScale = s.percent
     }
 
-    fun zoomIn() = changeUiScale(ru.r3xed.qsolog.data.UiScale.bigger(uiScale, ru.r3xed.qsolog.data.UiScale.DESKTOP))
-    fun zoomOut() = changeUiScale(ru.r3xed.qsolog.data.UiScale.smaller(uiScale, ru.r3xed.qsolog.data.UiScale.DESKTOP))
-    fun zoomReset() = changeUiScale(ru.r3xed.qsolog.data.UiScale.S100)
+    // [w]: the window to scale ("card", "dx", "bandmap"; null — the main one); the wheel names the window it is over.
+    private fun zoomTo(w: String?, s: ru.r3xed.qsolog.data.UiScale) = if (w != null) changeWindowScale(w, s) else changeUiScale(s)
+    private fun scaleOf(w: String?) = w?.let(::windowScale) ?: uiScale
+    fun zoomIn(w: String? = zoomWindow) = zoomTo(w, ru.r3xed.qsolog.data.UiScale.bigger(scaleOf(w), ru.r3xed.qsolog.data.UiScale.DESKTOP))
+    fun zoomOut(w: String? = zoomWindow) = zoomTo(w, ru.r3xed.qsolog.data.UiScale.smaller(scaleOf(w), ru.r3xed.qsolog.data.UiScale.DESKTOP))
+    fun zoomReset(w: String? = zoomWindow) = zoomTo(w, ru.r3xed.qsolog.data.UiScale.S100)
 
     /** "QTH на карте": towns by name from OpenStreetMap, in the interface's language. */
     suspend fun searchPlaces(q: String): List<ru.r3xed.qsolog.data.Place> =
@@ -3015,6 +3062,9 @@ class AppState {
     private var digiCardSession = -1
     /** The program's last DX Call: Status comes every second, the card follows only a change. */
     private var digiDx = ""
+    /** The station whose contact WSJT-X has just logged while it is still its DX Call; "" — none. */
+    private var digiLoggedCall = ""
+    private var digiLoggedQuiet = false
 
     private val digiCardOpen: Boolean
         get() = digiCardSession == editSession && pane == Pane.Edit && form.isNew
@@ -3027,8 +3077,14 @@ class AppState {
      */
     private fun onDigiDx(m: ru.r3xed.qsolog.digi.Wsjtx.Message.Status) {
         val dx = m.dxCall.trim().uppercase()
-        if (dx == digiDx) return
+        // The station just logged is called again (DX Call unchanged, transmitting): the card opens anew and shows the
+        // repeat (GitHub #17); otherwise Status repeats itself every second and only a change counts.
+        // A pause after the log first: the 73 still going out when WSJT-X logs is not a new call.
+        if (!m.transmitting && digiLoggedCall.isNotEmpty()) digiLoggedQuiet = true
+        val again = dx.isNotEmpty() && dx == digiLoggedCall && digiLoggedQuiet && m.transmitting
+        if (dx == digiDx && !again) return
         digiDx = dx
+        digiLoggedCall = ""
         if (!digiConfig.openCard) return
         if (dx.isEmpty()) {
             if (digiCardOpen && form.comment.isBlank() && form.audio.isBlank() && cardRecordingSince == null) {
@@ -3187,8 +3243,8 @@ class AppState {
         }
     }
 
-    /** The cluster in its own window ("Отдельные окна"); open again after a restart if it was open when the program closed. */
-    private var dxWindowOpenState by mutableStateOf(prefs.separateWindows && prefs.text("window_dx_open") == "true")
+    /** The cluster in its own window ("Отдельное окно: DX-кластер"); open again after a restart if it was open when the program closed. */
+    private var dxWindowOpenState by mutableStateOf(prefs.separateDx && prefs.text("window_dx_open") == "true")
     var dxWindowOpen: Boolean
         get() = dxWindowOpenState
         private set(v) {
@@ -3197,12 +3253,12 @@ class AppState {
         }
 
     fun openDxCluster() {
-        if (separateWindows) dxWindowOpen = true else pane = Pane.DxCluster
+        if (separateDx) dxWindowOpen = true else pane = Pane.DxCluster
     }
 
     /** The menu and the key: in its own window the cluster opens beside the card; in the pane — after the card. */
     fun openDxClusterAnywhere() {
-        if (separateWindows) openDxCluster() else outsideCard(::openDxCluster)
+        if (separateDx) openDxCluster() else outsideCard(::openDxCluster)
     }
 
     fun closeDxCluster() {
@@ -4445,10 +4501,13 @@ class AppState {
                         adif = s.station + q1.adif,
                         pendingLookup = hasQrzAccount && !(mine && card!!.infoFromQrz),
                     ).withDistance(s.myPosition)
-                    if (db.exists(q)) null else q.copy(id = db.save(q))
+                    // Saved by hand from the card too ("+ следующая"): the log keeps one (GitHub #17).
+                    if (db.exists(q) || db.existsNear(q, ru.r3xed.qsolog.digi.DIGI_SAME_QSO_MS)) null else q.copy(id = db.save(q))
                 }
             }
         }
+        // The next call to this station opens its card again, with the repeat ([onDigiDx]).
+        qsos.lastOrNull()?.call?.uppercase()?.takeIf { it == digiDx }?.let { digiLoggedCall = it; digiLoggedQuiet = false }
         if (card != null && digiCardOpen && form.call == card.call) {
             // Saved with the contact: closing must not delete the voice note.
             form = form.copy(audio = "")

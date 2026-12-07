@@ -66,4 +66,20 @@ internal val EN_3_4: Map<String, String> = mapOf(
     "подключён к %s" to "connected to %s",
     "Нечего запускать: CAT выключен, кластер не настроен" to "Nothing to run: CAT is off, the cluster is not set up",
     "Работаю. Остановка — Ctrl+C." to "Running. Stop with Ctrl+C.",
+    "Отдельное окно: карточка QSO" to "Separate window: QSO card",
+    "Отдельное окно: DX-кластер" to "Separate window: DX cluster",
+    "Масштаб окон" to "Window scale",
+    "Карточка QSO" to "QSO card",
+    "как главное" to "as the main one",
+    "Как главное окно (%s)" to "As the main window (%s)",
+    "Карточку QSO и DX-кластер можно открывать в своих окнах — по отдельности: например, только кластер на втором мониторе, а карточка на месте. Журнал остаётся в главном окне. У каждого окна свой масштаб: ⌘+ / ⌘− (Ctrl на Windows и Linux) или колёсико с ⌘/Ctrl в этом окне, либо «Вид → Масштаб окон». В кластере кнопка «По трансиверу» показывает споты диапазона и вида, на котором стоит трансивер (CAT)." to
+        "The QSO card and the DX cluster can open in windows of their own — each apart: say, only the cluster on the second monitor while the card stays in place. The log stays in the main window. Each window has its own scale: ⌘+ / ⌘− (Ctrl on Windows and Linux) or the wheel with ⌘/Ctrl in that window, or «View → Window scale». In the cluster the «By the radio» button shows the spots of the band and mode the transceiver is on (CAT).",
+    "Своё время, минут (1–10080)" to "Own time, minutes (1–10080)",
+    "От 1 минуты до недели (10080)" to "From 1 minute to a week (10080)",
+    "Отдельные окна — по отдельности: «Вид → Отдельное окно: карточка QSO» и «… DX-кластер». У каждого окна свой масштаб: ⌘+ / ⌘− (Ctrl на Windows и Linux) или колёсико с ⌘/Ctrl в самом окне, либо «Вид → Масштаб окон»." to
+        "Separate windows, each on its own: «View → Separate window: QSO card» and «… DX cluster». Each window has its own scale: ⌘+ / ⌘− (Ctrl on Windows and Linux) or the wheel with ⌘/Ctrl in that window, or «View → Window scale».",
+    "DX-кластер: время хранения спотов — любое, от 1 минуты до недели (настройки кластера, «Своё время»)." to
+        "DX cluster: spots are kept for any time, from 1 minute to a week (cluster settings, «Own time»).",
+    "WSJT-X / JTDX: связь, сохранённая и карточкой, и из программы, больше не записывается дважды; повторный вызов только что сработанной станции снова открывает карточку с отметкой повтора." to
+        "WSJT-X / JTDX: a contact saved both from the card and by the program is no longer logged twice; calling a station just worked again opens its card anew with the repeat mark.",
 )

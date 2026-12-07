@@ -1009,9 +1009,11 @@ map, dashboard, history or settings on the right. Every key is in [Keyboard only
 Since 2.7.3 Esc on the "Ready to log" screen switches to the compact log: QSOs in two lines, twice as many on the screen;
 Esc again brings the usual rows back.
 
-Since 3.3 the «View» menu has **«Separate windows»** — the QSO card and the DX cluster in windows of their own (to
-spread over the screen or two monitors; the log stays in the main one) — and **«Analog S-meter»** for the transceiver
-panel. The panel has a 500 Hz step. The CW sidetone has its own volume and pitch in the CW settings, apart from the
+The «View» menu has **«Separate window: QSO card»** and **«Separate window: DX cluster»**, each on its own (say, only
+the cluster on the second monitor while the card stays in place; the log stays in the main window). Each window has its
+own scale: ⌘+ / ⌘− (Ctrl on Windows and Linux) or the wheel with ⌘/Ctrl in that window, or «View → Window scale». There
+is also **«Analog S-meter»** for the transceiver panel. Cluster spots are kept for any time from 1 minute to a week
+(cluster settings, «Own time»). The panel has a 500 Hz step. The CW sidetone has its own volume and pitch in the CW settings, apart from the
 system mixer.
 
 <p>

@@ -3072,10 +3072,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         adif = s.station + q1.adif,
                         pendingLookup = hasQrzAccount && !(mine && card!!.infoFromQrz),
                     ).withDistance(s.myPosition)
-                    if (db.exists(q)) null else q.copy(id = db.save(q))
+                    // Saved by hand from the card too ("+ следующая"): the log keeps one (GitHub #17).
+                    if (db.exists(q) || db.existsNear(q, ru.r3xed.qsolog.digi.DIGI_SAME_QSO_MS)) null else q.copy(id = db.save(q))
                 }
             }
         }
+        // The next call to this station opens its card again, with the repeat ([onDigiDx]).
+        qsos.lastOrNull()?.call?.uppercase()?.takeIf { it == digiDx }?.let { digiLoggedCall = it; digiLoggedQuiet = false }
         if (card != null && digiCardOpen && form.call == card.call) {
             // Saved with the contact: closing must not delete the voice note.
             form = form.copy(audio = "")
@@ -3403,6 +3406,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private var digiCardSession = -1
     /** The program's last DX Call: Status comes every second, the card follows only a change. */
     private var digiDx = ""
+    /** The station whose contact WSJT-X has just logged while it is still its DX Call; "" — none. */
+    private var digiLoggedCall = ""
+    private var digiLoggedQuiet = false
 
     private val digiCardOpen: Boolean
         get() = digiCardSession == editSession && screen == Screen.Edit && form.isNew
@@ -3414,8 +3420,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      */
     private fun onDigiDx(m: ru.r3xed.qsolog.digi.Wsjtx.Message.Status) {
         val dx = m.dxCall.trim().uppercase()
-        if (dx == digiDx) return
+        // The station just logged is called again (DX Call unchanged, transmitting): the card opens anew and shows the
+        // repeat (GitHub #17); otherwise Status repeats itself every second and only a change counts.
+        // A pause after the log first: the 73 still going out when WSJT-X logs is not a new call.
+        if (!m.transmitting && digiLoggedCall.isNotEmpty()) digiLoggedQuiet = true
+        val again = dx.isNotEmpty() && dx == digiLoggedCall && digiLoggedQuiet && m.transmitting
+        if (dx == digiDx && !again) return
         digiDx = dx
+        digiLoggedCall = ""
         if (!digiConfig.openCard) return
         if (dx.isEmpty()) {
             if (digiCardOpen && form.comment.isBlank() && form.audio.isBlank() && cardRecordingSince == null) {

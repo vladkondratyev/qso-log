@@ -96,6 +96,21 @@ class DxClusterTest {
     }
 
     @Test
+    fun anySpotTimeUpToAWeek() {
+        // Wish 07.12.2026: the time spots stay is any the user types, 1 minute to a week; beyond — the default.
+        assertEquals(3, DxClusterConfig.fromMap(mapOf("dxc_keep" to "3")).keepMinutes)
+        assertEquals(1440, DxClusterConfig.fromMap(mapOf("dxc_keep" to "1440")).keepMinutes)
+        assertEquals(30, DxClusterConfig.fromMap(mapOf("dxc_keep" to "0")).keepMinutes)
+        assertEquals(30, DxClusterConfig.fromMap(mapOf("dxc_keep" to "20000")).keepMinutes)
+        // A day of spots stays in the list; an older one does not come in.
+        val now = 1_800_000_000_000L
+        val day = 1440 * 60_000L
+        val old = DxCluster.merge(emptyList(), DxSpot(14074.0, "R1DEMO", "UA3DEMO", "", now - 20 * 60 * 60_000L), now, keepMs = day)
+        assertEquals(1, old.size)
+        assertEquals(1, DxCluster.merge(old, DxSpot(7074.0, "R2DEMO", "UA3DEMO", "", now - 2 * day), now, keepMs = day).size)
+    }
+
+    @Test
     fun clientLogsInAsksForSpotsAndReadsThem() {
         val server = java.net.ServerSocket(0)
         val got = java.util.concurrent.LinkedBlockingQueue<String>()

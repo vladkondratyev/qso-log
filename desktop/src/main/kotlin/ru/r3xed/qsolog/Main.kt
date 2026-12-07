@@ -362,13 +362,13 @@ fun main(args: Array<String>) {
                         wheel += ch.scrollDelta.y
                         ev.changes.forEach { it.consume() }
                         // A notch of the wheel is 1; a touchpad sends many small steps — one zoom step per notch's worth.
-                        if (wheel <= -1f) { state.zoomIn(); wheel = 0f } else if (wheel >= 1f) { state.zoomOut(); wheel = 0f }
+                        if (wheel <= -1f) { state.zoomIn(null); wheel = 0f } else if (wheel >= 1f) { state.zoomOut(null); wheel = 0f }
                     },
                 ) { key(state.language) { App(state, Exports(exportCsv, importCsv, exportAdif, importAdif, exportSelected, exportContest, importContest, saveExport)) } }
             }
         }
-        // "Отдельные окна": the QSO card and the DX cluster in windows of their own.
-        if (state.separateWindows && (state.pane == Pane.Edit || state.pane == Pane.Contest)) {
+        // "Отдельное окно: карточка QSO" and "… DX-кластер": each in a window of its own, apart.
+        if (state.separateCard && (state.pane == Pane.Edit || state.pane == Pane.Contest)) {
             Window(
                 onCloseRequest = { if (state.pane == Pane.Edit) state.requestClose() else state.requestCloseContest() },
                 title = if (state.form.isNew) tr("Добавить QSO") else tr("QSO с %s", state.form.call),
@@ -378,7 +378,7 @@ fun main(args: Array<String>) {
             ) {
                 LaunchedEffect(Unit) { keepPlace(state, "card", window, Dimension(480, 520)) }
                 if (IS_MAC) mainMenu?.let { key(state.language) { AppMenuBar(state, it) } }
-                WindowTheme(state) {
+                WindowTheme(state, "card") {
                     key(state.language) {
                         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
                             if (state.pane == Pane.Contest) key(state.editSession) { ContestPane(state) } else key(state.editSession) { EditPane(state) }
@@ -387,7 +387,7 @@ fun main(args: Array<String>) {
                 }
             }
         }
-        if (state.separateWindows && state.dxWindowOpen) {
+        if (state.separateDx && state.dxWindowOpen) {
             Window(
                 onCloseRequest = state::closeDxCluster,
                 title = tr("DX-кластер"),
@@ -404,7 +404,7 @@ fun main(args: Array<String>) {
             ) {
                 LaunchedEffect(Unit) { keepPlace(state, "dx", window, Dimension(420, 420)) }
                 if (IS_MAC) mainMenu?.let { key(state.language) { AppMenuBar(state, it) } }
-                WindowTheme(state) {
+                WindowTheme(state, "dx") {
                     key(state.language) {
                         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
                             ru.r3xed.qsolog.ui.DxClusterPane(state)
@@ -425,7 +425,7 @@ fun main(args: Array<String>) {
             ) {
                 LaunchedEffect(Unit) { keepPlace(state, "bandmap", window, Dimension(240, 360)) }
                 if (IS_MAC) mainMenu?.let { key(state.language) { AppMenuBar(state, it) } }
-                WindowTheme(state) {
+                WindowTheme(state, "bandmap") {
                     key(state.language) {
                         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
                             ru.r3xed.qsolog.ui.BandmapPane(state)
@@ -497,9 +497,10 @@ fun androidx.compose.ui.window.FrameWindowScope.AppMenuBar(state: AppState, m: M
         }
         // "Масштаб интерфейса", as in a browser: ⌘+ ⌘− ⌘0 on the Mac, Ctrl elsewhere.
         Menu(tr("Вид")) {
-            Item(tr("Крупнее"), enabled = state.uiScale != ru.r3xed.qsolog.data.UiScale.STEPS.first(), shortcut = shortcut(Key.Equals), onClick = state::zoomIn)
-            Item(tr("Мельче"), enabled = state.uiScale != ru.r3xed.qsolog.data.UiScale.STEPS.last(), shortcut = shortcut(Key.Minus), onClick = state::zoomOut)
-            Item(tr("Обычный размер (100%)"), shortcut = shortcut(Key.Zero), onClick = state::zoomReset)
+            // In a window of its own (the card, the cluster, the bandmap) these scale that window only.
+            Item(tr("Крупнее"), enabled = state.activeScale != ru.r3xed.qsolog.data.UiScale.STEPS.first(), shortcut = shortcut(Key.Equals), onClick = { state.zoomIn() })
+            Item(tr("Мельче"), enabled = state.activeScale != ru.r3xed.qsolog.data.UiScale.STEPS.last(), shortcut = shortcut(Key.Minus), onClick = { state.zoomOut() })
+            Item(tr("Обычный размер (100%)"), shortcut = shortcut(Key.Zero), onClick = { state.zoomReset() })
             if (full) Menu(tr("Масштаб: %s", state.uiScale.label)) {
                 ru.r3xed.qsolog.data.UiScale.STEPS.forEach { sc ->
                     CheckboxItem(sc.label, checked = state.uiScale == sc, onCheckedChange = { state.changeUiScale(sc) })
@@ -513,8 +514,26 @@ fun androidx.compose.ui.window.FrameWindowScope.AppMenuBar(state: AppState, m: M
                     CheckboxItem(t, checked = k in state.compactColumns, onCheckedChange = { state.toggleCompactColumn(k) })
                 }
             }
-            if (full || state.separateWindows || state.catConfig.enabled) Separator()
-            if (full || state.separateWindows) CheckboxItem(tr("Отдельные окна: карточка QSO и DX-кластер"), checked = state.separateWindows, onCheckedChange = { state.toggleSeparateWindows() })
+            val apart = state.separateCard || state.separateDx
+            if (full || apart || state.catConfig.enabled) Separator()
+            // Each window apart on its own (wish 07.12.2026): the cluster alone may go to its window, the card stays.
+            if (full || state.separateCard) CheckboxItem(tr("Отдельное окно: карточка QSO"), checked = state.separateCard, onCheckedChange = { state.toggleSeparateCard() })
+            if (full || state.separateDx) CheckboxItem(tr("Отдельное окно: DX-кластер"), checked = state.separateDx, onCheckedChange = { state.toggleSeparateDx() })
+            if (apart || state.bandmapOpen) Menu(tr("Масштаб окон")) {
+                listOfNotNull(
+                    ("card" to tr("Карточка QSO")).takeIf { state.separateCard },
+                    ("dx" to tr("DX-кластер")).takeIf { state.separateDx },
+                    ("bandmap" to tr("Бендмап")).takeIf { state.bandmapOpen },
+                ).forEach { (w, title) ->
+                    val own = (state.windowScales[w] ?: 0) > 0
+                    Menu(title + ": " + (if (own) state.windowScale(w).label else tr("как главное"))) {
+                        CheckboxItem(tr("Как главное окно (%s)", state.uiScale.label), checked = !own, onCheckedChange = { state.changeWindowScale(w, null) })
+                        ru.r3xed.qsolog.data.UiScale.STEPS.forEach { sc ->
+                            CheckboxItem(sc.label, checked = own && state.windowScale(w) == sc, onCheckedChange = { state.changeWindowScale(w, sc) })
+                        }
+                    }
+                }
+            }
             if (full || state.catConfig.enabled) CheckboxItem(tr("Стрелочный S-метр"), checked = state.analogMeter, onCheckedChange = { state.toggleAnalogMeter() })
             Separator()
             // No shortcut here: Ctrl+D (⌘D) deletes the cursor's row in the log, the menu always opens the dashboard (GitHub #14).
@@ -561,16 +580,41 @@ fun androidx.compose.ui.window.FrameWindowScope.AppMenuBar(state: AppState, m: M
     }
 }
 
-/** The program's theme and scale for a window of its own (the card, the cluster). */
+/**
+ * The program's theme and scale for a window of its own ([name]: "card", "dx", "bandmap"): the window's own scale if
+ * it has one. The window that gets the focus becomes the one ⌘+ ⌘− ⌘0 scale; ⌘ with the wheel scales the window under it.
+ */
 @Composable
-private fun WindowTheme(state: AppState, content: @Composable () -> Unit) {
+private fun WindowTheme(state: AppState, name: String, content: @Composable () -> Unit) {
+    val focused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(focused) { if (focused) state.activeWindow = name else if (state.activeWindow == name) state.activeWindow = "main" }
     val dark = when (state.themeMode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.LIGHT -> false
         ThemeMode.DARK -> true
         ThemeMode.CUSTOM -> state.customTheme.dark
     }
-    QsoTheme(dark, state.uiScale, custom = state.customTheme.takeIf { state.themeMode == ThemeMode.CUSTOM }, focusRing = state.focusRing, content = content)
+    QsoTheme(dark, state.windowScale(name), custom = state.customTheme.takeIf { state.themeMode == ThemeMode.CUSTOM }, focusRing = state.focusRing) {
+        ZoomWheel({ state.zoomIn(name) }, { state.zoomOut(name) }, content)
+    }
+}
+
+/** Ctrl (or ⌘) with the mouse wheel: the scale, as in a browser; the lists below do not scroll then. */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+private fun ZoomWheel(zoomIn: () -> Unit, zoomOut: () -> Unit, content: @Composable () -> Unit) {
+    var wheel by remember { mutableStateOf(0f) }
+    androidx.compose.foundation.layout.Box(
+        Modifier.onPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Scroll, androidx.compose.ui.input.pointer.PointerEventPass.Initial) { ev ->
+            val m = ev.keyboardModifiers
+            if (!(m.isCtrlPressed || m.isMetaPressed)) return@onPointerEvent
+            val ch = ev.changes.firstOrNull() ?: return@onPointerEvent
+            wheel += ch.scrollDelta.y
+            ev.changes.forEach { it.consume() }
+            // A notch of the wheel is 1; a touchpad sends many small steps — one zoom step per notch's worth.
+            if (wheel <= -1f) { zoomIn(); wheel = 0f } else if (wheel >= 1f) { zoomOut(); wheel = 0f }
+        },
+    ) { content() }
 }
 
 /** "⌘K": every command of the menus, searchable by name, with its key on the right. */
@@ -607,9 +651,9 @@ fun paletteCommands(state: AppState, files: Exports): List<PaletteCommand> {
         PaletteCommand(tr("Открыть папку копий"), "", state::openBackupFolder),
         PaletteCommand(tr("Компактный журнал"), "", state::toggleCompactLog),
         PaletteCommand(tr("Журнал таблицей"), k(KeyAction.LOG_VIEW), state::toggleTableMode),
-        PaletteCommand(tr("Крупнее"), "$m+", state::zoomIn),
-        PaletteCommand(tr("Мельче"), "$m−", state::zoomOut),
-        PaletteCommand(tr("Обычный размер (100%)"), "${m}0", state::zoomReset),
+        PaletteCommand(tr("Крупнее"), "$m+") { state.zoomIn() },
+        PaletteCommand(tr("Мельче"), "$m−") { state.zoomOut() },
+        PaletteCommand(tr("Обычный размер (100%)"), "${m}0") { state.zoomReset() },
         PaletteCommand("CONTEST MODE", k(KeyAction.CONTEST_MODE), state::toggleContestMode),
         PaletteCommand(tr("Горячие клавиши"), k(KeyAction.KEYS_HELP)) { state.showKeys = true },
         PaletteCommand(tr("Что нового")) { state.showWhatsNew = true },
@@ -651,7 +695,7 @@ fun App(state: AppState, files: Exports) {
             Column(Modifier.fillMaxSize()) {
             // «Журнал таблицей»: the table over the whole window; a contact opens as a card over it, other screens take its place.
             // "Отдельные окна": the card is in its own window, the main one keeps the log.
-            val cardAway = state.separateWindows && (state.pane == Pane.Edit || state.pane == Pane.Contest)
+            val cardAway = state.separateCard && (state.pane == Pane.Edit || state.pane == Pane.Contest)
             val table = state.tableMode && state.pane in setOf(Pane.Empty, Pane.Edit, Pane.Contest)
             if (table) Box(Modifier.weight(1f).fillMaxWidth()) {
                 ru.r3xed.qsolog.ui.LogTable(state, NEW_SHORTCUT, files.exportSelected, Modifier.fillMaxSize())
