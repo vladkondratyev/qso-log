@@ -515,10 +515,11 @@ fun androidx.compose.ui.window.FrameWindowScope.AppMenuBar(state: AppState, m: M
                 }
             }
             val apart = state.separateCard || state.separateDx
-            if (full || apart || state.catConfig.enabled) Separator()
+            Separator()
             // Each window apart on its own (wish 07.12.2026): the cluster alone may go to its window, the card stays.
-            if (full || state.separateCard) CheckboxItem(tr("Отдельное окно: карточка QSO"), checked = state.separateCard, onCheckedChange = { state.toggleSeparateCard() })
-            if (full || state.separateDx) CheckboxItem(tr("Отдельное окно: DX-кластер"), checked = state.separateDx, onCheckedChange = { state.toggleSeparateDx() })
+            // Shown in the simple interface too: there was no other way to find them (user, 08.12.2026).
+            CheckboxItem(tr("Отдельное окно: карточка QSO"), checked = state.separateCard, onCheckedChange = { state.toggleSeparateCard() })
+            CheckboxItem(tr("Отдельное окно: DX-кластер"), checked = state.separateDx, onCheckedChange = { state.toggleSeparateDx() })
             if (apart || state.bandmapOpen) Menu(tr("Масштаб окон")) {
                 listOfNotNull(
                     ("card" to tr("Карточка QSO")).takeIf { state.separateCard },

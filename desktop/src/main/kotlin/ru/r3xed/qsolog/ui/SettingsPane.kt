@@ -287,6 +287,10 @@ fun SettingsPane(
                     ) {
                         SwitchRow(tr("Простой интерфейс"), vm.simpleUi) { vm.changeSimpleUi(it) }
                         Note(tr("Простой интерфейс: в меню только частые пункты. Пункт возвращается, когда его функция включена: «Пульт трансивера» — с CAT, «Следующая своя станция» — когда станций несколько, ЕРМАК / Cabrillo — в режиме контеста. Клавиши и «Команды…» (Ctrl+K, ⌘K) находят всё. Действует только на этом компьютере; меняется и в меню «Вид»."))
+                        // The windows apart are found here too, not only in the CAT settings (user, 08.12.2026).
+                        SwitchRow(tr("Отдельное окно: карточка QSO"), vm.separateCard) { vm.toggleSeparateCard() }
+                        SwitchRow(tr("Отдельное окно: DX-кластер"), vm.separateDx) { vm.toggleSeparateDx() }
+                        Note(tr("Карточку QSO и DX-кластер можно открывать в своих окнах — по отдельности: например, только кластер на втором мониторе, а карточка на месте. Журнал остаётся в главном окне. У каждого окна свой масштаб: ⌘+ / ⌘− (Ctrl на Windows и Linux) или колёсико с ⌘/Ctrl в этом окне, либо «Вид → Масштаб окон». В кластере кнопка «По трансиверу» показывает споты диапазона и вида, на котором стоит трансивер (CAT)."))
                         Text(tr("Язык / Language"), style = MaterialTheme.typography.titleSmall)
                         // Same row of options as the theme; the chosen one is filled.
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
