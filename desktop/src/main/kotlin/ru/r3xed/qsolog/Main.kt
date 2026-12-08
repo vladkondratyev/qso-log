@@ -351,7 +351,7 @@ fun main(args: Array<String>) {
                 ThemeMode.DARK -> true
                 ThemeMode.CUSTOM -> state.customTheme.dark
             }
-            QsoTheme(dark, state.uiScale, custom = state.customTheme.takeIf { state.themeMode == ThemeMode.CUSTOM }, focusRing = state.focusRing) {
+            QsoTheme(dark, state.uiScale, custom = state.customTheme.takeIf { state.themeMode == ThemeMode.CUSTOM }, focusRing = state.focusRing, contrast = state.highContrast) {
                 // Ctrl (or ⌘) with the mouse wheel: the scale, as in a browser; the lists below do not scroll then.
                 var wheel by remember { mutableStateOf(0f) }
                 androidx.compose.foundation.layout.Box(
@@ -595,7 +595,7 @@ private fun WindowTheme(state: AppState, name: String, content: @Composable () -
         ThemeMode.DARK -> true
         ThemeMode.CUSTOM -> state.customTheme.dark
     }
-    QsoTheme(dark, state.windowScale(name), custom = state.customTheme.takeIf { state.themeMode == ThemeMode.CUSTOM }, focusRing = state.focusRing) {
+    QsoTheme(dark, state.windowScale(name), custom = state.customTheme.takeIf { state.themeMode == ThemeMode.CUSTOM }, focusRing = state.focusRing, contrast = state.highContrast) {
         ZoomWheel({ state.zoomIn(name) }, { state.zoomOut(name) }, content)
     }
 }

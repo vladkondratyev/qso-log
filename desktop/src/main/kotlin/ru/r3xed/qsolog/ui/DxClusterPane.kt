@@ -189,6 +189,12 @@ fun DxClusterPane(vm: AppState) {
                 }
             } else {
                 val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+                // "Свежие споты всегда на виду" (wish 08.12.2026): a new spot on top brings the list back to it — a keyed list
+                // would otherwise keep the old first row in place and the new one above the view. Not while it is being dragged.
+                val newest = shown.firstOrNull()?.let { it.call + "|" + it.khz + "|" + it.timeUtc }
+                LaunchedEffect(newest, vm.dxConfig.follow, vm.dxByFreq) {
+                    if (newest != null && vm.dxConfig.follow && !vm.dxByFreq && !listState.isScrollInProgress && listState.firstVisibleItemIndex + listState.firstVisibleItemScrollOffset > 0) listState.scrollToItem(0)
+                }
                 // The arrows keep the cursor's spot in sight.
                 LaunchedEffect(vm.dxCursor) {
                     val i = shown.indexOfFirst { vm.dxSpotKey(it) == vm.dxCursor }
@@ -238,7 +244,7 @@ fun DxClusterPane(vm: AppState) {
 internal fun DxStatusLine(st: DxStatus, count: Int) {
     val x = LocalExtra.current
     val (dot, text) = when (st) {
-        is DxStatus.Connected -> x.ok to (st.server + " · " + tr("спотов: %s", count))
+        is DxStatus.Connected -> x.ok to (tr("спотов: %s", count) + " · " + st.server)
         is DxStatus.Connecting -> x.muted to tr("подключаюсь к %s…", st.server)
         is DxStatus.Failed -> MaterialTheme.colorScheme.error to tr("нет связи с кластером")
         DxStatus.Off -> x.muted to tr("не подключён")
@@ -283,7 +289,7 @@ private fun DxSpotRow(s: DxSpot, mark: DxMark, now: Long, me: LatLon?, cursor: B
     val sub = if (newCountry) x.hlInk else x.muted
     val entity = remember(s.call) { Cty.lookup(s.call)?.entity }
     Column(
-        Modifier.fillMaxWidth().alpha(if (mark == DxMark.WORKED) 0.55f else 1f)
+        Modifier.fillMaxWidth().alpha(if (mark == DxMark.WORKED && !LocalContrast.current) 0.55f else 1f)
             .background(if (newCountry) x.hl else MaterialTheme.colorScheme.surface, shape)
             .border(if (cursor) 2.5.dp else 1.dp, if (cursor) MaterialTheme.colorScheme.primary else if (newCountry) x.hlBorder else x.line, shape)
             .combinedClickable(onClick = onTap, onLongClick = onHold, onLongClickLabel = tr("Открыть карточку без перестройки трансивера"))

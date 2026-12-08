@@ -82,4 +82,31 @@ internal val EN_3_4: Map<String, String> = mapOf(
         "DX cluster: spots are kept for any time, from 1 minute to a week (cluster settings, «Own time»).",
     "WSJT-X / JTDX: связь, сохранённая и карточкой, и из программы, больше не записывается дважды; повторный вызов только что сработанной станции снова открывает карточку с отметкой повтора." to
         "WSJT-X / JTDX: a contact saved both from the card and by the program is no longer logged twice; calling a station just worked again opens its card anew with the repeat mark.",
+    // Replacement files of 3.4 (08.12.2026).
+    "Серверы" to "Servers",
+    "свой сервер" to "own server",
+    "основной: команды и свои споты" to "main: commands and own spots",
+    "Сделать основным" to "Make main",
+    "Убрать из списка" to "Remove from the list",
+    "Добавить свой сервер (адрес:порт)" to "Add own server (address:port)",
+    "Адрес и порт, например 127.0.0.1:7300" to "Address and port, e.g. 127.0.0.1:7300",
+    "Название (например, CW Skimmer)" to "Name (e.g. CW Skimmer)",
+    "Добавить и подключить" to "Add and connect",
+    "Можно подключить несколько серверов сразу, например обычный кластер и свой CW Skimmer (обычно 127.0.0.1:7300): споты сливаются в один список, одна и та же станция на одной частоте показывается один раз. Команды и свои споты уходят на основной сервер. Свои адреса остаются в списке, их не нужно вводить заново." to
+        "Several servers can be connected at once, e.g. an ordinary cluster and your own CW Skimmer (usually 127.0.0.1:7300): the spots merge into one list, the same station on the same frequency shows once. Commands and your own spots go to the main server. Your own addresses stay in the list, no need to type them again.",
+    "Свежие споты всегда на виду" to "Newest spots always in view",
+    "Новый спот возвращает список наверх, к самым свежим. Выключите, если хотите спокойно листать список: он останется там, где вы его оставили. При сортировке «По частоте» не действует." to
+        "A new spot brings the list back to the top, to the newest ones. Turn it off to scroll the list at ease: it stays where you left it. Has no effect with «By frequency».",
+    "Максимальный контраст" to "Maximum contrast",
+    "Чистый чёрный текст на белом (в тёмной теме — белый на чёрном), без серых подписей, чёткие рамки полей и линии, насыщенные цвета отметок. Поле с курсором обводится рамкой. Работает поверх светлой, тёмной или своей темы." to
+        "Pure black text on white (white on black in the dark theme), no grey captions, clear field borders and lines, deep mark colours. The field with the cursor gets an outline. Works over the light, dark or your own theme.",
+    "Позывной в карточке всегда латиницей: буквы, набранные в русской раскладке, становятся латинскими с тех же клавиш (ЙЦУКЕН → QWERTY), точка — «/»." to
+        "The callsign in the card is always in Latin letters: letters typed in the Russian layout become the Latin ones on the same keys (ЙЦУКЕН → QWERTY), the dot — «/».",
+    "Журнал — списком и таблицей — показывает только что сохранённую связь при любой сортировке, и когда карточка в отдельном окне." to
+        "The log — as a list and as a table — shows the contact just saved whatever the sort, also with the card in a window of its own.",
+    "Журнал показывает только что сохранённую связь при любой сортировке." to "The log shows the contact just saved whatever the sort.",
+    "DX-кластер: несколько серверов сразу (например, обычный кластер и свой CW Skimmer), свои адреса остаются в списке серверов; свежие споты всегда на виду (отключается в настройках кластера)." to
+        "DX cluster: several servers at once (e.g. an ordinary cluster and your own CW Skimmer), your own addresses stay in the list of servers; the newest spots always in view (can be turned off in the cluster settings).",
+    "Максимальный контраст (настройки, рядом с выбором темы): чистый чёрный на белом или белый на чёрном, без серых подписей, чёткие рамки." to
+        "Maximum contrast (settings, next to the theme choice): pure black on white or white on black, no grey captions, clear borders.",
 )

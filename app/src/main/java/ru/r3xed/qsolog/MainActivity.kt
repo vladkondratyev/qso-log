@@ -320,7 +320,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(cfg.keyboard, cfg.hardKeyboardHidden) {
                 vm.hardKeyboard = cfg.keyboard == AndroidConfig.KEYBOARD_QWERTY && cfg.hardKeyboardHidden == AndroidConfig.HARDKEYBOARDHIDDEN_NO
             }
-            QsoTheme(dark, custom = vm.customTheme.takeIf { vm.themeMode == ThemeMode.CUSTOM }, focusRing = vm.focusRing) {
+            QsoTheme(dark, custom = vm.customTheme.takeIf { vm.themeMode == ThemeMode.CUSTOM }, focusRing = vm.focusRing, contrast = vm.highContrast) {
                 val snackbar = remember { SnackbarHostState() }
                 // The settings table: what another device changed comes on start (it works after a restart).
                 LaunchedEffect(Unit) { vm.syncSettings() }

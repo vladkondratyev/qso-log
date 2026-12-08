@@ -102,12 +102,14 @@ fun QsoTheme(
     dark: Boolean = isSystemInDarkTheme(),
     custom: ru.r3xed.qsolog.data.CustomTheme? = null,
     focusRing: Boolean = false,
+    contrast: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    val (scheme, extra) = themeColors(dark, custom)
+    val (scheme, extra) = themeColors(dark, custom, contrast)
     androidx.compose.runtime.CompositionLocalProvider(
         LocalExtra provides extra,
-        LocalFocusRing provides if (focusRing) focusRingColor(dark, custom) else null,
+        LocalContrast provides contrast,
+        LocalFocusRing provides if (focusRing || contrast) focusRingColor(dark, custom.takeIf { !contrast }) else null,
     ) {
         MaterialTheme(colorScheme = scheme, typography = AppTypography, content = content)
     }
@@ -121,6 +123,9 @@ fun dupeTint(d: ru.r3xed.qsolog.data.Dupe): Color? = when (d) {
     ru.r3xed.qsolog.data.Dupe.WORKED -> LocalExtra.current.ok
     ru.r3xed.qsolog.data.Dupe.NEW -> null
 }
+
+/** "Максимальный контраст" is on: nothing is drawn faded (worked spots, old spots on the bandmap). */
+val LocalContrast = staticCompositionLocalOf { false }
 
 /** The contrast outline of the input field with the cursor ("Контрастная обводка" in the settings); null — off. */
 val LocalFocusRing = staticCompositionLocalOf<Color?> { null }
@@ -151,11 +156,49 @@ private fun customScheme(t: ru.r3xed.qsolog.data.CustomTheme): Pair<androidx.com
     return scheme to extra
 }
 
-/** The colours in use: the user's theme when [custom] is set, otherwise the light or the dark one. */
+/**
+ * The colours in use: the user's theme when [custom] is set, otherwise the light or the dark one; [contrast] — the
+ * maximum contrast, light or dark as the theme in use.
+ */
 @Composable
-internal fun themeColors(dark: Boolean, custom: ru.r3xed.qsolog.data.CustomTheme?): Pair<androidx.compose.material3.ColorScheme, Extra> =
-    if (custom != null) androidx.compose.runtime.remember(custom) { customScheme(custom) }
+internal fun themeColors(dark: Boolean, custom: ru.r3xed.qsolog.data.CustomTheme?, contrast: Boolean = false): Pair<androidx.compose.material3.ColorScheme, Extra> =
+    if (contrast) androidx.compose.runtime.remember(custom?.dark ?: dark) { contrastColors(custom?.dark ?: dark) }
+    else if (custom != null) androidx.compose.runtime.remember(custom) { customScheme(custom) }
     else if (dark) Dark to DarkExtra else Light to LightExtra
+
+/**
+ * "Максимальный контраст" (wish 08.12.2026): pure black on white (white on black in the dark), no grey captions — the
+ * muted text is the main colour, the lines and the fields' borders black (white), the accent and the marks deep enough
+ * to read on any of the two backgrounds.
+ */
+private fun contrastColors(dark: Boolean): Pair<androidx.compose.material3.ColorScheme, Extra> {
+    val bg = if (dark) Color.Black else Color.White
+    val ink = if (dark) Color.White else Color.Black
+    val accent = if (dark) Color(0xFF9FDCFF) else Color(0xFF003C66)
+    val group = if (dark) Color(0xFF00385F) else Color(0xFFCCE6FF)
+    val field = if (dark) Color(0xFF161616) else Color(0xFFF0F0F0)
+    val error = if (dark) Color(0xFFFF7A7A) else Color(0xFFA00000)
+    val scheme = (if (dark) Dark else Light).copy(
+        primary = accent, onPrimary = bg, inversePrimary = accent,
+        primaryContainer = group, onPrimaryContainer = ink,
+        secondaryContainer = field, onSecondaryContainer = ink,
+        background = bg, onBackground = ink, surface = bg, onSurface = ink,
+        surfaceVariant = field, onSurfaceVariant = ink,
+        surfaceContainerHigh = field, surfaceContainer = field, surfaceContainerHighest = field,
+        surfaceContainerLow = bg, surfaceContainerLowest = bg,
+        outline = ink, outlineVariant = ink, error = error, onError = bg,
+    )
+    val extra = Extra(
+        hl = if (dark) Color(0xFF4A3A00) else Color(0xFFFFE680),
+        hlBorder = if (dark) Color(0xFFFFD000) else Color(0xFF8A5800),
+        hlInk = ink,
+        ok = if (dark) Color(0xFF5CFF95) else Color(0xFF005F27),
+        okBg = if (dark) Color(0xFF00331A) else Color(0xFFD2F5DE),
+        muted = ink, field = field, line = ink,
+        hamlog = if (dark) Color(0xFFD9B8FF) else Color(0xFF5A2A99),
+    )
+    return scheme to extra
+}
 
 /** The contrast outline's colour for the theme: the user's own, or bright orange / amber. */
 fun focusRingColor(dark: Boolean, custom: ru.r3xed.qsolog.data.CustomTheme?): Color =

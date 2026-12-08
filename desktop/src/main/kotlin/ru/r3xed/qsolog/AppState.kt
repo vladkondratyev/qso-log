@@ -56,7 +56,6 @@ import ru.r3xed.qsolog.data.HISTORY_FIELDS
 import ru.r3xed.qsolog.data.MyStation
 import ru.r3xed.qsolog.data.MyStations
 import ru.r3xed.qsolog.data.DxCluster
-import ru.r3xed.qsolog.data.DxClusterClient
 import ru.r3xed.qsolog.data.DxClusterConfig
 import ru.r3xed.qsolog.data.DxSpot
 import ru.r3xed.qsolog.data.DxStatus
@@ -495,8 +494,11 @@ class AppState {
     /** Recording started by holding "Новый QSO"; the value is the start time. */
     var recordingSince by mutableStateOf<Long?>(null); private set
 
-    /** Bumped when a new contact is saved; the log scrolls to the top to show it. */
+    /** Bumped when a new contact is saved; the log scrolls to its row ([newSavedId]) to show it. */
     var newSavedTick by mutableStateOf(0); private set
+
+    /** The contact just saved: the list and the table scroll to its row wherever the sort puts it (wish 08.12.2026). */
+    var newSavedId by mutableStateOf<Long?>(null); private set
 
     var hamqthEnabled by mutableStateOf(prefs.hamqthEnabled); private set
 
@@ -716,6 +718,14 @@ class AppState {
 
     /** "Контрастная обводка активного поля": a thick bright outline around the field with the cursor, in any theme. */
     var focusRing by mutableStateOf(prefs.focusRing); private set
+
+    /** "Максимальный контраст": black on white (white on black), no grey, the outline of the field with the cursor (wish 08.12.2026). */
+    var highContrast by mutableStateOf(prefs.highContrast); private set
+
+    fun changeHighContrast(on: Boolean) {
+        highContrast = on
+        prefs.highContrast = on
+    }
 
     fun changeFocusRing(on: Boolean) {
         focusRing = on
@@ -1515,8 +1525,8 @@ class AppState {
     }
 
     fun setCall(raw: String) {
-        // Ё wipes the callsign (KeyAction.CLEAR_CALL): the letter it may still type is no part of a callsign.
-        val call = raw.uppercase().filter { (it.isLetterOrDigit() || it == '/') && it != 'Ё' && it != 'Ë' }
+        // Latin letters whatever the layout (ЙЦУКЕН → QWERTY); Ё wipes the callsign (KeyAction.CLEAR_CALL), its letter is dropped.
+        val call = ru.r3xed.qsolog.data.Callsign.typed(raw)
         if (formError == tr("Введите позывной")) formError = null
         val f = form
         if (call != f.call) cardFromLog = false
@@ -1845,7 +1855,7 @@ class AppState {
             lastSavedId?.let { keepPhoto(it, savedPhotoUrl) }
             reload()
             val note = if (finalQso.pendingLookup) tr(". Данные QRZ.ru не получены: обновите их кнопкой ⟳ в логе") else ""
-            if (f.isNew) { newSavedTick++; queueHamlog(listOfNotNull(lastSavedId?.takeIf { !ru.r3xed.qsolog.data.Swl.isSwl(finalQso) })) }
+            if (f.isNew) { newSavedId = lastSavedId; newSavedTick++; queueHamlog(listOfNotNull(lastSavedId?.takeIf { !ru.r3xed.qsolog.data.Swl.isSwl(finalQso) })) }
             if (!quiet) say((if (f.isNew) tr("Связь с %s записана", f.call) else tr("Изменения сохранены")) + note)
         }
         pane = editReturn
@@ -3222,17 +3232,19 @@ class AppState {
         }
         return true
     }
-    private var dxClient: DxClusterClient? = null
+    private var dxClient: ru.r3xed.qsolog.data.DxClusterGroup? = null
     private var dxStopJob: Job? = null
     private var dxReconnectJob: Job? = null
 
     fun changeDxConfig(c: DxClusterConfig) {
         if (c == dxConfig) return
-        val reconnect = dxClient != null && (c.server != dxConfig.server || c.login != dxConfig.login)
+        val was = dxConfig
+        val relogin = dxClient != null && c.login != was.login
+        val servers = dxClient != null && c.servers != was.servers
         dxConfig = c
         prefs.dxCluster = c
-        // Typed address: connected once the typing pauses, not on every letter.
-        if (reconnect) {
+        // Typed login: connected once the typing pauses, not on every letter; servers on and off — at once, the others stay.
+        if (relogin) {
             dxReconnectJob?.cancel()
             dxReconnectJob = scope.launch {
                 delay(1500)
@@ -3240,6 +3252,9 @@ class AppState {
                 dxSpots = emptyList()
                 startDx()
             }
+        } else if (servers) {
+            if (c.servers.none { it in was.servers }) dxSpots = emptyList()
+            dxClient?.start(c)
         }
     }
 
@@ -3327,12 +3342,12 @@ class AppState {
             dxStatus = DxStatus.Failed(tr("Укажите свой позывной в настройках: с ним входят в кластер"))
             return
         }
-        dxClient = DxClusterClient(
-            dxConfig, login,
+        dxClient = ru.r3xed.qsolog.data.DxClusterGroup(
+            login,
             onStatus = { st -> scope.launch { if (dxClient != null || st == DxStatus.Off) dxStatus = st } },
             onSpot = { s -> scope.launch { val was = dxSpots; dxSpots = DxCluster.merge(dxSpots, s, keepMs = dxConfig.keepMinutes * 60_000L); alertSpot(s); tciSpots(was, s) } },
             onLine = { l -> scope.launch { dxLines = (dxLines + l).takeLast(200) } },
-        ).also { it.start() }
+        ).also { it.start(dxConfig) }
     }
 
     private fun stopDx() {
@@ -4517,7 +4532,8 @@ class AppState {
         if (added.isEmpty()) return
         reload()
         queueHamlog(added.filter { !ru.r3xed.qsolog.data.Swl.isSwl(it) }.map { it.id })
-        // The log shows the new contact on top, as after saving a card (a new day's group would start above the view).
+        // The log shows the new contact, as after saving a card (a new day's group would start above the view).
+        newSavedId = added.maxByOrNull { it.timeUtc }?.id
         newSavedTick++
         say(if (added.size == 1) tr("Связь с %s из %s записана", added[0].call, from) else tr("Из %s записано связей: %s", from, added.size))
         if (hasQrzAccount) added.filter { it.pendingLookup }.forEach { q ->

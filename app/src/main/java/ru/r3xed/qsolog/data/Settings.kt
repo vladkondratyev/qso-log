@@ -205,6 +205,10 @@ class Settings(context: Context) {
     var focusRing: Boolean
         get() = bool("focus_ring", false)
         set(v) = prefs.edit().putBoolean("focus_ring", v).apply()
+    /** "Максимальный контраст" of the interface. */
+    var highContrast: Boolean
+        get() = bool("high_contrast", false)
+        set(v) = prefs.edit().putBoolean("high_contrast", v).apply()
     /** App starts so far; the "hold to record" hint under the add button shows only on the first few. */
     /** The first-start setup has been shown (finished or put off). */
     var welcomeDone: Boolean

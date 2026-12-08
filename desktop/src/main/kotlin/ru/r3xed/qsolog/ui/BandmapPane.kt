@@ -233,7 +233,7 @@ fun BandmapPane(vm: AppState) {
                         }
                         Row(
                             Modifier.offset(x = (scaleW + 12).dp, y = y.dp).height(rowH.dp).fillMaxWidth()
-                                .alpha((1f - age * 0.55f) * (if (mark == DxMark.WORKED) 0.7f else 1f))
+                                .alpha(if (LocalContrast.current) 1f else (1f - age * 0.55f) * (if (mark == DxMark.WORKED) 0.7f else 1f))
                                 .clickable { vm.workSpot(s) }.padding(end = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {

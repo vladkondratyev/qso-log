@@ -97,7 +97,7 @@ class QsoDb(file: File = File(AppDirs.data, "qsolog.db")) : SyncStore {
     fun all(query: String = ""): List<Qso> {
         // One copy of each repeated text for the whole log (see StringPool): a large log fits the memory.
         val pool = ru.r3xed.qsolog.data.StringPool()
-        val list = conn.prepareStatement("SELECT * FROM qso ORDER BY time_utc DESC").use { st ->
+        val list = conn.prepareStatement("SELECT * FROM qso ORDER BY time_utc DESC, id DESC").use { st ->
             st.fetchSize = 1000
             st.executeQuery().use { rs -> ArrayList<Qso>(1024).apply { while (rs.next()) add(ru.r3xed.qsolog.data.compactQso(rs.toQso(), pool)) }.also { it.trimToSize() } }
         }
@@ -843,6 +843,11 @@ class Settings {
     var focusRing: Boolean
         get() = get("focus_ring", "false") == "true"
         set(v) = put("focus_ring", v.toString())
+
+    /** "Максимальный контраст" of the interface. */
+    var highContrast: Boolean
+        get() = get("high_contrast", "false") == "true"
+        set(v) = put("high_contrast", v.toString())
 
     private fun splitSet(s: String) = s.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
 

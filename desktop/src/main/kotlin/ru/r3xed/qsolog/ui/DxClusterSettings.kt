@@ -7,9 +7,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,31 +34,52 @@ import ru.r3xed.qsolog.tr
 
 /** The settings block's header line: the node and the callsign it logs in with. */
 fun dxSummary(c: DxClusterConfig, myCall: String): String =
-    c.server + " · " + c.login.ifBlank { myCall }.ifBlank { tr("позывной не указан") }
+    c.servers.joinToString(" + ") + " · " + c.login.ifBlank { myCall }.ifBlank { tr("позывной не указан") }
 
 /** The DX cluster: a node from the list or one's own, the login, tuning the radio from a spot, how long spots stay. */
 @Composable
 internal fun DxClusterSettings(c: DxClusterConfig, myCall: String, onChange: (DxClusterConfig) -> Unit) {
     val x = LocalExtra.current
-    Section(tr("Сервер"))
+    // Several servers at once and one's own addresses kept in the list (wish 08.12.2026): an ordinary node and a CW Skimmer.
+    Section(tr("Серверы"))
+    val on = c.servers
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(x.field)) {
-        DxCluster.SERVERS.forEach { (server, what) ->
+        c.known.forEach { (server, what) ->
+            val checked = server in on
+            val own = DxCluster.SERVERS.none { it.first == server }
             Row(
-                Modifier.fillMaxWidth().selectable(selected = c.server == server, role = Role.RadioButton) { onChange(c.copy(server = server)) }
+                Modifier.fillMaxWidth().toggleable(value = checked, role = Role.Checkbox) { onChange(c.switch(server, it)) }
                     .padding(horizontal = 6.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                RadioButton(selected = c.server == server, onClick = null, modifier = Modifier.padding(8.dp))
+                Checkbox(checked = checked, onCheckedChange = null, modifier = Modifier.padding(8.dp))
                 Column(Modifier.weight(1f)) {
                     Text(server, fontFamily = Mono, style = MaterialTheme.typography.bodyLarge)
-                    Text(tr(what), style = MaterialTheme.typography.bodyMedium, color = x.muted)
+                    val about = listOfNotNull(
+                        (if (own) what.ifBlank { tr("свой сервер") } else tr(what)),
+                        tr("основной: команды и свои споты").takeIf { on.size > 1 && server == c.server },
+                    ).joinToString(" · ")
+                    Text(about, style = MaterialTheme.typography.bodyMedium, color = x.muted)
                 }
+                if (checked && on.size > 1 && server != c.server) TextButton(onClick = { onChange(c.makeMain(server)) }) { Text(tr("Сделать основным")) }
+                if (own) IconButton(onClick = { onChange(c.removeCustom(server)) }) { Icon(Icons.Filled.Close, tr("Убрать из списка"), tint = x.muted) }
             }
         }
     }
-    SettingField(tr("Свой сервер (адрес:порт)"), c.server, { onChange(c.copy(server = it.trim())) }, mono = true)
+    var address by remember { mutableStateOf("") }
+    var name by remember { mutableStateOf("") }
+    val parsed = DxCluster.address(address)
+    SettingField(
+        tr("Добавить свой сервер (адрес:порт)"), address, { address = it.trim() }, mono = true,
+        error = if (address.isNotEmpty() && parsed == null) tr("Адрес и порт, например 127.0.0.1:7300") else null,
+    )
+    SettingField(tr("Название (например, CW Skimmer)"), name, { name = it })
+    Button(onClick = { parsed?.let { onChange(c.addCustom(it, name)); address = ""; name = "" } }, enabled = parsed != null) { Text(tr("Добавить и подключить")) }
+    Note(tr("Можно подключить несколько серверов сразу, например обычный кластер и свой CW Skimmer (обычно 127.0.0.1:7300): споты сливаются в один список, одна и та же станция на одной частоте показывается один раз. Команды и свои споты уходят на основной сервер. Свои адреса остаются в списке, их не нужно вводить заново."))
     SettingField(tr("Позывной для входа (пусто — мой позывной %s)", myCall.ifBlank { "—" }), c.login, { onChange(c.copy(login = it.uppercase().trim())) }, mono = true, caps = true)
     SwitchLine(tr("Перестраивать трансивер при нажатии на спот"), c.tune) { onChange(c.copy(tune = it)) }
+    SwitchLine(tr("Свежие споты всегда на виду"), c.follow) { onChange(c.copy(follow = it)) }
+    Note(tr("Новый спот возвращает список наверх, к самым свежим. Выключите, если хотите спокойно листать список: он останется там, где вы его оставили. При сортировке «По частоте» не действует."))
     Section(tr("Хранить споты"))
     // The chips, or any time typed (GitHub wish 07.12.2026): minutes, up to a week.
     var own by remember { mutableStateOf(if (c.keepMinutes in DxClusterConfig.KEEP_PRESETS) "" else c.keepMinutes.toString()) }
@@ -78,6 +106,6 @@ internal fun DxClusterSettings(c: DxClusterConfig, myCall: String, onChange: (Dx
         mono = true,
         error = own.takeIf { it.isNotEmpty() }?.toIntOrNull()?.takeIf { it !in DxClusterConfig.KEEP_RANGE }?.let { tr("От 1 минуты до недели (10080)") },
     )
-    Note(tr("Кластер — сеть серверов, куда радиолюбители сообщают о станциях в эфире. Программа подключается к выбранному серверу, только пока открыт экран «DX-кластер» (меню ⋮), и ещё несколько минут после — чтобы, проведя связь со станцией из списка, вернуться к нему без переподключения. Вход — по позывному, пароль не нужен. Reverse Beacon Network присылает споты автоматических приёмников (скиммеров): только CW и RTTY, зато сразу и много."))
+    Note(tr("Кластер — сеть серверов, куда радиолюбители сообщают о станциях в эфире. Программа подключается к выбранным серверам, только пока открыт экран «DX-кластер» (меню ⋮), и ещё несколько минут после — чтобы, проведя связь со станцией из списка, вернуться к нему без переподключения. Вход — по позывному, пароль не нужен. Reverse Beacon Network присылает споты автоматических приёмников (скиммеров): только CW и RTTY, зато сразу и много."))
     Note(tr("Отметки в списке сверяются с журналом: «новая страна» — с этой страной (DXCC) связей ещё не было, «новый на 20m» — не было на этом диапазоне, «новый вид» — не было этим видом (CW, телефон, цифра), «✓ в журнале» — с этим позывным на этом диапазоне связь уже есть. Нажатие на спот открывает карточку QSO с позывным, частотой и видом связи и, если включено и подключён CAT, перестраивает трансивер; долгое нажатие — только карточка."))
 }

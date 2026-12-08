@@ -13,7 +13,7 @@ import ru.r3xed.qsolog.data.Adif
 import ru.r3xed.qsolog.data.Callsign
 import ru.r3xed.qsolog.data.Csv
 import ru.r3xed.qsolog.data.Cty
-import ru.r3xed.qsolog.data.DxClusterClient
+import ru.r3xed.qsolog.data.DxClusterGroup
 import ru.r3xed.qsolog.data.DxLogIndex
 import ru.r3xed.qsolog.data.DxMark
 import ru.r3xed.qsolog.data.DxStatus
@@ -407,15 +407,22 @@ object Cli {
             if (login.isBlank()) err.println(tr("Укажите свой позывной в настройках: с ним входят в кластер"))
             else {
                 val index = DxLogIndex(db().all())
-                val client = DxClusterClient(dx, login, onStatus = { st ->
+                // Several servers at once: the same station on the same frequency from another one within 2 minutes is not printed again.
+                val seen = java.util.concurrent.ConcurrentHashMap<String, Long>()
+                val client = DxClusterGroup(login, onStatus = {}, onEach = { _, st ->
                     val t = when (st) {
                         is DxStatus.Connected -> tr("подключён к %s", st.server)
                         is DxStatus.Connecting -> tr("подключаюсь к %s…", st.server)
                         is DxStatus.Failed -> st.message
-                        DxStatus.Off -> tr("не подключён")
+                        DxStatus.Off -> return@DxClusterGroup
                     }
                     out.println("${stamp()} " + tr("Кластер: %s", t))
                 }, onSpot = { s ->
+                    val key = s.call + "|" + Math.round(s.khz)
+                    val now = System.currentTimeMillis()
+                    val before = seen.put(key, now)
+                    if (before != null && now - before < 120_000L) return@DxClusterGroup
+                    if (seen.size > 5000) seen.entries.removeIf { now - it.value > 120_000L }
                     val mark = when (index.mark(s)) {
                         DxMark.NEW_COUNTRY -> tr("НОВАЯ СТРАНА")
                         DxMark.NEW_REGION -> tr("новая область")
@@ -428,7 +435,7 @@ object Cli {
                     val tail = listOf(mark, s.comment.trim(), "<${s.spotter}>").filter { it.isNotBlank() }.joinToString("  ")
                     out.println("${stamp()} DX ${String.format(java.util.Locale.ROOT, "%9.1f", s.khz)}  ${s.call.padEnd(11)} ${s.mode.padEnd(4)} ${entity.take(20).padEnd(20)} $tail")
                 })
-                client.start()
+                client.start(dx)
                 stops += { client.stop() }
             }
         }

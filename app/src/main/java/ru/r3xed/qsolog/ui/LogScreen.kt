@@ -388,9 +388,26 @@ fun LogScreen(
                     if (vm.logSortSeen != null && vm.logSortSeen != key) listState.scrollToItem(0)
                     vm.logSortSeen = key
                 }
-                // A just-saved contact is shown: with the date sort it is the first row.
+                // A just-saved contact is shown wherever the sort puts it (the oldest first: at the bottom); waits for its row.
                 LaunchedEffect(vm.newSavedTick) {
-                    if (vm.newSavedTick > vm.logSavedTickSeen) { vm.logSavedTickSeen = vm.newSavedTick; listState.animateScrollToItem(0) }
+                    if (vm.newSavedTick > vm.logSavedTickSeen) { vm.logSavedTickSeen = vm.newSavedTick; vm.logSavedPending = vm.newSavedId ?: -1L }
+                }
+                LaunchedEffect(vm.logSavedPending, groups) {
+                    val id = vm.logSavedPending ?: return@LaunchedEffect
+                    var i = 0
+                    var at = -1
+                    for (g in groups) {
+                        if (g.title != null) i++
+                        val k = g.items.indexOfFirst { it.id == id }
+                        if (k >= 0) { at = i + k; break }
+                        i += g.items.size
+                    }
+                    if (id == -1L) at = 0
+                    if (at < 0) return@LaunchedEffect
+                    vm.logSavedPending = null
+                    val info = listState.layoutInfo
+                    val seen = info.visibleItemsInfo.any { it.index == at && it.offset >= 0 && it.offset + it.size <= info.viewportEndOffset }
+                    if (!seen) listState.animateScrollToItem((at - 1).coerceAtLeast(0))
                 }
                 // The keyboard's cursor: the list knows the order of the rows, and keeps the outlined one in view.
                 LaunchedEffect(groups) { vm.logOrder = groups.flatMap { g -> g.items.map { it.id } } }

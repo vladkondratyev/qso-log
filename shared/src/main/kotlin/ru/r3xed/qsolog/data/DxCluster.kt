@@ -23,7 +23,10 @@ enum class DxMark { NEW_COUNTRY, NEW_REGION, NEW_BAND, NEW_MODE, WORKED, NONE }
 
 /** The DX cluster settings: the same keys (dxc_*) on the phone and the computer. */
 data class DxClusterConfig(
-    /** host:port of a DXSpider, AR-Cluster or CC Cluster node, or of the Reverse Beacon Network. */
+    /**
+     * host:port of a DXSpider, AR-Cluster or CC Cluster node, or of the Reverse Beacon Network: the main one — commands
+     * and one's own spots go there.
+     */
     val server: String = DxCluster.SERVERS.first().first,
     /** The callsign to log in with; empty — the station's own. */
     val login: String = "",
@@ -31,22 +34,75 @@ data class DxClusterConfig(
     val tune: Boolean = true,
     /** Spots older than this leave the list, minutes ([KEEP_RANGE]: any the user types, up to a week). */
     val keepMinutes: Int = 30,
+    /** Servers connected at the same time as [server]: an ordinary node and one's own CW Skimmer (wish 08.12.2026). */
+    val extra: List<String> = emptyList(),
+    /** One's own addresses, kept in the list of servers beside [DxCluster.SERVERS]: host:port to what it is (may be empty). */
+    val custom: List<Pair<String, String>> = emptyList(),
+    /** The newest spots stay in sight: the list goes back to the top when one comes (off — it stays where it was scrolled). */
+    val follow: Boolean = true,
 ) {
     val host: String get() = server.substringBeforeLast(':').trim()
     val port: Int get() = server.substringAfterLast(':', "").trim().toIntOrNull()?.takeIf { it in 1..65535 } ?: 23
 
+    /** Every server to connect to, the main one first. */
+    val servers: List<String> get() = (listOf(server) + extra).map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+
+    /** The list in the settings: the offered nodes, then one's own. */
+    val known: List<Pair<String, String>> get() = DxCluster.SERVERS + custom.filter { (a, _) -> DxCluster.SERVERS.none { it.first == a } }
+
+    /** [address] connected or not; the main one off — the next one on becomes the main. At least one stays on. */
+    fun switch(address: String, on: Boolean): DxClusterConfig {
+        val now = servers
+        return if (on) {
+            if (address in now) this else copy(extra = (extra + address).distinct())
+        } else {
+            val rest = now - address
+            if (rest.isEmpty()) this else copy(server = rest.first(), extra = rest.drop(1))
+        }
+    }
+
+    /** [address] becomes the main server (commands and one's own spots), the old main stays connected. */
+    fun makeMain(address: String): DxClusterConfig {
+        val all = listOf(address) + servers.filter { it != address }
+        return copy(server = all.first(), extra = all.drop(1))
+    }
+
+    /** One's own address added to the list and connected; a name helps to tell it (e.g. "CW Skimmer"). */
+    fun addCustom(address: String, name: String): DxClusterConfig {
+        val a = DxCluster.address(address) ?: return this
+        val list = custom.filter { it.first != a } + (a to name.trim())
+        return copy(custom = if (DxCluster.SERVERS.any { it.first == a }) custom else list).switch(a, true)
+    }
+
+    /** One's own address out of the list, disconnected too (unless it is the only one left). */
+    fun removeCustom(address: String): DxClusterConfig = copy(custom = custom.filter { it.first != address }).switch(address, false)
+
     fun toMap(): Map<String, String> = mapOf(
         "dxc_server" to server, "dxc_login" to login, "dxc_tune" to tune.toString(), "dxc_keep" to keepMinutes.toString(),
+        "dxc_extra" to extra.joinToString(" "),
+        "dxc_custom" to custom.joinToString(";") { (a, n) -> a + "|" + n.replace(';', ',').replace('|', '/') },
+        "dxc_follow" to follow.toString(),
     )
 
     companion object {
         fun fromMap(m: Map<String, String?>): DxClusterConfig {
             val d = DxClusterConfig()
+            val server = m["dxc_server"]?.trim()?.ifBlank { null } ?: d.server
+            val custom = m["dxc_custom"].orEmpty().split(';').mapNotNull { e ->
+                val a = DxCluster.address(e.substringBefore('|')) ?: return@mapNotNull null
+                a to e.substringAfter('|', "").trim()
+            }.distinctBy { it.first }
+            // The address typed in "Свой сервер" before 3.4 (08.12): kept in the list as one's own.
+            val known = DxCluster.SERVERS.map { it.first } + custom.map { it.first }
+            val own = if (server !in known) listOf(server to "") else emptyList()
             return DxClusterConfig(
-                server = m["dxc_server"]?.trim()?.ifBlank { null } ?: d.server,
+                server = server,
                 login = m["dxc_login"]?.trim()?.uppercase() ?: d.login,
                 tune = m["dxc_tune"]?.toBooleanStrictOrNull() ?: d.tune,
                 keepMinutes = m["dxc_keep"]?.toIntOrNull()?.takeIf { it in KEEP_RANGE } ?: d.keepMinutes,
+                extra = m["dxc_extra"].orEmpty().split(' ', ';', ',').mapNotNull { DxCluster.address(it) }.filter { it != server }.distinct(),
+                custom = custom + own,
+                follow = m["dxc_follow"]?.toBooleanStrictOrNull() ?: d.follow,
             )
         }
 
@@ -73,6 +129,28 @@ object DxCluster {
         "dxc.nc7j.com:7373" to "NC7J, AR-Cluster (США)",
         "telnet.reversebeacon.net:7000" to "Reverse Beacon Network (скиммеры CW и RTTY)",
     )
+
+    /** "host:port" as typed ("127.0.0.1:7300", " Skimmer.local : 7300 "); no port — telnet's 23; null — not an address. */
+    fun address(typed: String): String? {
+        val t = typed.trim().replace(" ", "")
+        if (t.isEmpty()) return null
+        val host = if (':' in t) t.substringBeforeLast(':') else t
+        val port = if (':' in t) t.substringAfterLast(':').toIntOrNull()?.takeIf { it in 1..65535 } ?: return null else 23
+        if (host.isEmpty() || !host.all { it.isLetterOrDigit() || it in ".-_[]:" }) return null
+        return "$host:$port"
+    }
+
+    /**
+     * The status of several servers at once: connected — those that are (their names joined), otherwise the main one's
+     * (the first of [servers]) or the first that is not off.
+     */
+    fun combine(servers: List<String>, each: Map<String, DxStatus>): DxStatus {
+        val on = servers.filter { each[it] is DxStatus.Connected }
+        if (on.isNotEmpty()) return DxStatus.Connected(on.joinToString(" + "))
+        val main = servers.firstOrNull()?.let { each[it] }
+        if (main != null && main != DxStatus.Off) return main
+        return servers.mapNotNull { each[it] }.firstOrNull { it != DxStatus.Off } ?: DxStatus.Off
+    }
 
     // "DX de ND4X:      18100.0  6W1SU        FT8 -12 dB                     2058Z" (RBN: "DX de DL8LAS-#: …", a locator may follow the time)
     private val LIVE = Regex("""^DX de ([A-Z0-9/#\-]+):?\s+(\d+(?:\.\d+)?)\s+([A-Z0-9/]+)\s*(.*?)\s*(\d{4})Z(?:\s+\S+)?\s*$""", RegexOption.IGNORE_CASE)
@@ -344,5 +422,68 @@ class DxClusterClient(
         is java.net.SocketTimeoutException -> tr("Сервер %s не отвечает", name)
         is java.net.ConnectException -> tr("Сервер %s не принимает подключение", name)
         else -> tr("Связь с %s прервалась: %s", name, e.message ?: e.javaClass.simpleName)
+    }
+}
+
+/**
+ * Connections to every server of [DxClusterConfig.servers] at once (wish 08.12.2026: an ordinary node and one's own
+ * CW Skimmer): the spots of all go to [onSpot] ([DxCluster.merge] makes one of the same station on the same frequency),
+ * [onStatus] gets the status of them all ([DxCluster.combine]), [onEach] — of each one. The lines of a server other than
+ * the main one come to [onLine] with its address in brackets.
+ */
+class DxClusterGroup(
+    private val login: String,
+    private val onStatus: (DxStatus) -> Unit,
+    private val onSpot: (DxSpot) -> Unit,
+    private val onLine: (String) -> Unit = {},
+    private val onEach: (String, DxStatus) -> Unit = { _, _ -> },
+    private val retryMs: Long = 15_000,
+) {
+    private val clients = java.util.concurrent.ConcurrentHashMap<String, DxClusterClient>()
+    private val statuses = java.util.concurrent.ConcurrentHashMap<String, DxStatus>()
+    @Volatile private var order: List<String> = emptyList()
+    @Volatile private var running = false
+
+    /** Connects to the servers of [config] and lets go of those no longer in it; may be called again with new settings. */
+    @Synchronized
+    fun start(config: DxClusterConfig) {
+        running = true
+        order = config.servers
+        (clients.keys - order.toSet()).forEach { a -> clients.remove(a)?.stop(); statuses.remove(a) }
+        for (a in order) if (!clients.containsKey(a)) {
+            val c = DxClusterClient(
+                config.copy(server = a, extra = emptyList()), login,
+                onStatus = { st -> if (running && clients[a] != null) { statuses[a] = st; onEach(a, st); report() } },
+                onSpot = { if (running) onSpot(it) },
+                onLine = { l -> if (running) onLine(if (a == order.firstOrNull() || order.size < 2) l else "[$a] $l") },
+                retryMs = retryMs,
+            )
+            clients[a] = c
+            c.start()
+        }
+        report()
+    }
+
+    @Synchronized
+    fun stop() {
+        running = false
+        clients.values.forEach { it.stop() }
+        clients.clear()
+        statuses.clear()
+        onStatus(DxStatus.Off)
+    }
+
+    /** Each server's status, the main one first. */
+    fun each(): List<Pair<String, DxStatus>> = order.map { it to (statuses[it] ?: DxStatus.Off) }
+
+    /** A command or one's own spot: to the main server, or (it not connected) to the first one connected. */
+    fun send(line: String): Boolean {
+        val list = order
+        val to = list.firstOrNull { statuses[it] is DxStatus.Connected } ?: list.firstOrNull()
+        return to?.let { clients[it]?.send(line) } ?: false
+    }
+
+    private fun report() {
+        if (running) onStatus(DxCluster.combine(order, statuses))
     }
 }

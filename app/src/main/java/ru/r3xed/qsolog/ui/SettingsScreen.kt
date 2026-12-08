@@ -345,7 +345,8 @@ fun SettingsScreen(
                         }
                         Note(tr("«Как в системе» переключается вместе с тёмной темой Android."))
                         if (vm.themeMode == ThemeMode.CUSTOM) CustomThemeEditor(vm.customTheme, vm::changeCustomTheme)
-                        FocusRingSwitch(vm.focusRing, vm::changeFocusRing)
+                        ContrastSwitch(vm.highContrast, vm::changeHighContrast)
+                        if (!vm.highContrast) FocusRingSwitch(vm.focusRing, vm::changeFocusRing)
                         Text(tr("Масштаб интерфейса"), style = MaterialTheme.typography.titleSmall)
                         ScalePicker(vm.uiScale, vm::changeUiScale)
                         Note(tr("От 50% до 150% с шагом 10%: меньше 100% — компактный вид (кнопки, поля и отступы меньше, текст уменьшается мягче, при 50–60% карточка связи раскладывается в две колонки), больше 100% — всё крупнее. С клавиатуры: Ctrl + и Ctrl − (Ctrl 0 — 100%)."))

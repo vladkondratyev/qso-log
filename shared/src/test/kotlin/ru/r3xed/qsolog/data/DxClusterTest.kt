@@ -144,4 +144,62 @@ class DxClusterTest {
             node.interrupt()
         }
     }
+
+    @Test
+    fun severalServersAndOwnAddresses() {
+        // Wish 08.12.2026: an ordinary node and one's own CW Skimmer at once; own addresses stay in the list.
+        val c = DxClusterConfig().addCustom(" 127.0.0.1 : 7300 ", "CW Skimmer")
+        assertEquals(listOf(DxCluster.SERVERS[0].first, "127.0.0.1:7300"), c.servers)
+        assertEquals("127.0.0.1:7300" to "CW Skimmer", c.known.last())
+        assertEquals(c, DxClusterConfig.fromMap(c.toMap()))
+        // The main one off: the skimmer becomes the main; the last one stays on.
+        val sk = c.switch(DxCluster.SERVERS[0].first, false)
+        assertEquals(listOf("127.0.0.1:7300"), sk.servers)
+        assertEquals(sk, sk.switch("127.0.0.1:7300", false))
+        assertEquals(listOf(DxCluster.SERVERS[1].first, DxCluster.SERVERS[0].first, "127.0.0.1:7300"), c.switch(DxCluster.SERVERS[1].first, true).makeMain(DxCluster.SERVERS[1].first).servers)
+        // Out of the list — disconnected too.
+        assertEquals(listOf(DxCluster.SERVERS[0].first), c.removeCustom("127.0.0.1:7300").servers)
+        assertTrue(c.removeCustom("127.0.0.1:7300").custom.isEmpty())
+        // "Свой сервер" typed before: kept in the list as one's own.
+        val old = DxClusterConfig.fromMap(mapOf("dxc_server" to "skimmer.local:7300"))
+        assertEquals("skimmer.local:7300" to "", old.custom.single())
+        assertEquals(null, DxCluster.address("host:99999"))
+        assertEquals("node.example:23", DxCluster.address("node.example"))
+    }
+
+    @Test
+    fun aGroupReadsSpotsFromEveryServer() {
+        fun node(greet: String, prompt: String, spot: String): java.net.ServerSocket {
+            val server = java.net.ServerSocket(0)
+            Thread {
+                server.accept().use { c ->
+                    val inp = c.getInputStream().bufferedReader(Charsets.ISO_8859_1)
+                    val out = c.getOutputStream()
+                    fun w(t: String) { out.write(t.toByteArray(Charsets.ISO_8859_1)); out.flush() }
+                    w(greet)
+                    inp.readLine()
+                    w(prompt)
+                    w(spot)
+                    while (inp.readLine() != null) Unit
+                }
+            }.apply { isDaemon = true; start() }
+            return server
+        }
+        val a = node("login: ", "UA3DEMO de DB0DEMO 30-Oct-2026 2101Z dxspider >\r\n", "DX de ND4X:      18100.0  JA1DEMO      FT8 -12 dB                     2058Z\r\n")
+        val b = node("Please enter your callsign: ", "Hello UA3DEMO\r\n", "DX de UA3DEMO-#: 14025.0  R9DEMO       CW 22 dB 28 WPM CQ             2059Z\r\n")
+        val spots = java.util.concurrent.LinkedBlockingQueue<DxSpot>()
+        var last: DxStatus = DxStatus.Off
+        val g = DxClusterGroup("UA3DEMO", { last = it }, { spots.put(it) })
+        g.start(DxClusterConfig(server = "127.0.0.1:${a.localPort}", extra = listOf("127.0.0.1:${b.localPort}")))
+        try {
+            val got = setOf(spots.poll(5, java.util.concurrent.TimeUnit.SECONDS)?.call, spots.poll(5, java.util.concurrent.TimeUnit.SECONDS)?.call)
+            assertEquals(setOf("JA1DEMO", "R9DEMO"), got)
+            Thread.sleep(200)
+            assertTrue((last as? DxStatus.Connected)?.server?.contains(" + ") == true, last.toString())
+            assertEquals(2, g.each().count { it.second is DxStatus.Connected })
+        } finally {
+            g.stop()
+            a.close(); b.close()
+        }
+    }
 }

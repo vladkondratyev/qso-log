@@ -147,6 +147,24 @@ private fun rgbToHsv(c: Color, out: FloatArray) {
     out[2] = max
 }
 
+/** "Максимальный контраст": the switch and what it does (wish 08.12.2026). */
+@Composable
+fun ContrastSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).selectable(on, role = Role.Switch) { onChange(!on) }.padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(tr("Максимальный контраст"), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                tr("Чистый чёрный текст на белом (в тёмной теме — белый на чёрном), без серых подписей, чёткие рамки полей и линии, насыщенные цвета отметок. Поле с курсором обводится рамкой. Работает поверх светлой, тёмной или своей темы."),
+                style = MaterialTheme.typography.bodySmall, color = LocalExtra.current.muted,
+            )
+        }
+        Switch(checked = on, onCheckedChange = null)
+    }
+}
+
 /** "Контрастная обводка активного поля": the switch and what it does. */
 @Composable
 fun FocusRingSwitch(on: Boolean, onChange: (Boolean) -> Unit) {

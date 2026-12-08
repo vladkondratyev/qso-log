@@ -330,7 +330,8 @@ fun SettingsPane(
                         }
                         Note(tr("«Как в системе» переключается вместе с тёмной темой системы (в macOS и Windows; в Linux — светлая)."))
                         if (vm.themeMode == ThemeMode.CUSTOM) CustomThemeEditor(vm.customTheme, vm::changeCustomTheme)
-                        FocusRingSwitch(vm.focusRing, vm::changeFocusRing)
+                        ContrastSwitch(vm.highContrast, vm::changeHighContrast)
+                        if (!vm.highContrast) FocusRingSwitch(vm.focusRing, vm::changeFocusRing)
                         SwitchRow(tr("Журнал таблицей"), vm.tableMode) { vm.toggleTableMode() }
                         Note(tr("Вся история QSO — компактной таблицей на всё окно, как в классических логгерах: колонки выбираются кнопкой «Колонки», щелчок по заголовку сортирует, над таблицей — поиск, фильтры и группировка. Новое QSO открывается компактной карточкой поверх таблицы. Включается и в меню «Вид»."))
                         Text(tr("Масштаб интерфейса"), style = MaterialTheme.typography.titleSmall)

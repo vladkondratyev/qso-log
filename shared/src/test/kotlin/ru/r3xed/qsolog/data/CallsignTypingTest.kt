@@ -25,4 +25,15 @@ class CallsignTypingTest {
             for (i in 1..s.length) s.substring(0, i).let { Cty.lookup(it); Callsign.home(it); RussianRegions.of(it) }
         }
     }
+
+    @Test
+    fun russianLayoutTypesLatin() {
+        // UA3DEMO/P typed on the Russian layout: ГФ3ВУЬЩ.З
+        assertEquals("UA3DEMO/P", Callsign.typed("гф3вуьщ.з"))
+        assertEquals("UA3DEMO", Callsign.typed("UA3DEMO"))
+        assertEquals("R0DEMO", Callsign.typed("К0ВУЬЩ"))
+        // Ё wipes the callsign: its letter never stays; nothing but Latin letters, digits and "/".
+        assertEquals("UA3", Callsign.typed("UA3Ё ,-"))
+        assertEquals("SO", Callsign.typed("іў"))
+    }
 }

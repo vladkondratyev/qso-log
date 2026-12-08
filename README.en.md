@@ -999,7 +999,11 @@ the device model — no log, callsign or passwords; you send it yourself (a GitH
 All `*DEMO` callsigns in the screenshots are made up.
 
 **Custom theme (since 2.9.3).** "Interface → Theme → Custom": a light or dark base, five main colours and ten more under
-"More"; separately, a **contrast outline of the active input field** in any theme.
+"More"; separately, a **contrast outline of the active input field** in any theme. **«Maximum contrast»** (next to the
+theme choice, on the phone and the computer): pure black on white or white on black, no grey captions, clear borders.
+
+The callsign in the card is always typed in Latin letters: letters of the Russian layout become the Latin ones on the
+same keys (ЙЦУКЕН → QWERTY), no need to switch the layout.
 
 ## On the computer
 
@@ -1013,7 +1017,10 @@ The «View» menu has **«Separate window: QSO card»** and **«Separate window:
 the cluster on the second monitor while the card stays in place; the log stays in the main window). Each window has its
 own scale: ⌘+ / ⌘− (Ctrl on Windows and Linux) or the wheel with ⌘/Ctrl in that window, or «View → Window scale». There
 is also **«Analog S-meter»** for the transceiver panel. Cluster spots are kept for any time from 1 minute to a week
-(cluster settings, «Own time»). The panel has a 500 Hz step. The CW sidetone has its own volume and pitch in the CW settings, apart from the
+(cluster settings, «Own time»). The cluster connects to **several servers at once** — say, an ordinary node and your
+own CW Skimmer: tick the servers in the cluster settings; your own addresses are added to the list and stay there; the
+spots merge into one list, and «Newest spots always in view» keeps the new ones on top. The log — as a list and as a
+table — shows the contact just saved whatever the sort. The panel has a 500 Hz step. The CW sidetone has its own volume and pitch in the CW settings, apart from the
 system mixer.
 
 <p>

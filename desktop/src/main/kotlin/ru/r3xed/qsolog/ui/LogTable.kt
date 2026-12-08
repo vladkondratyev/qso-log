@@ -161,7 +161,8 @@ enum class TableColumn(private val ru: String, val width: Int, val group: Boolea
     /** The order of the rows by this column (the earlier contact first among equals). */
     val comparator: Comparator<Pair<Qso, Int>>
         get() = when (this) {
-            NO, DATE, TIME -> compareBy { it.first.timeUtc }
+            // Contacts of the same minute in the order they were logged: the one just saved is the last of them.
+            NO, DATE, TIME -> compareBy<Pair<Qso, Int>> { it.first.timeUtc }.thenBy { it.first.id }
             BAND -> compareBy<Pair<Qso, Int>> { bandOrder(it.first.band) }.thenBy { it.first.timeUtc }
             FREQ -> compareBy<Pair<Qso, Int>> { it.first.freqMhz.toDoubleOrNull() ?: Double.MAX_VALUE }.thenBy { it.first.timeUtc }
             DISTANCE -> compareBy<Pair<Qso, Int>> { it.first.distanceKm ?: Double.MAX_VALUE }.thenBy { it.first.timeUtc }
@@ -240,7 +241,7 @@ fun LogTable(state: AppState, shortcut: String, onExportSelected: () -> Unit, mo
         val cols = state.tableColumns
         // Numbers count from the oldest contact of the log, so they stay the same whatever the order.
         val numbered = remember(state.allQsos) {
-            state.allQsos.sortedBy { it.timeUtc }.withIndex().associate { (i, q) -> q.id to i + 1 }
+            state.allQsos.sortedWith(compareBy<Qso> { it.timeUtc }.thenBy { it.id }).withIndex().associate { (i, q) -> q.id to i + 1 }
         }
         val rows = remember(state.qsos, numbered, state.tableSort, state.tableSortDesc) {
             val pairs = state.qsos.map { it to (numbered[it.id] ?: 0) }
@@ -287,7 +288,29 @@ fun LogTable(state: AppState, shortcut: String, onExportSelected: () -> Unit, mo
                     }
                 }
                 val list = rememberLazyListState()
-                LaunchedEffect(state.newSavedTick) { if (state.newSavedTick > 0) list.scrollToItem(0) }
+                // A new order starts from the top, not from wherever the old one was scrolled to (as the list log does).
+                LaunchedEffect(state.tableSort, state.tableSortDesc, state.tableGroup) { list.scrollToItem(0) }
+                // A just-saved contact comes into view wherever the sort and the groups put it (the oldest first: at the
+                // bottom); waits for the row, the table may get it a moment after the save (wish 08.12.2026).
+                var savedPending by remember { mutableStateOf<Long?>(null) }
+                LaunchedEffect(state.newSavedTick) { if (state.newSavedTick > 0) savedPending = state.newSavedId ?: -1L }
+                LaunchedEffect(savedPending, groups) {
+                    val id = savedPending ?: return@LaunchedEffect
+                    var i = 0
+                    var at = -1
+                    for ((title, items) in groups) {
+                        if (title != null) i++
+                        val k = items.indexOfFirst { it.first.id == id }
+                        if (k >= 0) { at = i + k; break }
+                        i += items.size
+                    }
+                    if (id == -1L) at = 0
+                    if (at < 0) return@LaunchedEffect
+                    savedPending = null
+                    val info = list.layoutInfo
+                    val seen = info.visibleItemsInfo.any { it.index == at && it.offset >= 0 && it.offset + it.size <= info.viewportEndOffset }
+                    if (!seen) list.scrollToItem((at - 2).coerceAtLeast(0))
+                }
                 // The cursor's row stays in sight while the arrows move it.
                 LaunchedEffect(state.logCursor) {
                     val id = state.logCursor ?: return@LaunchedEffect

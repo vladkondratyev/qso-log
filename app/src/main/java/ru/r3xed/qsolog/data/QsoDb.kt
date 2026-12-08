@@ -68,7 +68,7 @@ class QsoDb(context: Context) : SQLiteOpenHelper(context, "qsolog.db", null, 5),
     fun all(query: String = ""): List<Qso> {
         // One copy of each repeated text for the whole log (see StringPool): a large log fits the memory.
         val pool = ru.r3xed.qsolog.data.StringPool()
-        val list = readableDatabase.rawQuery("SELECT * FROM qso ORDER BY time_utc DESC", null)
+        val list = readableDatabase.rawQuery("SELECT * FROM qso ORDER BY time_utc DESC, id DESC", null)
             .use { c -> ArrayList<Qso>(c.count.coerceAtLeast(1)).apply { while (c.moveToNext()) add(ru.r3xed.qsolog.data.compactQso(c.toQso(), pool)) } }
         return ru.r3xed.qsolog.data.searchQsos(list, query)
     }
