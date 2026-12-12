@@ -179,6 +179,10 @@ sealed interface Screen {
     data object Awards : Screen
     /** Band conditions from free services, seen from the station's QTH. */
     data object Propagation : Screen
+    /** The sound and CAT of the radio at the computer of the same home network. */
+    data object Remote : Screen
+    /** FT8 and FT4 on the phone itself. */
+    data object Ft8 : Screen
 }
 
 /** A map layer and the service it comes from. */
@@ -485,6 +489,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if ((dxAlerted[key] ?: 0L) > now - c.quietMinutes * 60_000L) return
         dxAlerted[key] = now
         ru.r3xed.qsolog.data.DxNotify.show(getApplication(), ru.r3xed.qsolog.data.DxAlerts.text(s, why), key.hashCode())
+        val text = ru.r3xed.qsolog.data.DxAlerts.text(s, why)
+        viewModelScope.launch(Dispatchers.IO) { ru.r3xed.qsolog.data.AirStore.update(getApplication()) { it.copy(spot = text, spotAt = now) } }
     }
 
     /** The background service holds the app (and the cluster connection) while alerts in the background are on. */
@@ -720,6 +726,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var qsos by mutableStateOf<List<Qso>>(emptyList()); private set
     /** The whole log regardless of the search, for the map. */
     var allQsos by mutableStateOf<List<Qso>>(emptyList()); private set
+
+    /** The districts of the award RDA in the log; counted when the card first needs them, again after the log changes. */
+    val rdaWorked: Set<String> by androidx.compose.runtime.derivedStateOf { ru.r3xed.qsolog.data.Rda.worked(allQsos) }
     var total by mutableStateOf(0); private set
 
     /** Records picked with a long press in the log; non-empty means the log is in selection mode. */
@@ -956,6 +965,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 }
                 reload()
                 tr("Экспортировано в %s: %s", title, count) + if (p.mark && count > 0) tr(", отметка поставлена") else ""
+            } catch (e: Exception) {
+                tr("Не удалось сохранить файл: %s", e.message)
+            }
+            _messages.send(Message(msg))
+        }
+    }
+
+    /** "Сохранить ADIF для RDA": only the contacts that count for the award, with the districts' present codes. */
+    fun exportRda(uri: Uri) {
+        viewModelScope.launch {
+            val msg = try {
+                val n = withContext(Dispatchers.IO) {
+                    val list = ru.r3xed.qsolog.data.Rda.forExport(db.all())
+                    getApplication<Application>().contentResolver.openOutputStream(uri)!!.use { Adif.export(list, it, Charsets.UTF_8, program = "QSO-LOG", version = BuildConfig.VERSION_NAME) }
+                    list.size
+                }
+                tr("Экспортировано в %s: %s", "ADIF (RDA)", n)
             } catch (e: Exception) {
                 tr("Не удалось сохранить файл: %s", e.message)
             }
@@ -1263,6 +1289,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        ru.r3xed.qsolog.data.RemotePhone.listener = null
+        ru.r3xed.qsolog.data.WatchLink.rig = null
+        ru.r3xed.qsolog.data.WatchLink.band = null
+        if (screen == Screen.Ft8) ft8.stop()
         stopDx()
         stopServer()
         catSession?.stop()
@@ -1286,7 +1316,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val f = logFilter
             qsos = list.filter { (mine == null || it.myCall.equals(mine, ignoreCase = true)) && (!f.active || f.matches(it)) }
             total = all.size
+            airChanged()
         }
+    }
+
+    /** The widget and the watch follow the log (today's contacts) and the conditions the app has. */
+    private fun airChanged() {
+        val app = getApplication<Application>()
+        val day = System.currentTimeMillis() / 86_400_000L * 86_400_000L
+        val n = allQsos.count { it.timeUtc >= day }
+        viewModelScope.launch(Dispatchers.IO) { ru.r3xed.qsolog.data.AirStore.update(app) { it.copy(today = n) } }
     }
 
     fun search(q: String) {
@@ -3135,7 +3174,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val idx = dxAlertIndex?.takeIf { it.first === allQsos }?.second ?: ru.r3xed.qsolog.data.DxLogIndex(allQsos).also { dxAlertIndex = allQsos to it }
         return when (idx.mark(s)) {
             ru.r3xed.qsolog.data.DxMark.NEW_COUNTRY -> 0xFFE53935L
-            ru.r3xed.qsolog.data.DxMark.NEW_REGION, ru.r3xed.qsolog.data.DxMark.NEW_BAND -> 0xFFFB8C00L
+            ru.r3xed.qsolog.data.DxMark.NEW_REGION, ru.r3xed.qsolog.data.DxMark.NEW_RDA, ru.r3xed.qsolog.data.DxMark.NEW_BAND -> 0xFFFB8C00L
             ru.r3xed.qsolog.data.DxMark.NEW_MODE -> 0xFFFDD835L
             ru.r3xed.qsolog.data.DxMark.WORKED -> 0xFF9E9E9EL
             ru.r3xed.qsolog.data.DxMark.NONE -> 0xFF42A5F5L
@@ -3369,7 +3408,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val c = catConfig
         // The server goes with CAT: on when both are, off when CAT is switched off.
         if ((rigServer != null) != (c.enabled && c.serve)) restartServer()
-        if (!c.enabled) return
+        if (!c.enabled || ru.r3xed.qsolog.data.RemotePhone.active) return
         lateinit var session: CatSession
         session = CatSession(c, { catAndroid.open(c) }, { st -> mainHandler.post { if (catSession === session) onCat(st) } },
             openAt = if (c.serial) ({ b -> catAndroid.open(c, b) }) else null,
@@ -3399,6 +3438,109 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         )
         rigServer = srv
         srv.start()
+    }
+
+    // ---------- FT8 and FT4 on the phone itself ----------
+
+    val ft8 by lazy { ru.r3xed.qsolog.ft8.Ft8Model(this, getApplication()) }
+    internal fun prefText(key: String) = prefs.text(key)
+    internal fun putPrefText(key: String, v: String) = prefs.putText(key, v)
+
+    /** Only the transceiver at this phone is keyed, never the one of the remote station. */
+    internal fun ft8Ptt(on: Boolean) { catSession?.send(CatCommand.Ptt(on)) }
+
+    private fun ft8Dial(): Long? = catRig?.freqHz
+
+    internal fun ft8Mark(d: ru.r3xed.qsolog.ft8.Ft8Decode, ft4: Boolean): ru.r3xed.qsolog.data.DxMark {
+        if (d.msg.from.isEmpty()) return ru.r3xed.qsolog.data.DxMark.NONE
+        val idx = dxAlertIndex?.takeIf { it.first === allQsos }?.second ?: ru.r3xed.qsolog.data.DxLogIndex(allQsos).also { dxAlertIndex = allQsos to it }
+        val khz = (ft8Dial() ?: return ru.r3xed.qsolog.data.DxMark.NONE) / 1000.0
+        return idx.mark(DxSpot(call = d.msg.from, khz = khz, spotter = "", comment = if (ft4) "FT4" else "FT8", timeUtc = d.slotMs))
+    }
+
+    fun ft8Bands(ft4: Boolean): List<Pair<String, Long>> = BANDS.filter { it in enabledBands }.mapNotNull { b -> BandPlan.freq(b, if (ft4) "FT4" else "FT8")?.let { b to it } }
+
+    fun ft8Tune(hz: Long, ft4: Boolean) { rigTune(hz); CatModes.toRadio(if (ft4) "FT4" else "FT8", hz)?.let(::rigSend) }
+
+    /** A station of the list into a new card. */
+    fun ft8Card(d: ru.r3xed.qsolog.ft8.Ft8Decode, ft4: Boolean) {
+        val mode = if (ft4) "FT4" else "FT8"
+        newQso()
+        editReturn = Screen.Ft8
+        ft8Dial()?.let { setFreq(CatFormat.mhz(it)) }
+        if (form.mode != mode) form = withMode(form, mode)
+        form = form.copy(rstSent = ru.r3xed.qsolog.ft8.Ft8.report(d.snr))
+        setCall(d.msg.from)
+    }
+
+    /** A contact made here goes into the log like one from WSJT-X. */
+    internal fun logFt8(c: ru.r3xed.qsolog.ft8.Ft8Sequence.Contact, ft4: Boolean, hz: Int) {
+        val f = ft8Dial()?.plus(hz)
+        val q = Qso(call = c.call, timeUtc = c.startMs, band = f?.let { bandForFreq(it / 1e6) }.orEmpty(), mode = if (ft4) "FT4" else "FT8", freqMhz = f?.let(CatFormat::mhz).orEmpty(),
+            rstSent = c.rstSent, rstRcvd = c.rstRcvd, locator = c.grid)
+        viewModelScope.launch { logDigi(listOf(q), if (ft4) "FT4" else "FT8") }
+    }
+
+    // ---------- the remote station: the radio at the computer of the same network ----------
+
+    var remoteStatus by mutableStateOf(ru.r3xed.qsolog.data.RemotePhone.status); private set
+    var remoteAddress by mutableStateOf(prefs.text("remote_address")); private set
+    var remoteCode by mutableStateOf(prefs.text("remote_code")); private set
+    var remoteGain by mutableStateOf(prefs.text("remote_gain").toFloatOrNull() ?: 1f); private set
+    var remoteMuted by mutableStateOf(false); private set
+
+    init {
+        ru.r3xed.qsolog.data.RemotePhone.listener = { st -> mainHandler.post { onRemote(st) } }
+        // The app's screen was closed while the sound went on: what is heard is shown again.
+        if (ru.r3xed.qsolog.data.RemotePhone.active) mainHandler.post { onRemote(ru.r3xed.qsolog.data.RemotePhone.status) }
+    }
+
+    init {
+        ru.r3xed.qsolog.data.WatchLink.rig = { catRig?.let { r -> listOf(r.freqHz ?: "", r.radioMode.orEmpty(), r.sDb ?: "", r.tx == true).joinToString("|") }.orEmpty() }
+        ru.r3xed.qsolog.data.WatchLink.band = { by -> mainHandler.post { watchBand(by) } }
+    }
+
+    /** The next or the previous of the bands switched on in the settings. */
+    private fun watchBand(by: Int) {
+        val now = catRig?.freqHz?.let { bandForFreq(it / 1e6) } ?: return
+        val all = BANDS.filter { it in enabledBands || it == now }
+        all.getOrNull(all.indexOf(now) + by)?.let(::rigBand)
+    }
+
+    fun changeRemote(address: String, code: String) {
+        remoteAddress = address; remoteCode = code
+        prefs.putText("remote_address", address); prefs.putText("remote_code", code)
+    }
+
+    fun startRemote() {
+        // One radio at a time: the phone's own CAT gives way, and comes back after.
+        catSession?.stop()
+        catSession = null
+        catStatus = CatStatus.Off
+        ru.r3xed.qsolog.data.RemotePhone.start(getApplication(), remoteAddress, remoteCode, remoteGain, remoteMuted)
+    }
+
+    fun stopRemote() = ru.r3xed.qsolog.data.RemotePhone.stop(getApplication())
+
+    fun changeRemoteSound(gain: Float, muted: Boolean) {
+        remoteGain = gain; remoteMuted = muted
+        prefs.putText("remote_gain", gain.toString())
+        ru.r3xed.qsolog.data.RemotePhone.volume(gain, muted)
+    }
+
+    private fun onRemote(st: ru.r3xed.qsolog.remote.RemoteStatus) {
+        val before = remoteStatus
+        remoteStatus = st
+        when (st) {
+            is ru.r3xed.qsolog.remote.RemoteStatus.On -> onCat(CatStatus.Connected(st.station, st.rig, silent = st.rig == null))
+            is ru.r3xed.qsolog.remote.RemoteStatus.Connecting -> catStatus = CatStatus.Connecting(remoteAddress)
+            else -> if (before !is ru.r3xed.qsolog.remote.RemoteStatus.Off) restartCat()
+        }
+    }
+
+    /** A command to the radio, wherever it is: at this phone or at the computer. */
+    private fun toRig(c: CatCommand) {
+        if (ru.r3xed.qsolog.data.RemotePhone.active) ru.r3xed.qsolog.data.RemotePhone.send(c) else catSession?.send(c)
     }
 
     fun stopServer() {
@@ -3533,12 +3675,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun rigTune(hz: Long) {
         if (hz <= 0) return
-        catSession?.send(CatCommand.Freq(hz))
+        toRig(CatCommand.Freq(hz))
         rigHoldUntil = System.currentTimeMillis() + RIG_HOLD_MS
     }
 
     private fun rigSend(m: ru.r3xed.qsolog.cat.RadioMode) {
-        catSession?.send(CatCommand.Mode(m))
+        toRig(CatCommand.Mode(m))
         rigHoldUntil = System.currentTimeMillis() + RIG_HOLD_MS
     }
 

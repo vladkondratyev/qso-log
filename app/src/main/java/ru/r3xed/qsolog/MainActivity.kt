@@ -276,13 +276,27 @@ class MainActivity : ComponentActivity() {
     /** A DX cluster notification opens the cluster's list. */
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
-        if (intent.getStringExtra("open") == "dx") vm.openDxCluster()
+        openFrom(intent)
+    }
+
+    /** From a notification, the widget or the launcher icon's shortcuts. A card in work is never closed by them. */
+    private fun openFrom(intent: android.content.Intent?) {
+        val what = intent?.getStringExtra("open") ?: return
+        intent.removeExtra("open")
+        if (what == "dx") return vm.openDxCluster()
+        if (vm.screen == Screen.Edit || vm.screen == Screen.Contest) return
+        when (what) {
+            "remote" -> vm.screen = Screen.Remote
+            "new" -> { vm.screen = Screen.Log; vm.addQso() }
+            "search" -> { vm.screen = Screen.Log; vm.requestSearchFocus() }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         CrashLog.install(this)
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null && intent?.getStringExtra("open") == "dx") vm.openDxCluster()
+        if (savedInstanceState == null) openFrom(intent)
+        Shortcuts.publish(this)
         // Once per run of the app: not after a turn of the screen or a return from another app.
         if (savedInstanceState == null && !vm.startAppsDone) {
             vm.startAppsDone = true
@@ -439,6 +453,8 @@ class MainActivity : ComponentActivity() {
                                         Screen.DxCluster -> ru.r3xed.qsolog.ui.DxClusterScreen(vm)
                                         Screen.Awards -> ru.r3xed.qsolog.ui.AwardsScreen(vm)
                                     Screen.Propagation -> ru.r3xed.qsolog.ui.PropagationScreen(vm)
+                                    Screen.Remote -> ru.r3xed.qsolog.ui.RemoteScreen(vm)
+                                    Screen.Ft8 -> ru.r3xed.qsolog.ui.Ft8Screen(vm)
                                         Screen.Settings -> SettingsScreen(
                                             vm,
                                             onImportCsv = { import.launch(arrayOf("text/*", "application/csv", "application/vnd.ms-excel", "application/octet-stream")) },

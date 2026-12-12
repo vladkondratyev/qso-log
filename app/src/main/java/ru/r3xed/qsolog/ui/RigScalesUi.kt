@@ -1,6 +1,8 @@
 package ru.r3xed.qsolog.ui
 
 import androidx.compose.ui.draw.alpha
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -23,7 +25,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -92,6 +96,44 @@ fun RigMeters(s: RigState, modifier: Modifier = Modifier) {
                 "S", RigMeterScale.sPosition(db), CatFormat.sMeter(db), warnFrom = 0.6f,
                 labels = RigMeterScale.S_LABELS.map { (v, l) -> RigMeterScale.sPosition(v) to l },
             )
+        }
+    }
+}
+
+/** True when the radio reports something [SMeterSlider] can show. */
+fun hasMeter(s: RigState?): Boolean = s != null && (if (s.tx == true) s.powerPct != null else s.sDb != null)
+
+/**
+ * The S-meter of the QSO card: a low scale 1…9, +20…+60 with a running needle, beside the reading in figures. On
+ * transmit the same scale shows the output power. The needle rises fast and falls slowly, as on a radio.
+ */
+@Composable
+fun SMeterSlider(s: RigState, modifier: Modifier = Modifier) {
+    val x = LocalExtra.current
+    val tx = s.tx == true
+    val target = (if (tx) (s.powerPct ?: 0) / 100f else RigMeterScale.sPosition(s.sDb ?: 0)).coerceIn(0f, 1f)
+    val needle = remember { Animatable(target) }
+    LaunchedEffect(target) { needle.animateTo(target, tween(if (target > needle.value) 80 else 600, easing = LinearEasing)) }
+    val ink = MaterialTheme.colorScheme.onBackground
+    val labels = if (tx) listOf(0f to "0", 0.25f to "25", 0.5f to "50", 0.75f to "75", 1f to "100%")
+    else RigMeterScale.S_LABELS.map { (v, l) -> RigMeterScale.sPosition(v) to l }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Text(if (tx) "Po" else "S", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = x.muted, modifier = Modifier.padding(end = 6.dp))
+        Column(Modifier.weight(1f)) {
+            ScaleLabels(labels, 10)
+            Canvas(Modifier.fillMaxWidth().height(14.dp)) {
+                val top = size.height * 0.22f
+                val h = size.height * 0.56f
+                val hot = size.width * (if (tx) 1f else RigMeterScale.sPosition(54))
+                val at = size.width * needle.value
+                drawRect(METER_OK.copy(alpha = 0.28f), Offset(0f, top), Size(hot, h))
+                if (hot < size.width) drawRect(METER_HOT.copy(alpha = 0.28f), Offset(hot, top), Size(size.width - hot, h))
+                drawRect(METER_OK, Offset(0f, top), Size(minOf(at, hot), h))
+                if (at > hot) drawRect(METER_HOT, Offset(hot, top), Size(at - hot, h))
+                labels.forEach { (p, _) -> drawRect(x.muted, Offset((size.width * p - 0.5f).coerceIn(0f, size.width - 1f), 0f), Size(1f, top)) }
+                val w = 3.dp.toPx()
+                drawRoundRect(ink, Offset((at - w / 2).coerceIn(0f, size.width - w), 0f), Size(w, size.height), CornerRadius(w / 2))
+            }
         }
     }
 }

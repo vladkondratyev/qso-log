@@ -39,7 +39,8 @@ object UpdateChecker {
             var apk: String? = null
             if (assets != null) for (i in 0 until assets.length()) {
                 val a = assets.getJSONObject(i)
-                if (a.optString("name").endsWith(".apk", ignoreCase = true)) apk = a.optString("browser_download_url")
+                // The phone's own file: never another APK (the watch's) that may lie beside it.
+                if (Regex("QSO-LOG-[\\d.]+\\.apk", RegexOption.IGNORE_CASE).matches(a.optString("name"))) apk = a.optString("browser_download_url")
             }
             return Release(
                 version = json.optString("tag_name").removePrefix("v"),

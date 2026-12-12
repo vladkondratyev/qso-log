@@ -15,8 +15,8 @@ enum class Award(val total: Int?) {
     WAS(50),
     /** Regions of Russia by the callsign's letter after the digit (Р-100-О style). */
     REGIONS(RussianRegions.ALL.size),
-    /** Russian District Award: the contact's district (CNTY "KG-15"). */
-    RDA(null);
+    /** Russian Districts Award: the contact's district (CNTY "KG-15"), see [Rda]. */
+    RDA(Rda.ACTIVE.size);
 
     val title: String
         get() = when (this) {
@@ -44,9 +44,11 @@ object Awards {
         "SD", "TN", "TX", "UT", "VA", "VT", "WA", "WI", "WV", "WY",
     )
     private val US = setOf("United States", "Alaska", "Hawaii")
-    private val RDA_RE = Regex("^[A-Z]{2}-\\d{2}$")
 
     fun confirmed(q: Qso) = q.qslRcvd || Lotw.isReceived(q.adif) || Eqsl.isReceived(q.adif)
+
+    /** Confirmed for [award]: RDA takes neither LoTW nor eQSL. */
+    fun confirmed(award: Award, q: Qso) = if (award == Award.RDA) Rda.confirmed(q) else confirmed(q)
 
     /** What [q] counts for [award], or null. */
     fun keyOf(award: Award, q: Qso): String? = when (award) {
@@ -54,7 +56,7 @@ object Awards {
         Award.WAZ -> (q.adif["CQZ"]?.trim()?.toIntOrNull() ?: Cty.lookup(q.call)?.cqZone)?.takeIf { it in 1..40 }?.let { "%02d".format(it) }
         Award.WAS -> q.adif["STATE"]?.trim()?.uppercase()?.takeIf { it in US_STATES && Cty.lookup(q.call)?.entity?.name in US }
         Award.REGIONS -> RussianRegions.of(q.call)?.rda
-        Award.RDA -> q.adif["CNTY"]?.trim()?.uppercase()?.takeIf { RDA_RE.matches(it) }
+        Award.RDA -> Rda.of(q)
     }
 
     /** The name to show for a [key] of [award]: "Калужская область (KG)", "Zone 16", the state code. */
@@ -69,7 +71,7 @@ object Awards {
         Award.WAZ -> (1..40).map { "%02d".format(it) }
         Award.WAS -> US_STATES
         Award.REGIONS -> RussianRegions.ALL.map { it.rda }.distinct()
-        Award.RDA -> emptyList()
+        Award.RDA -> Rda.ACTIVE
     }
 
     fun stat(award: Award, list: List<Qso>, bands: List<String> = BANDS): AwardStat {
@@ -79,7 +81,7 @@ object Awards {
         val bandConfirmed = HashMap<String, HashSet<String>>()
         for (q in list) {
             val k = keyOf(award, q) ?: continue
-            val c = confirmed(q)
+            val c = confirmed(award, q)
             worked += k
             if (c) confirmed += k
             val b = q.band.lowercase()

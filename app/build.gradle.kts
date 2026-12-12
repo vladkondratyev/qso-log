@@ -11,8 +11,10 @@ android {
         applicationId = "ru.r3xed.qsolog"
         minSdk = 26
         targetSdk = 34
-        versionCode = 84
-        versionName = "3.5"
+        versionCode = 85
+        versionName = "3.6"
+        // The FT8 decoder is native: phones, tablets and the emulator.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
 
     buildTypes {
@@ -26,6 +28,8 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+    ndkVersion = "26.3.11579264"
+    externalNativeBuild { cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" } }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -55,4 +59,6 @@ dependencies {
     implementation("androidx.security:security-crypto:1.1.0-alpha06")
     implementation("org.osmdroid:osmdroid-android:6.1.20")
     implementation("com.github.mik3y:usb-serial-for-android:3.8.1")
+    // The watch (module :wear) takes its data from the phone.
+    implementation("com.google.android.gms:play-services-wearable:18.2.0")
 }

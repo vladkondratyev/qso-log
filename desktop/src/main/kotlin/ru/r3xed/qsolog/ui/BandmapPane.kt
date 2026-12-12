@@ -226,7 +226,7 @@ fun BandmapPane(vm: AppState) {
                         val age = ((now - s.timeUtc).toFloat() / keepMs.coerceAtLeast(1)).coerceIn(0f, 1f)
                         val color = when (mark) {
                             DxMark.NEW_COUNTRY -> MaterialTheme.colorScheme.error
-                            DxMark.NEW_REGION, DxMark.NEW_BAND -> Color(0xFFE67E00)
+                            DxMark.NEW_REGION, DxMark.NEW_RDA, DxMark.NEW_BAND -> Color(0xFFE67E00)
                             DxMark.NEW_MODE -> MaterialTheme.colorScheme.primary
                             DxMark.WORKED -> muted
                             DxMark.NONE -> ink
@@ -239,7 +239,7 @@ fun BandmapPane(vm: AppState) {
                         ) {
                             Text(
                                 s.call, color = color, fontFamily = Mono, fontSize = 13.sp, maxLines = 1,
-                                fontWeight = if (mark == DxMark.NEW_COUNTRY || mark == DxMark.NEW_REGION || mark == DxMark.NEW_BAND) FontWeight.Bold else FontWeight.Normal,
+                                fontWeight = if (mark == DxMark.NEW_COUNTRY || mark == DxMark.NEW_REGION || mark == DxMark.NEW_RDA || mark == DxMark.NEW_BAND) FontWeight.Bold else FontWeight.Normal,
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(

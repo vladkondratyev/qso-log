@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -148,11 +149,13 @@ internal fun BlankCard(
                     verticalArrangement = Arrangement.spacedBy(hair()),
                 ) {
                     val all = groupHeight(5, b)
+                    // A new contact: the station's data come from the settings, there is nothing to type in them.
+                    val mine = !vm.form.isNew
                     when {
                         w >= BLANK_WIDE -> Line {
                             Column(Modifier.weight(400f)) { Them(vm, b) { picker = true } }
                             Column(Modifier.weight(350f)) { Contact(vm, focus, b) }
-                            Column(Modifier.weight(264f)) { Mine(vm, b) }
+                            if (mine) Column(Modifier.weight(264f)) { Mine(vm, b) }
                             Worked(vm, b, Modifier.weight(196f).height(all))
                             Route(vm, b, onMap, Modifier.weight(242f).height(all))
                         }
@@ -160,7 +163,7 @@ internal fun BlankCard(
                             Line {
                                 Column(Modifier.weight(39f)) { Them(vm, b) { picker = true } }
                                 Column(Modifier.weight(33f)) { Contact(vm, focus, b) }
-                                Column(Modifier.weight(28f)) { Mine(vm, b) }
+                                if (mine) Column(Modifier.weight(28f)) { Mine(vm, b) }
                             }
                             Line {
                                 Worked(vm, b, Modifier.weight(3f).height(176.dp * b))
@@ -172,11 +175,16 @@ internal fun BlankCard(
                                 Column(Modifier.weight(39f)) { Them(vm, b) { picker = true } }
                                 Column(Modifier.weight(33f)) { Contact(vm, focus, b) }
                             }
-                            Line {
-                                Column(Modifier.weight(37f)) { Mine(vm, b) }
-                                Worked(vm, b, Modifier.weight(33f).height(all))
+                            if (mine) {
+                                Line {
+                                    Column(Modifier.weight(37f)) { Mine(vm, b) }
+                                    Worked(vm, b, Modifier.weight(33f).height(all))
+                                }
+                                Line { Route(vm, b, onMap, Modifier.weight(1f).height(180.dp * b)) }
+                            } else Line {
+                                Worked(vm, b, Modifier.weight(33f).height(180.dp * b))
+                                Route(vm, b, onMap, Modifier.weight(37f).height(180.dp * b))
                             }
-                            Line { Route(vm, b, onMap, Modifier.weight(1f).height(180.dp * b)) }
                         }
                     }
                     OtherFields(vm, w, b)
@@ -261,6 +269,8 @@ private fun CellFrame(label: String, key: String = "", trailing: (@Composable ()
 private fun Cell(
     label: String, value: String, onChange: (String) -> Unit, modifier: Modifier, mono: Boolean = false, key: String = "",
     big: Boolean = false, tint: Color? = null, singleLine: Boolean = true, trailing: (@Composable () -> Unit)? = null,
+    /** Light grey in the empty field. */
+    hint: String = "",
 ) {
     var focused by remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
@@ -275,7 +285,14 @@ private fun Cell(
             })
             .cell(focused, tint).semantics { contentDescription = label },
         textStyle = valueStyle(mono, big), singleLine = singleLine, cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-        decorationBox = { inner -> CellFrame(label, key, trailing, top = !singleLine) { inner() } },
+        decorationBox = { inner ->
+            CellFrame(label, key, trailing, top = !singleLine) {
+                Box {
+                    if (hint.isNotEmpty() && value.isEmpty()) Text(hint, fontSize = 12.sp, lineHeight = 16.sp, color = LocalExtra.current.muted.copy(alpha = 0.6f), maxLines = if (singleLine) 1 else 2, overflow = TextOverflow.Ellipsis)
+                    inner()
+                }
+            }
+        },
     )
 }
 
@@ -310,8 +327,8 @@ private fun RstCell(label: String, value: String, onChange: (String) -> Unit, mo
 
 /** An extra ADIF field as a cell. */
 @Composable
-private fun RowScope.Adif(vm: AppState, key: String, label: String, b: Float, weight: Float = 1f, mono: Boolean = false, modifier: Modifier = Modifier) =
-    Cell(label, vm.form.adif[key].orEmpty(), { vm.setAdif(key, it) }, modifier.weight(weight).height(CELL * b), mono)
+private fun RowScope.Adif(vm: AppState, key: String, label: String, b: Float, weight: Float = 1f, mono: Boolean = false, modifier: Modifier = Modifier, hint: String = "") =
+    Cell(label, vm.form.adif[key].orEmpty(), { vm.setAdif(key, it) }, modifier.weight(weight).height(CELL * b), mono, hint = hint)
 
 /** A button of the blank that a click presses and Tab passes by: Tab goes from field to field. */
 private fun Modifier.press(label: String? = null, onClick: () -> Unit): Modifier =
@@ -364,7 +381,10 @@ private fun TopLine(vm: AppState, onClose: () -> Unit, onShare: () -> Unit) {
     ) {
         Text(if (f.isNew) tr("Новый QSO") else tr("Запись QSO"), fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         AppDensity { RigBadge(vm) }
-        Spacer(Modifier.weight(1f))
+        // The scale takes what the line has left, up to its own width.
+        Box(Modifier.weight(1f)) {
+            vm.rig?.takeIf(::hasMeter)?.let { rig -> AppDensity(0.85f) { SMeterSlider(rig, Modifier.widthIn(max = 380.dp)) } }
+        }
         val since = vm.cardRecordingSince
         if (since != null) AppDensity(0.8f) { CardRecording(since, onStop = vm::stopCardRecording) }
         else if (f.audio.isNotBlank()) AudioPlayButton(vm.voice.file(f.audio), onDelete = vm::removeAudio, onShare = onShare, modifier = Modifier.height(26.dp), small = true)
@@ -468,6 +488,9 @@ private fun NoteLine(vm: AppState, callError: Boolean, b: Float) {
         Modifier.fillMaxWidth().height(28.dp * b).background(MaterialTheme.colorScheme.background).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+        ru.r3xed.qsolog.data.Rda.note(f.adif["CNTY"], f.band, vm.rdaWorked)?.takeIf { (f.isNew || it.second) && !callError }?.let { (t, bad) ->
+            Text(t, color = if (bad) MaterialTheme.colorScheme.error else x.ok, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(0.7f, fill = false))
+        }
         if (note.isNotEmpty()) Text(note, color = color, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         if (f.isNew && !callError) {
             val list = remember(f.call, vm.allQsos) { vm.callSuggestions(f.call) }
@@ -554,17 +577,25 @@ private fun Them(vm: AppState, b: Float, onPickQth: () -> Unit) = Group(tr("Ко
 private fun Photo(vm: AppState, modifier: Modifier) {
     val f = vm.form
     val x = LocalExtra.current
-    val kept = remember(f.id, vm.savedPhotoTick) { vm.savedPhoto(f.id) }
+    val kept = remember(f.id, f.call, vm.savedPhotoTick) { vm.savedPhoto(f.id).ifBlank { if (f.call.length >= 3) vm.historyPhoto(f.call) else "" } }
     val photo = (vm.lookup as? Lookup.Found)?.info?.takeIf { it.call.equals(f.call, ignoreCase = true) }?.photo?.ifBlank { null } ?: kept
-    Box(modifier.background(x.field), contentAlignment = Alignment.Center) {
+    // No photo: looked for by itself once the callsign has settled (a click on the place looks again).
+    androidx.compose.runtime.LaunchedEffect(f.id, f.call, photo.isBlank()) {
+        if (photo.isBlank() && f.call.length >= 3) { kotlinx.coroutines.delay(1200); vm.refreshPhoto(f.id, f.call, byItself = true) }
+    }
+    val canLook = photo.isBlank() && f.call.length >= 3 && !vm.photoLoading
+    Box(
+        modifier.background(x.field).then(if (canLook) Modifier.press(tr("Обновить фото")) { vm.refreshPhoto(f.id, f.call) } else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(Icons.Filled.AccountBox, null, Modifier.size(28.dp), tint = x.muted.copy(alpha = 0.5f))
             when {
                 vm.photoLoading -> Text(tr("Ищу фото…"), fontSize = 11.sp, color = x.muted, maxLines = 1)
-                // A saved contact without a photo: fetched on request.
-                photo.isBlank() && !f.isNew && f.call.length >= 3 && vm.hasQrzAccount -> Text(
-                    tr("Загрузить фото"), fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.primary, modifier = Modifier.press(tr("Загрузить фото")) { vm.fetchSavedPhoto(f.id, f.call) }.padding(4.dp),
+                // Nothing found: it says so, and the same place asks again.
+                canLook -> Text(
+                    vm.photoNote?.takeIf { it.first.equals(f.call, ignoreCase = true) }?.let { it.second + "\n" + tr("Запросить ещё раз") } ?: tr("Обновить фото"), fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(4.dp),
                 )
                 else -> Text(tr("Фото"), fontSize = 11.sp, color = x.muted, maxLines = 1)
             }
@@ -574,17 +605,21 @@ private fun Photo(vm: AppState, modifier: Modifier) {
 }
 
 @Composable
-private fun Contact(vm: AppState, focus: BlankFocus, b: Float) = Group(tr("Связь"), b) {
+private fun Contact(vm: AppState, focus: BlankFocus, b: Float) = Column(verticalArrangement = Arrangement.spacedBy(hair())) {
     val f = vm.form
-    Line { Cell(tr("Комментарий"), f.comment, { vm.update(vm.form.copy(comment = it)) }, Modifier.weight(1f).height(groupHeight(2, b) - HEAD * b - hair()), singleLine = false) }
-    Line { Adif(vm, "NOTES", label("NOTES"), b) }
+    // "Заметки" (ADIF NOTES, for oneself) take half of the comment's place when there are any or they are asked for.
+    var opened by remember(f.id, vm.newSavedTick) { mutableStateOf(false) }
+    val notes = opened || !f.adif["NOTES"].isNullOrBlank()
+    Head(tr("Связь"), b) { if (!notes) Link(tr("+ Заметки")) { opened = true } }
+    Line { Cell(tr("Комментарий"), f.comment, { vm.update(vm.form.copy(comment = it)) }, Modifier.weight(1f).height(groupHeight(if (notes) 1 else 2, b) - HEAD * b - hair()), singleLine = notes, hint = tr("уходит в ADIF, HAMLOG, QRZ.com, Club Log и eQSL")) }
+    if (notes) Line { Adif(vm, "NOTES", label("NOTES"), b, hint = tr("уходят в ADIF, QRZ.com, Club Log и eQSL, в HAMLOG — нет")) }
     Line {
         Adif(vm, ContestMode.SENT, tr("Код передан"), b, 1.2f, mono = true)
         Adif(vm, ContestMode.RCVD, tr("Код принят"), b, 1.15f, mono = true, modifier = focus.contestRcvd)
         Adif(vm, "CONTEST_ID", label("CONTEST_ID"), b, 1.65f)
     }
+    Line { Adif(vm, "SUBMODE", label("SUBMODE"), b); Adif(vm, "PROP_MODE", label("PROP_MODE"), b) }
     Line {
-        Adif(vm, "SUBMODE", label("SUBMODE"), b, 0.85f); Adif(vm, "PROP_MODE", label("PROP_MODE"), b, 0.85f)
         Tick(tr("QSL отпр."), f.qslSent, b) { vm.update(vm.form.copy(qslSent = it)) }
         Tick(tr("QSL получ."), f.qslRcvd, b) { vm.update(vm.form.copy(qslRcvd = it)) }
     }

@@ -23,21 +23,22 @@ without touching the screen at all.
 The app is free and open source. The interface is in Russian and English.
 
 <p align="center">
-<img src="docs/screenshots/00-platforms.png" width="820" alt="QSO-LOG on a computer and a phone: the DX cluster, several stations of your own with the locator from the location, CAT and CW from F1–F8, QSOs from WSJT-X and JTDX, callbooks, online logbooks, export, contests, the dashboard">
+<img src="docs/screenshots/00-platforms.png" width="820" alt="QSO-LOG: the log and the QSO form on the computer, the transceiver over CAT and TCI, FT8 and the remote station on phones, a Wear OS watch, the DX cluster, the terminal, the widget">
 </p>
 
 ## Download
 
 | System | Version | File |
 |---|---|---|
-| Android 8.0 or newer | 3.5 | [QSO-LOG-3.5.apk](../../releases/tag/v3.5) |
-| macOS 11 or newer, Apple silicon (M1 and newer) | 3.5 | [QSO-LOG-3.5-macos-arm64.dmg](../../releases/tag/desktop-v3.5) |
-| macOS 11 or newer, Intel | 3.5 | [QSO-LOG-3.5-macos-x64.dmg](../../releases/tag/desktop-v3.5) |
-| Windows 10 and 11, 64-bit | 3.5 | [QSO-LOG-3.5-windows-x64.zip](../../releases/tag/desktop-v3.5) |
-| Linux: Ubuntu 22.04+, Debian 12, Mint | 3.5 | [QSO-LOG-3.5-linux-amd64.deb](../../releases/tag/desktop-v3.5) |
-| Raspberry Pi 3/4/5 and other ARM, 64-bit Linux | 3.5 | [QSO-LOG-3.5-linux-arm64.deb](../../releases/tag/desktop-v3.5) |
+| Android 8.0 or newer | 3.6 | [QSO-LOG-3.6.apk](../../releases/tag/v3.6) |
+| Wear OS watch (Galaxy Watch 4 and newer, Pixel Watch, TicWatch) | 3.6 | [QSO-LOG-3.6-watch.apk](../../releases/tag/watch-v3.6) |
+| macOS 11 or newer, Apple silicon (M1 and newer) | 3.6 | [QSO-LOG-3.6-macos-arm64.dmg](../../releases/tag/desktop-v3.6) |
+| macOS 11 or newer, Intel | 3.6 | [QSO-LOG-3.6-macos-x64.dmg](../../releases/tag/desktop-v3.6) |
+| Windows 10 and 11, 64-bit | 3.6 | [QSO-LOG-3.6-windows-x64.zip](../../releases/tag/desktop-v3.6) |
+| Linux: Ubuntu 22.04+, Debian 12, Mint | 3.6 | [QSO-LOG-3.6-linux-amd64.deb](../../releases/tag/desktop-v3.6) |
+| Raspberry Pi 3/4/5 and other ARM, 64-bit Linux | 3.6 | [QSO-LOG-3.6-linux-arm64.deb](../../releases/tag/desktop-v3.6) |
 
-How to install: [Android](#android) · [macOS](#macos) · [Windows](#windows) · [Linux](#linux).
+How to install: [Android](#android) · [watch](#wear-os-watch) · [macOS](#macos) · [Windows](#windows) · [Linux](#linux).
 Nothing to install: [QSO-LOG Web](https://qso-log.ru/app/) is a light version in the browser (the log, country and distance, dupes, ADIF and CSV, statistics, CAT in Chrome and Edge); it works offline and installs to the home screen. The log stays in the browser only.
 The [project page](https://vladkondratyev.github.io/qso-log/?lang=en) offers the right file for your system.
 
@@ -51,6 +52,9 @@ is switched in Settings and changes at once.
 - [CAT — transceiver](#cat--transceiver)
 - [CW from the F1–F8 keys](#cw-from-the-f1f8-keys)
 - [Digital modes — WSJT-X, JTDX, MSHV](#digital-modes--wsjt-x-jtdx-mshv)
+- [FT8 and FT4 on the phone](#ft8-and-ft4-on-the-phone)
+- [Remote station](#remote-station)
+- [Watch and widget](#watch-and-widget)
 - [DX cluster](#dx-cluster)
 - [Contest mode](#contest-mode)
 - [Keyboard only](#keyboard-only)
@@ -353,6 +357,65 @@ Settings → "Equipment and programs" → **“Digital modes — WSJT-X, JTDX, M
 <p>
 <img src="docs/screenshots/72-wsjtx.png" width="200" alt="QSOs from WSJT-X on the phone">
 <img src="docs/screenshots/desktop-25-wsjtx.png" width="440" alt="QSOs from WSJT-X on the computer">
+</p>
+
+## FT8 and FT4 on the phone
+
+Since 3.6: menu ⋮ → **“FT8 / FT4”**. The phone decodes the band by itself, with no WSJT-X and no computer. The sound comes
+from the transceiver's USB cable, from the microphone near the speaker or from the “Remote station”.
+
+- The **waterfall** and the stations of every period: the level in dB, the message and a mark against your log — a new
+  country, region, band or mode, or ✓ when worked.
+- Tap a station → **“To a card”**: a new QSO with the callsign, frequency, mode and report.
+- The **bands** at the top tune the transceiver to the FT8 or FT4 frequency (needs CAT).
+- When the phone's clock is off the air, a hint appears with an “Adjust” button.
+
+**Transmit is experimental.** It has not been tried on real transceivers yet, so it is switched on by hand every time and
+says so. It needs CAT on the phone and the transceiver's USB sound. Then it works as in WSJT-X: “Call” or CQ, the exchange
+goes by itself and a finished QSO is logged. With no answer it stops by itself: after 6 calls of a station or 15 CQs.
+“Stop”, leaving the screen, a sound failure or a lost CAT link return the transceiver to receive. Start with low power on a
+dummy load and switch on the transceiver's time-out timer (TOT).
+
+<p>
+<img src="docs/screenshots/95-ft8.png" width="200" alt="FT8 on the phone: the waterfall and the stations marked against the log">
+</p>
+
+## Remote station
+
+Since 3.6. The transceiver is wired to the computer at home, and you listen to it and tune it from the phone. Receive only
+and in the home network only: the phone cannot transmit, and there is no connecting over the internet.
+
+1. On the computer: Settings → “Equipment and programs” → **“Remote station”**, switch it on and choose the input the
+   transceiver's sound comes to (“USB Audio CODEC” of transceivers with USB). The level bar should move with the air.
+2. On the phone: ⋮ → **“Remote station”**, enter the address and the code from the computer's screen, press “Listen”.
+
+The phone shows the frequency, mode and S-meter; the panel changes the frequency, band and mode (CAT must be on at the
+computer). The sound goes on in the QSO card, in other apps and with the screen off. The frequency and mode go into a new
+QSO, and the sound can be decoded in “FT8 / FT4”. The sound and commands are encrypted; “New code” lets go of every phone
+with the old one.
+
+<p>
+<img src="docs/screenshots/96-remote.png" width="200" alt="Remote station on the phone: frequency, S-meter, volume">
+<img src="docs/screenshots/desktop-44-remote.png" width="440" alt="Remote station on the computer: address, code and sound input">
+</p>
+
+## Watch and widget
+
+**Wear OS watch**: a separate app ([how to install](#wear-os-watch)). Four pages, swiped sideways:
+
+- UTC time, SFI, A and K, conditions by band by day and night, today's QSOs;
+- the last spot the phone's DX cluster alerted about;
+- the transceiver: frequency, mode, S-meter and buttons for the next band (while QSO-LOG is open on the phone);
+- the “Say the callsign” timer: the watch vibrates every 5, 10 or 30 minutes.
+
+There is a tile too. The time, the conditions and the timer work without the phone.
+
+**The home screen widget**: UTC time, conditions, today's QSOs and a “+ QSO” button. A long press on the QSO-LOG icon opens
+shortcuts: a new QSO, the DX cluster, the callsign search.
+
+<p>
+<img src="docs/screenshots/97-watch.png" width="440" alt="QSO-LOG on the watch: conditions, the last spot, the timer">
+<img src="docs/screenshots/98-widget.png" width="300" alt="The widget on the phone's home screen">
 </p>
 
 ## DX cluster
@@ -693,7 +756,16 @@ pick the activation's QSOs and open the ADIF export.
 ## Awards
 
 Since 2.9.1: Statistics → Awards. DXCC, WAZ, WAS, regions of Russia and RDA — worked and confirmed (paper QSL, LoTW or
-eQSL), by band, and what is missing; counted from the log, offline. The dashboard shows the band **conditions** (SFI,
+eQSL), by band, and what is missing; counted from the log, offline.
+
+**RDA** (since 3.6) follows the rules of 01.01.2026: the HF bands, confirmed by a paper QSL or a HAMLOG HQSL (tick “QSL received”
+in the QSO); LoTW and eQSL do not count. The district goes into the “District” field: the app shows its name, and for an abolished
+one suggests the new code. In the DX cluster stations in districts not yet worked are marked “new RDA” when the spot's comment
+has the district. The award page has a table of districts by bands and modes and an ADIF file for rdaward.ru.
+
+<img src="docs/screenshots/desktop-41-awards.png" width="440" alt="The RDA award: districts by bands and modes">
+
+The dashboard shows the band **conditions** (SFI,
 sunspots, A and K from hamqsl.com, hourly).
 
 ## Dashboard
@@ -1044,6 +1116,9 @@ Since 3.5 the rows are lower: the margin around the text goes from zero to half 
 card in this mode is a blank of cells above the table: the callsign, frequency and reports, the modes and bands, every ADIF
 field, the station's photo, the past contacts and the map are in sight at once, and the log below stays open. With "Separate window: QSO card" on,
 the same blank opens in a window of its own. The "Compact QSO card" switch there brings the ordinary card back.
+Since 3.6 the table with the blank above it is what a first start shows; if you chose the view yourself, it stays. Without a photo
+the app looks for one by itself, and a click on its place asks the callbooks again. “+ Notes” opens the notes: the comment goes to
+ADIF and all the online logbooks, the notes to all but HAMLOG. A scale stands beside the digital S-meter of a new QSO.
 
 <img src="docs/screenshots/desktop-39-table-card.png" width="440" alt="The new QSO form above the table log: a new band">
 <img src="docs/screenshots/desktop-40-table-dupe.png" width="440" alt="The new QSO form: a dupe in red">
@@ -1057,30 +1132,53 @@ Install a new version over the old one; the log and settings are kept.
 
 ### Android
 
-Download `QSO-LOG-3.5.apk` from the [release page](../../releases/tag/v3.5) and open it on the phone; allow
+Download `QSO-LOG-3.6.apk` from the [release page](../../releases/tag/v3.6) and open it on the phone; allow
 installing from this source if Android asks.
+
+### Wear OS watch
+
+Any Wear OS watch will do: Galaxy Watch 4 and newer, Pixel Watch, TicWatch and others. Huawei, Amazfit, Mi Band and Apple
+Watch will not. The app is not in Google Play; the file is installed over Wi-Fi. The easiest way is from the phone:
+
+1. Install a free watch installer on the phone, such as **Wear Installer 2** (or **Bugjaeger**).
+2. Download `QSO-LOG-3.6-watch.apk` to the phone from the [release page](../../releases/tag/watch-v3.6).
+3. On the watch: Settings → About → Software, tap “Build number” seven times to get “Developer options”. Switch on
+   “ADB debugging” and “Wireless debugging” there. The watch and the phone are in the same Wi-Fi network.
+4. Press “Pair new device”: the watch shows an address and a code. Enter them in the installer, choose the file, install.
+5. Switch debugging off again to save the battery.
+
+From a computer it takes three commands (with [platform-tools](https://developer.android.com/tools/releases/platform-tools)):
+
+```
+adb pair ADDRESS:PAIRING_PORT       # asks for the code on the watch
+adb connect ADDRESS:PORT            # the port on the “Wireless debugging” screen, a different one
+adb install -r QSO-LOG-3.6-watch.apk
+```
+
+The phone needs QSO-LOG 3.6. The spot, the transceiver and the number of QSOs come from it through Google services; without
+them the watch keeps the time, the conditions and the timer.
 
 ### macOS
 
-Download `QSO-LOG-3.5-macos-arm64.dmg` (Apple silicon) or `-macos-x64.dmg` (Intel) from the
-[release page](../../releases/tag/desktop-v3.5), open it and drag QSO-LOG to Applications. The app is not signed by
+Download `QSO-LOG-3.6-macos-arm64.dmg` (Apple silicon) or `-macos-x64.dmg` (Intel) from the
+[release page](../../releases/tag/desktop-v3.6), open it and drag QSO-LOG to Applications. The app is not signed by
 Apple: on the first start go to System Settings → Privacy & Security and click "Open Anyway".
 
 ### Windows
 
-Download `QSO-LOG-3.5-windows-x64.zip` from the [release page](../../releases/tag/desktop-v3.5), unpack the
+Download `QSO-LOG-3.6-windows-x64.zip` from the [release page](../../releases/tag/desktop-v3.6), unpack the
 whole archive and run `QSO-LOG.exe` (Java is included). If SmartScreen warns, click "More info" → "Run anyway".
 
 ### Linux
 
-Download `QSO-LOG-3.5-linux-amd64.deb` from the [release page](../../releases/tag/desktop-v3.5) and install it:
+Download `QSO-LOG-3.6-linux-amd64.deb` from the [release page](../../releases/tag/desktop-v3.6) and install it:
 
 ```bash
-sudo apt install ./QSO-LOG-3.5-linux-amd64.deb
+sudo apt install ./QSO-LOG-3.6-linux-amd64.deb
 ```
 
 **Raspberry Pi** (since 3.4): a Pi 3, 4 or 5 with 64-bit Raspberry Pi OS (or another 64-bit ARM Linux). Download
-`QSO-LOG-3.5-linux-arm64.deb` and install it the same way: `sudo apt install ./QSO-LOG-3.5-linux-arm64.deb`.
+`QSO-LOG-3.6-linux-arm64.deb` and install it the same way: `sudo apt install ./QSO-LOG-3.6-linux-arm64.deb`.
 There is no 32-bit package: Compose's graphics library exists for 64-bit only.
 
 ### Terminal mode
@@ -1124,6 +1222,10 @@ GitHub when checking for updates, and your Google Sheet (script.google.com) when
 
 ## Known issues
 
+- FT8/FT4 transmit from the phone has not been tried on real transceivers. Receiving was tried on recordings of the band:
+  it finds about 80% of what WSJT-X finds.
+- The “Remote station” was tried with an imitation of a transceiver, not a live one.
+- The watch app was tried on the Wear OS emulator; the link between a real watch and the phone has not been tried yet.
 - The Android app is installed by hand; it is not on Google Play.
 - The macOS and Windows builds are not signed, so the system warns on the first start.
 - The Windows build is made on a Mac and has not been tested on real Windows yet. Please report problems in

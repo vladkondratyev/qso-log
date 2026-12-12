@@ -16,6 +16,6 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "qsolog"
-include(":app", ":shared")
+include(":app", ":shared", ":wear")
 // The desktop version is not part of the public repository; build it only where its folder exists.
 if (file("desktop").isDirectory) include(":desktop")

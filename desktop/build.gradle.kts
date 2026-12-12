@@ -12,7 +12,7 @@ kotlin {
 // -Ptarget=windows / linux / linux-arm64 builds the jar with that system's graphics libraries (bundles for them are made on a Mac).
 val target = (findProperty("target") as String?) ?: "current"
 
-val appVersion = "3.5"
+val appVersion = "3.6"
 
 // APP_VERSION for the settings pane, the ADIF header and the HTTP User-Agent.
 val generateBuildInfo by tasks.registering {
@@ -75,7 +75,7 @@ compose.desktop {
                 infoPlist {
                     extraKeysRawXml = """
                         <key>NSMicrophoneUsageDescription</key>
-                        <string>QSO-LOG записывает голосовые заметки к связям.</string>
+                        <string>QSO-LOG записывает голосовые заметки к связям и передаёт звук трансивера на ваш телефон («Удалённая станция»).</string>
                     """.trimIndent()
                 }
             }

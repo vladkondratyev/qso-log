@@ -332,24 +332,7 @@ fun LogPane(state: AppState, shortcut: String, onExportSelected: () -> Unit, mod
                         SearchLookup.Idle -> Text(tr("Проверьте написание или очистите поиск."), style = MaterialTheme.typography.bodyLarge, color = x.muted)
                     }
                 } else {
-                    Text(tr("Лог пока пуст"), style = MaterialTheme.typography.titleLarge)
-                    Text(
-                        tr("Нажмите «Добавить QSO», чтобы записать первую связь. Если удерживать кнопку, запишется голосовая заметка. Старый лог можно загрузить из ADIF или CSV в меню «Файл»."),
-                        style = MaterialTheme.typography.bodyLarge, color = x.muted,
-                    )
-                    // An empty log: the three ways to start, as buttons.
-                    if (state.allQsos.isEmpty()) {
-                        androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
-                        androidx.compose.material3.Button(onClick = { state.addQso() }, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)) {
-                            Icon(Icons.Filled.Add, null); androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp)); Text(tr("Новая связь"))
-                        }
-                        androidx.compose.material3.OutlinedButton(onClick = { state.outsideCard { state.importAdifTick++ } }, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)) {
-                            Icon(Icons.Filled.ImportExport, null); androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp)); Text(tr("Загрузить старый лог (ADIF)…"))
-                        }
-                        androidx.compose.material3.OutlinedButton(onClick = { state.showLanSync = true }, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)) {
-                            Icon(Icons.Filled.Wifi, null); androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp)); Text(tr("Принять журнал по Wi-Fi…"))
-                        }
-                    }
+                    EmptyLogStart(state)
                 }
             }
         } else {
@@ -1031,4 +1014,28 @@ private fun JumpToDateDialog(onDismiss: () -> Unit, onPick: (java.time.LocalDate
         },
         dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(tr("Отмена")) } },
     ) { androidx.compose.material3.DatePicker(state, title = { Text(tr("Перейти к дате"), modifier = Modifier.padding(start = 24.dp, top = 16.dp)) }) }
+}
+
+/** An empty log: what to do first, the three ways to start as buttons. In the list and in the table. */
+@Composable
+internal fun EmptyLogStart(state: AppState) {
+    val x = LocalExtra.current
+    Text(tr("Лог пока пуст"), style = MaterialTheme.typography.titleLarge)
+    Text(
+        tr("Нажмите «Добавить QSO», чтобы записать первую связь. Если удерживать кнопку, запишется голосовая заметка. Старый лог можно загрузить из ADIF или CSV в меню «Файл»."),
+        style = MaterialTheme.typography.bodyLarge, color = x.muted,
+    )
+    // An empty log: the three ways to start, as buttons.
+    if (state.allQsos.isEmpty()) {
+        androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
+        androidx.compose.material3.Button(onClick = { state.addQso() }, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)) {
+            Icon(Icons.Filled.Add, null); androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp)); Text(tr("Новая связь"))
+        }
+        androidx.compose.material3.OutlinedButton(onClick = { state.outsideCard { state.importAdifTick++ } }, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)) {
+            Icon(Icons.Filled.ImportExport, null); androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp)); Text(tr("Загрузить старый лог (ADIF)…"))
+        }
+        androidx.compose.material3.OutlinedButton(onClick = { state.showLanSync = true }, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)) {
+            Icon(Icons.Filled.Wifi, null); androidx.compose.foundation.layout.Spacer(Modifier.width(8.dp)); Text(tr("Принять журнал по Wi-Fi…"))
+        }
+    }
 }

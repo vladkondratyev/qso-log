@@ -63,3 +63,16 @@ fun RigBadge(vm: AppViewModel, modifier: Modifier = Modifier) {
         )
     }
 }
+
+/** [RigBadge] with the S-meter's scale to the right of it. On a narrow screen the figures alone: the card grows no line. */
+@Composable
+fun RigLine(vm: AppViewModel, modifier: Modifier = Modifier) {
+    val rig = vm.rig
+    if (rig == null || !hasMeter(rig)) return RigBadge(vm, modifier)
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+        if (maxWidth >= 480.dp) Row(verticalAlignment = Alignment.CenterVertically) {
+            RigBadge(vm)
+            SMeterSlider(rig, Modifier.padding(start = 14.dp).weight(1f, fill = false).width(360.dp))
+        } else RigBadge(vm)
+    }
+}

@@ -415,6 +415,11 @@ fun SettingsScreen(
                         DigiSettings(vm)
                     }
 
+                    SettingsBlock(tr("Удалённая станция"), if (vm.remoteStatus is ru.r3xed.qsolog.remote.RemoteStatus.On) tr("Слушаю трансивер") else tr("выключено")) {
+                        Note(tr("Звук и управление трансивером, подключённым к компьютеру с QSO-LOG в той же домашней сети."))
+                        androidx.compose.material3.Button(onClick = { vm.screen = ru.r3xed.qsolog.Screen.Remote }) { Text(tr("Открыть")) }
+                    }
+
                     SettingsBlock(tr("Телеграф (CW) — ключ, TCI, cwdaemon"), cwSummary(vm)) {
                         CwSettings(vm)
                     }

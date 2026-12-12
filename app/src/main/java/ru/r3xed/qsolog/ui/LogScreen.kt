@@ -59,6 +59,8 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Switch
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.ImportExport
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
@@ -214,6 +216,16 @@ fun LogScreen(
                                 onClick = { menu = false; vm.openPropagation() },
                             )
                             HistoryMenuItem(vm) { menu = false; vm.openHistory() }
+                            DropdownMenuItem(
+                                text = { Text("FT8 / FT4", fontSize = 18.sp) },
+                                leadingIcon = { Icon(Icons.Filled.GraphicEq, null) },
+                                onClick = { menu = false; vm.screen = ru.r3xed.qsolog.Screen.Ft8 },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(tr("Удалённая станция"), fontSize = 18.sp) },
+                                leadingIcon = { Icon(Icons.Filled.Headphones, null) },
+                                onClick = { menu = false; vm.screen = ru.r3xed.qsolog.Screen.Remote },
+                            )
                         }
                         HorizontalDivider()
                         DropdownMenuItem(

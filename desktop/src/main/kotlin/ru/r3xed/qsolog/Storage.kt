@@ -689,8 +689,9 @@ class Settings {
         set(v) = put("hamqth_enabled", v.toString())
 
     /** The log as a table over the whole window (see [ru.r3xed.qsolog.ui.LogTable]). */
+    // On by default since 3.6; what the user chose before or chooses later is kept (the key is written only then).
     var tableMode: Boolean
-        get() = get("table_mode", "false") == "true"
+        get() = get("table_mode", "true") == "true"
         set(v) = put("table_mode", v.toString())
 
     /** «Компактная карточка QSO»: the wide and low card over the table. */

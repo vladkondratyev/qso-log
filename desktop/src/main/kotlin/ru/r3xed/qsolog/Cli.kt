@@ -427,6 +427,7 @@ object Cli {
                     val mark = when (index.mark(s)) {
                         DxMark.NEW_COUNTRY -> tr("НОВАЯ СТРАНА")
                         DxMark.NEW_REGION -> tr("новая область")
+                        DxMark.NEW_RDA -> tr("новый RDA")
                         DxMark.NEW_BAND -> tr("новый диапазон")
                         DxMark.NEW_MODE -> tr("новый вид")
                         DxMark.WORKED -> "✓"

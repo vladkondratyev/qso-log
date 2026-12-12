@@ -19,7 +19,7 @@ data class DxSpot(val khz: Double, val call: String, val spotter: String, val co
 }
 
 /** How a spot stands against the log, the most interesting first. */
-enum class DxMark { NEW_COUNTRY, NEW_REGION, NEW_BAND, NEW_MODE, WORKED, NONE }
+enum class DxMark { NEW_COUNTRY, NEW_REGION, NEW_RDA, NEW_BAND, NEW_MODE, WORKED, NONE }
 
 /** The DX cluster settings: the same keys (dxc_*) on the phone and the computer. */
 data class DxClusterConfig(
@@ -260,10 +260,13 @@ class DxLogIndex(qsos: List<Qso>) {
     private val callBand = HashSet<String>()
     /** Regions of Russia worked (by the callsign's letter after the digit): a spot from another one is "новая область". */
     private val regions = HashSet<String>()
+    /** Districts worked (RDA): a spot that names another one in its comment is "новый RDA". */
+    private val districts = HashSet<String>()
 
     init {
         for (q in qsos) {
             RussianRegions.of(q.call)?.let { regions += it.rda }
+            Rda.of(q)?.let { districts += it }
             val e = Cty.lookup(q.call)?.entity?.name
             val band = q.band.lowercase()
             callBand += q.call.uppercase() + "|" + band
@@ -277,11 +280,16 @@ class DxLogIndex(qsos: List<Qso>) {
 
     fun mark(s: DxSpot): DxMark {
         val band = s.band ?: return DxMark.NONE
-        if (s.call.uppercase() + "|" + band in callBand) return DxMark.WORKED
+        if (s.call.uppercase() + "|" + band in callBand) {
+            // An expedition moves on: the same callsign from a district not worked yet is worth a call.
+            val moved = RussianRegions.of(s.call) != null && Rda.inText(s.comment)?.let { it !in districts } == true
+            return if (moved) DxMark.NEW_RDA else DxMark.WORKED
+        }
         val e = Cty.lookup(s.call)?.entity?.name ?: return DxMark.NONE
         return when {
             e !in entities -> DxMark.NEW_COUNTRY
             RussianRegions.of(s.call)?.rda?.let { it !in regions } == true -> DxMark.NEW_REGION
+            RussianRegions.of(s.call) != null && Rda.inText(s.comment)?.let { it !in districts } == true -> DxMark.NEW_RDA
             "$e|$band" !in entityBand -> DxMark.NEW_BAND
             e + "|" + DxCluster.group(s.mode) !in entityGroup -> DxMark.NEW_MODE
             else -> DxMark.NONE

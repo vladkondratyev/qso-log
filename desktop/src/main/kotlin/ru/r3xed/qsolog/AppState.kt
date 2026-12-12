@@ -181,7 +181,7 @@ enum class SortBy(private val ru: String, val defaultDesc: Boolean) {
 
 /** Desktop counterpart of the Android AppViewModel. */
 class AppState {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val db = QsoDb()
     private val prefs = Settings().also { FileDirs.prefs = it }
 
@@ -207,12 +207,14 @@ class AppState {
         (lookup as? Lookup.Found)?.info?.takeIf { it.call.equals(call, ignoreCase = true) }?.photo.orEmpty()
 
     /** Downloads [url] and keeps it as the photo of the saved contact [id]. */
-    private fun keepPhoto(id: Long, url: String) {
-        if (url.isBlank()) return
+    private fun keepPhoto(id: Long, url: String, call: String = "") {
+        if (url.isBlank() && call.isBlank()) return
         scope.launch(Dispatchers.IO) {
             val uid = db.get(id)?.uid.orEmpty()
             if (uid.isBlank()) return@launch
-            ru.r3xed.qsolog.data.QsoPhotos.download(url)?.let { photos.save(uid, it) }
+            // No link from the callbook: the photo found in the new card with "Обновить фото" (see [refreshPhoto]).
+            if (url.isBlank()) historyPhotos.file(call.uppercase())?.let { photos.save(uid, it.readBytes()); savedPhotoTick++ }
+            else ru.r3xed.qsolog.data.QsoPhotos.download(url)?.let { photos.save(uid, it) }
         }
     }
 
@@ -247,6 +249,56 @@ class AppState {
             photoLoading = false
             savedPhotoTick++
             problem?.let { say(it) }
+        }
+    }
+
+    /** The callsign whose photo was looked for last without success, and what to write in the photo's place. */
+    var photoNote by mutableStateOf<Pair<String, String>?>(null); private set
+
+    /** Callsigns whose photo the callbooks were asked for by themselves since the start: once each. */
+    private val photoAsked = HashSet<String>()
+
+    /**
+     * "Обновить фото" of the table mode's card: the photo of [call] for a new contact ([id] 0) or a saved one. First
+     * what this device has (the search history, other contacts with the station), then the callbooks. [byItself]: the card
+     * looks without being asked, so it says nothing, and asks the callbooks only for a saved contact, once for a callsign.
+     */
+    fun refreshPhoto(id: Long, call: String, byItself: Boolean = false) {
+        if (photoLoading || call.length < 3) return
+        val key = call.uppercase()
+        // Looked for already: the place keeps saying so until it is clicked.
+        if (byItself && photoNote?.first == key) return
+        photoLoading = true
+        photoNote = null
+        scope.launch {
+            var note = tr("Фото не получено")
+            var asked = false
+            val problem = try {
+                withContext(Dispatchers.IO) {
+                    val uid = if (id == 0L) "" else db.get(id)?.uid.orEmpty()
+                    val home = Callsign.home(key)
+                    val here = historyPhotos.file(key) ?: historyPhotos.file(home)
+                        ?: allQsos.asSequence().filter { it.id != id && Callsign.home(it.call.uppercase()) == home }.firstNotNullOfOrNull { photos.file(it.uid) }
+                    val ask = !byItself || (id != 0L && hasQrzAccount && synchronized(photoAsked) { photoAsked.add(home) })
+                    asked = here == null && ask
+                    val url = if (asked) qrzLookup(call)?.photo.orEmpty() else ""
+                    val bytes = here?.readBytes() ?: url.ifBlank { null }?.let { ru.r3xed.qsolog.data.QsoPhotos.download(it) }
+                    when {
+                        bytes != null -> { if (uid.isNotBlank()) photos.save(uid, bytes) else historyPhotos.save(key, bytes); null }
+                        url.isBlank() -> { note = tr("Фото не найдено"); tr("В справочниках нет фото %s", call) }
+                        else -> tr("Фото не скачалось, попробуйте позже")
+                    }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                e.message ?: tr("Справочник не ответил, попробуйте позже")
+            } finally {
+                photoLoading = false
+            }
+            savedPhotoTick++
+            if (problem != null && asked) photoNote = key to note
+            if (!byItself) problem?.let { say(it) }
         }
     }
 
@@ -412,6 +464,9 @@ class AppState {
     var qsos by mutableStateOf<List<Qso>>(emptyList()); private set
     /** The whole log regardless of the search, for the map. */
     var allQsos by mutableStateOf<List<Qso>>(emptyList()); private set
+
+    /** The districts of the award RDA in the log; counted when the card first needs them, again after the log changes. */
+    val rdaWorked: Set<String> by androidx.compose.runtime.derivedStateOf { ru.r3xed.qsolog.data.Rda.worked(allQsos) }
     var total by mutableStateOf(0); private set
 
     /** Records picked with a long press or ⌘/Ctrl-click; non-empty means the log is in selection mode. */
@@ -927,6 +982,7 @@ class AppState {
         KeyMap.custom = KeyMap.decode(prefs.keymap)
         scope.launch { restartCat() }
         scope.launch { restartDigi() }
+        scope.launch { remote.restart() }
         scope.launch { restartCw() }
         scope.launch { launchStartApps() }
         checkUpdateAtStart()
@@ -1285,6 +1341,28 @@ class AppState {
         writeExport(p, file, p.format.title) { list, out ->
             if (p.format == ExportFormat.CSV) Csv.export(list, out)
             else Adif.export(list, out, if (adifUtf8) Charsets.UTF_8 else Adif.WINDOWS_1251, program = "QSO-LOG", version = APP_VERSION)
+        }
+    }
+
+    /** "Сохранить ADIF для RDA": only the contacts that count for the award, with the districts' present codes. */
+    fun exportRda() {
+        val d = java.awt.FileDialog(null as java.awt.Frame?, tr("Сохранить ADIF для RDA"), java.awt.FileDialog.SAVE)
+        d.file = "rda.adi"
+        FileDirs.show(d)
+        val name = d.file ?: return
+        val file = File(d.directory, if (name.contains('.')) name else "$name.adi")
+        scope.launch {
+            val msg = try {
+                val n = withContext(Dispatchers.IO) {
+                    val list = ru.r3xed.qsolog.data.Rda.forExport(db.all())
+                    file.outputStream().use { Adif.export(list, it, Charsets.UTF_8, program = "QSO-LOG", version = APP_VERSION) }
+                    list.size
+                }
+                tr("Экспортировано в %s: %s", "ADIF (RDA)", n)
+            } catch (e: Exception) {
+                tr("Не удалось сохранить файл: %s", e.message)
+            }
+            say(msg)
         }
     }
 
@@ -1889,7 +1967,7 @@ class AppState {
         lookupJob?.cancel()
         saveJob = scope.launch {
             lastSavedId = withContext(Dispatchers.IO) { db.save(finalQso) }
-            lastSavedId?.let { keepPhoto(it, savedPhotoUrl) }
+            lastSavedId?.let { keepPhoto(it, savedPhotoUrl, f.call) }
             reload()
             val note = if (finalQso.pendingLookup) tr(". Данные QRZ.ru не получены: обновите их кнопкой ⟳ в логе") else ""
             if (f.isNew) { newSavedId = lastSavedId; newSavedTick++; queueHamlog(listOfNotNull(lastSavedId?.takeIf { !ru.r3xed.qsolog.data.Swl.isSwl(finalQso) })) }
@@ -3087,7 +3165,15 @@ class AppState {
         srv.start()
     }
 
+    val remote = RemoteDesktop(this, prefs)
+
+    /** A phone of the remote station tunes the radio: the frequency and the mode, nothing else. */
+    internal fun remoteCommand(c: ru.r3xed.qsolog.cat.CatCommand) {
+        if (c is ru.r3xed.qsolog.cat.CatCommand.Freq || c is ru.r3xed.qsolog.cat.CatCommand.Mode) catSession?.send(c)
+    }
+
     fun stopServer() {
+        remote.stop()
         rigServer?.stop()
         rigServer = null
     }
@@ -3206,7 +3292,7 @@ class AppState {
         val idx = dxAlertIndex?.takeIf { it.first === allQsos }?.second ?: ru.r3xed.qsolog.data.DxLogIndex(allQsos).also { dxAlertIndex = allQsos to it }
         return when (idx.mark(s)) {
             ru.r3xed.qsolog.data.DxMark.NEW_COUNTRY -> 0xFFE53935L
-            ru.r3xed.qsolog.data.DxMark.NEW_REGION, ru.r3xed.qsolog.data.DxMark.NEW_BAND -> 0xFFFB8C00L
+            ru.r3xed.qsolog.data.DxMark.NEW_REGION, ru.r3xed.qsolog.data.DxMark.NEW_RDA, ru.r3xed.qsolog.data.DxMark.NEW_BAND -> 0xFFFB8C00L
             ru.r3xed.qsolog.data.DxMark.NEW_MODE -> 0xFFFDD835L
             ru.r3xed.qsolog.data.DxMark.WORKED -> 0xFF9E9E9EL
             ru.r3xed.qsolog.data.DxMark.NONE -> 0xFF42A5F5L

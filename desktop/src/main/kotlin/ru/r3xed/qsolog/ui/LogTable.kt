@@ -347,7 +347,10 @@ fun LogTable(state: AppState, shortcut: String, onExportSelected: () -> Unit, mo
                     val seen = info.visibleItemsInfo.any { it.index == at && it.offset >= 0 && it.offset + it.size <= info.viewportEndOffset }
                     if (!seen) list.animateScrollToItem((at - 2).coerceAtLeast(0))
                 }
-                LazyColumn(width.weight(1f), state = list) {
+                if (state.allQsos.isEmpty() && card == null) Column(
+                    Modifier.weight(1f).widthIn(max = 560.dp).padding(32.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) { EmptyLogStart(state) }
+                else LazyColumn(width.weight(1f), state = list) {
                     groups.forEach { (title, items) ->
                         if (title != null) stickyHeader(key = "g$title") {
                             Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 12.dp, vertical = minOf(gapV, 4.dp))) {

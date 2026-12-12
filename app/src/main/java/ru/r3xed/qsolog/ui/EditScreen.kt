@@ -379,6 +379,7 @@ fun EditScreen(vm: AppViewModel, hasMicPermission: () -> Boolean, requestMicPerm
                 }
                 if (keypad && error == CALL_ERROR) Text(CALL_ERROR, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                 else if (tint != null) dupe.note(f.band, f.mode)?.let { Text(it, color = tint, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
+                RdaNote(vm)
                 // With a physical keyboard a saved card takes the cursor too, so its keys work at once.
                 if (!keypad && (f.isNew || vm.hardKeyboard || vm.openedByKeys)) LaunchedEffect(Unit) { callFocus.requestFocus() }
                 // Callsigns from the log that start with what is typed: one tap instead of the rest.
@@ -433,7 +434,7 @@ fun EditScreen(vm: AppViewModel, hasMicPermission: () -> Boolean, requestMicPerm
                     Modifier.fillMaxWidth().bringIntoViewRequester(freqView), caret = caret,
                 ) { activate(KeyTarget.FREQ) }
                 else Field(tr("Частота, МГц"), f.freq, vm::setFreq, Modifier.fillMaxWidth().focusRequester(freqFocus), KeyboardType.Decimal, mono = true, onNext = { rstFocus.requestFocus() })
-                RigBadge(vm)
+                RigLine(vm)
                 CwBar(vm)
 
                 // One scrolling row each: what is switched on in the settings, plus the record's own value if that one is off.
@@ -513,14 +514,15 @@ fun EditScreen(vm: AppViewModel, hasMicPermission: () -> Boolean, requestMicPerm
                     textStyle = MaterialTheme.typography.bodyLarge, minLines = 2, shape = RoundedCornerShape(12.dp),
                 )
             }
-            FieldGroup(tr("Моя станция"), filled(AdifLabels.MINE.keys) + listOf(f.myCall, f.myLocator).count { it.isNotBlank() }) {
+            // Not in a new card: the station's data come from the settings, and the conditions are nothing to type.
+            if (!f.isNew) FieldGroup(tr("Моя станция"), filled(AdifLabels.MINE.keys) + listOf(f.myCall, f.myLocator).count { it.isNotBlank() }) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Field(tr("Мой позывной"), f.myCall, { vm.update(f.copy(myCall = it.uppercase())) }, Modifier.weight(1f), mono = true)
                     Field(tr("Мой локатор"), f.myLocator, { vm.update(f.copy(myLocator = it)) }, Modifier.weight(1f), mono = true)
                 }
                 AdifFields(vm, AdifLabels.MINE)
             }
-            FieldGroup(tr("Прохождение"), filled(AdifLabels.SPACE_WEATHER.keys)) { AdifFields(vm, AdifLabels.SPACE_WEATHER, perRow = 3) }
+            if (!f.isNew) FieldGroup(tr("Прохождение"), filled(AdifLabels.SPACE_WEATHER.keys)) { AdifFields(vm, AdifLabels.SPACE_WEATHER, perRow = 3) }
             // Anything else the imported log carried, shown under its ADIF name.
             val other = f.adif.keys.filter { it !in AdifLabels.KNOWN && it !in ExportFormat.FIELDS && it !in ru.r3xed.qsolog.data.OnlineLog.FIELDS }
             if (other.isNotEmpty()) FieldGroup(tr("Другие поля ADIF"), filled(other)) { AdifFields(vm, other.associateWith { it }) }
@@ -1257,4 +1259,12 @@ private fun DupeCard(vm: AppViewModel) {
             fontSize = 17.sp, color = MaterialTheme.colorScheme.onErrorContainer,
         )
     }
+}
+
+/** "Новый RDA: KO-11 · …" for a new contact, or that the district typed does not count any more. */
+@Composable
+internal fun RdaNote(vm: AppViewModel) {
+    val f = vm.form
+    val (text, bad) = ru.r3xed.qsolog.data.Rda.note(f.adif["CNTY"], f.band, vm.rdaWorked)?.takeIf { f.isNew || it.second } ?: return
+    Text(text, color = if (bad) MaterialTheme.colorScheme.error else LocalExtra.current.ok, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
 }

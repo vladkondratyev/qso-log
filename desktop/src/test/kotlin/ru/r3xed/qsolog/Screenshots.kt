@@ -45,6 +45,8 @@ fun main(args: Array<String>) {
     runBlocking {
         withContext(Dispatchers.Main) {
             val state = AppState()
+            // The pictures start with the list log; the table (the default since 3.6) has its own.
+            if (state.tableMode) state.toggleTableMode()
             // Russian shots first (the README is in Russian), a few English ones at the end.
             state.changeLanguage(Lang.RU)
             // "Что нового" opens on the first start of a new version: its own shot below, not over every one.

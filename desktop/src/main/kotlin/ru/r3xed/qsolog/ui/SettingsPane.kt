@@ -396,6 +396,8 @@ fun SettingsPane(
                         DigiSettings(vm)
                     }
 
+                    SettingsBlock(tr("Удалённая станция"), remoteSummary(vm)) { RemoteSettings(vm) }
+
                     SettingsBlock(tr("Телеграф (CW) — ключ, TCI, cwdaemon"), cwSummary(vm)) {
                         CwSettings(vm)
                     }

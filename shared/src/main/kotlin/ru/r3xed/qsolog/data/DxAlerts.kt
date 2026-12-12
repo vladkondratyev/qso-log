@@ -48,6 +48,7 @@ object DxAlerts {
         watched(spot.call, c.watch) -> ru.r3xed.qsolog.tr("в списке ожидания")
         mark == DxMark.NEW_COUNTRY && c.newCountry -> ru.r3xed.qsolog.tr("новая страна")
         mark == DxMark.NEW_REGION && c.newRegion -> ru.r3xed.qsolog.tr("новая область")
+        mark == DxMark.NEW_RDA && c.newRegion -> ru.r3xed.qsolog.tr("новый RDA")
         mark == DxMark.NEW_BAND && c.newBand -> ru.r3xed.qsolog.tr("новый диапазон")
         else -> null
     }

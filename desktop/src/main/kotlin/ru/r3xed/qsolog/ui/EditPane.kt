@@ -363,8 +363,9 @@ fun EditPane(vm: AppState, blank: Boolean = false, fill: Boolean = true) {
                 }
             }
             if (tint != null && error != CALL_ERROR) dupe.note(f.band, f.mode)?.let { Text(it, color = tint, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
+            RdaNote(vm)
             if (f.isNew) CallPlaceLine(vm)
-            RigBadge(vm)
+            RigLine(vm)
             CwBar(vm)
             LaunchedEffect(vm.editSession) { if (f.isNew || vm.openedByKeys) callFocus.requestFocus() }
             // Callsigns from the log that start with what is typed: one click instead of the rest.
@@ -456,7 +457,10 @@ fun EditPane(vm: AppState, blank: Boolean = false, fill: Boolean = true) {
             // Anything else the imported log carried, shown under its ADIF name.
             val other = f.adif.keys.filter { it !in AdifLabels.KNOWN && it !in ExportFormat.FIELDS && it !in ru.r3xed.qsolog.data.OnlineLog.FIELDS }
             val otherGroup = @Composable { if (other.isNotEmpty()) FieldGroup(tr("Другие поля ADIF"), filled(other)) { AdifFields(vm, other.associateWith { it }) } }
-            themGroup(); contactGroup(); mineGroup(); weatherGroup(); otherGroup()
+            themGroup(); contactGroup()
+            // Not in a new card: the station's data come from the settings, and the conditions are nothing to type.
+            if (!f.isNew) { mineGroup(); weatherGroup() }
+            otherGroup()
 
             // --- at the very bottom: when this contact went into ADIF, CSV and contest-report files ---
             if (!f.isNew) ExportMarks(f.adif, onClear = vm::clearExportMark, onClearOnline = vm::clearUploadMark)
@@ -1219,4 +1223,12 @@ private fun LoadPhotoButton(ink: androidx.compose.ui.graphics.Color, loading: Bo
         else Icon(Icons.Filled.AccountBox, null, tint = ink)
         Text(if (loading) tr("Ищу фото…") else tr("Загрузить фото"), fontSize = 16.sp, color = ink, modifier = Modifier.padding(start = 6.dp))
     }
+}
+
+/** "Новый RDA: KO-11 · …" for a new contact, or that the district typed does not count any more. */
+@Composable
+internal fun RdaNote(vm: AppState) {
+    val f = vm.form
+    val (text, bad) = ru.r3xed.qsolog.data.Rda.note(f.adif["CNTY"], f.band, vm.rdaWorked)?.takeIf { f.isNew || it.second } ?: return
+    Text(text, color = if (bad) MaterialTheme.colorScheme.error else LocalExtra.current.ok, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
 }

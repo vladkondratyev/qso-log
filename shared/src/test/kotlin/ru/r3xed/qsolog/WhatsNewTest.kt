@@ -26,15 +26,14 @@ class WhatsNewTest {
 
     @Test
     fun computerAndPhonePoints() {
-        // 3.5: the table first on the computer, the saved contact first on the phone; the replacement files of 3.4 after them.
+        // 3.6: FT8, the watch and the widget are the phone's; the blank of the table mode is the computer's.
         I18n.chosen = Lang.RU
         try {
-            assertTrue(WhatsNew.items(desktop = true).first().startsWith("Журнал таблицей"))
-            assertTrue(WhatsNew.items(desktop = false).first().startsWith("Только что записанная связь"))
-            assertTrue(WhatsNew.items(desktop = true).any { it.startsWith("Отдельные окна") })
-            assertTrue(WhatsNew.items(desktop = true).any { "Backspace" in it })
-            assertTrue(WhatsNew.items(desktop = false).none { "OmniRig" in it || "Backspace" in it || "Отдельные окна" in it })
-            assertTrue(WhatsNew.items(desktop = false).any { "Плотный журнал" in it })
+            assertTrue(WhatsNew.items(desktop = false).first().startsWith("FT8 и FT4"))
+            assertTrue(WhatsNew.items(desktop = true).first().startsWith("Удалённая станция"))
+            assertTrue(WhatsNew.items(desktop = true).any { "бланк" in it })
+            assertTrue(WhatsNew.items(desktop = true).none { "Wear OS" in it || "Виджет" in it || "FT8" in it })
+            assertTrue(listOf(true, false).all { d -> WhatsNew.items(d).any { "RDA" in it } })
         } finally {
             I18n.chosen = Lang.SYSTEM
         }

@@ -65,6 +65,9 @@ class QsoDb(context: Context) : SQLiteOpenHelper(context, "qsolog.db", null, 5),
         readableDatabase.rawQuery("SELECT audio FROM qso WHERE audio IS NOT NULL AND audio != ''", null)
             .use { c -> buildSet { while (c.moveToNext()) add(c.getString(0)) } }
 
+    /** How many contacts were made since [ms]. */
+    fun countSince(ms: Long): Int = readableDatabase.rawQuery("SELECT COUNT(*) FROM qso WHERE time_utc >= ?", arrayOf(ms.toString())).use { if (it.moveToFirst()) it.getInt(0) else 0 }
+
     fun all(query: String = ""): List<Qso> {
         // One copy of each repeated text for the whole log (see StringPool): a large log fits the memory.
         val pool = ru.r3xed.qsolog.data.StringPool()

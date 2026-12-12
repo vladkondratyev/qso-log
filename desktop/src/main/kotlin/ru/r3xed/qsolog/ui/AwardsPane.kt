@@ -46,7 +46,9 @@ import ru.r3xed.qsolog.Pane
 import ru.r3xed.qsolog.data.Award
 import ru.r3xed.qsolog.data.AwardStat
 import ru.r3xed.qsolog.data.Awards
+import ru.r3xed.qsolog.data.ModeGroup
 import ru.r3xed.qsolog.data.Qso
+import ru.r3xed.qsolog.data.Rda
 import ru.r3xed.qsolog.tr
 
 /** "Дипломы": DXCC, WAZ, WAS, regions of Russia and RDA counted from the log, worked and confirmed, by band. */
@@ -59,14 +61,14 @@ fun AwardsPane(state: AppState) {
             }
             Text(tr("Дипломы"), style = MaterialTheme.typography.headlineSmall)
         }
-        AwardsBody(state.allQsos, onCluster = state::openDxCluster)
+        AwardsBody(state.allQsos, onCluster = state::openDxCluster, onExportRda = state::exportRda)
     }
 }
 
 /** The award pills, the counts, the bands and what is missing. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun AwardsBody(all: List<Qso>, onCluster: () -> Unit) {
+internal fun AwardsBody(all: List<Qso>, onCluster: () -> Unit, onExportRda: () -> Unit) {
     val x = LocalExtra.current
     var award by rememberSaveable { mutableStateOf(Award.DXCC) }
     var showAll by remember(award) { mutableStateOf(false) }
@@ -95,7 +97,8 @@ internal fun AwardsBody(all: List<Qso>, onCluster: () -> Unit) {
         }
         item {
             Text(
-                tr("Подтверждение — бумажная QSL, LoTW или eQSL. Считается по журналу, без интернета."),
+                if (award == Award.RDA) tr("По правилам RDA с 01.01.2026: КВ-диапазоны, подтверждение — бумажная QSL или HQSL из HAMLOG (отметьте в связи «QSL получена»). LoTW и eQSL не засчитываются. Список районов — rdaward.org, от 01.01.2026.")
+                else tr("Подтверждение — бумажная QSL, LoTW или eQSL. Считается по журналу, без интернета."),
                 style = MaterialTheme.typography.bodyMedium, color = x.muted,
             )
         }
@@ -115,6 +118,11 @@ internal fun AwardsBody(all: List<Qso>, onCluster: () -> Unit) {
                     }
                 }
             }
+        }
+        if (award == Award.RDA) item { RdaTools(onExportRda) }
+        if (award == Award.RDA && s.worked.isNotEmpty()) item {
+            val rows by produceState(emptyList<Rda.Row>(), all) { value = withContext(Dispatchers.Default) { Rda.table(all) } }
+            RdaTable(rows)
         }
         if (award.total != null) item {
             ChartCard(tr("Не хватает: %s", s.missing.size), if (award == Award.DXCC) tr("страны, которых ещё нет в журнале") else null) {
@@ -157,5 +165,48 @@ private fun Tile(title: String, value: Int, total: Int?, modifier: Modifier) {
     Column(modifier.clip(RoundedCornerShape(14.dp)).background(x.field).padding(14.dp)) {
         Text(title, style = MaterialTheme.typography.labelMedium, color = x.muted)
         Text(if (total != null) "$value / $total" else "$value", fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 28.sp)
+    }
+}
+
+/** RDA: the ADIF file with the contacts that count, and the sites it is uploaded to by hand. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RdaTools(onExport: () -> Unit) {
+    val links = androidx.compose.ui.platform.LocalUriHandler.current
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton(onClick = onExport) { Text(tr("Сохранить ADIF для RDA")) }
+        TextButton(onClick = { runCatching { links.openUri(Rda.AWARD_URL) } }) { Text("rdaward.ru") }
+        TextButton(onClick = { runCatching { links.openUri(Rda.CFM_URL) } }) { Text("cfmrda.ru") }
+    }
+}
+
+/** The districts worked by the bands: C — telegraph, P — voice, D — digital; confirmed ones in green. */
+@Composable
+private fun RdaTable(rows: List<Rda.Row>) {
+    val x = LocalExtra.current
+    var all by remember { mutableStateOf(false) }
+    val bands = listOf("160m", "80m", "60m", "40m", "30m", "20m", "17m", "15m", "12m", "10m").filter { b -> rows.any { b in it.cells } }
+    ChartCard(tr("Район × диапазон × вид"), tr("C — телеграф, P — голос, D — цифра; зелёным — подтверждено")) {
+        Column(Modifier.horizontalScroll(rememberScrollState())) {
+            Row {
+                Text("RDA", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = x.muted, modifier = Modifier.width(64.dp))
+                bands.forEach { Text(it, fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = x.muted, modifier = Modifier.width(52.dp)) }
+            }
+            (if (all) rows else rows.take(50)).forEach { r ->
+                Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(r.code, fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = if (r.confirmed) x.ok else MaterialTheme.colorScheme.onSurface, modifier = Modifier.width(64.dp))
+                    bands.forEach { b ->
+                        Row(Modifier.width(52.dp)) {
+                            val c = r.cells[b].orEmpty()
+                            listOf(ModeGroup.CW to "C", ModeGroup.PHONE to "P", ModeGroup.DIGI to "D").forEach { (g, l) ->
+                                Text(if (g in c) l else "·", fontFamily = Mono, fontSize = 14.sp, fontWeight = if (g in c) FontWeight.Bold else null, color = if (c[g] == true) x.ok else if (g in c) MaterialTheme.colorScheme.onSurface else x.muted)
+                            }
+                        }
+                    }
+                    Text(r.name, fontSize = 13.sp, color = x.muted, maxLines = 1)
+                }
+            }
+        }
+        if (!all && rows.size > 50) TextButton(onClick = { all = true }) { Text(tr("Показать все (%s)", rows.size)) }
     }
 }

@@ -31,7 +31,7 @@ class I18nTest {
         val root = File("..").canonicalFile
         val call = Regex("""\btr\("((?:[^"\\]|\\.)*)"""")
         val missing = mutableListOf<String>()
-        listOf("app/src/main/java", "desktop/src/main/kotlin", "shared/src/main/kotlin").forEach { dir ->
+        listOf("app/src/main/java", "desktop/src/main/kotlin", "wear/src/main/java", "shared/src/main/kotlin").forEach { dir ->
             File(root, dir).walk().filter { it.extension == "kt" && it.name != "I18nEn.kt" }.forEach { f ->
                 call.findAll(f.readText()).forEach { m ->
                     val key = m.groupValues[1].replace("\\\"", "\"").replace("\\$", "$").replace("\\\\", "\\")

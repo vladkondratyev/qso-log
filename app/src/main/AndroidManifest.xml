@@ -18,6 +18,10 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- "Удалённая станция": the radio's sound from the home computer with the screen off. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <!-- "Запускать вместе с QSO-LOG": the apps with a launcher icon, to pick from. -->
     <queries>
         <intent>
@@ -47,6 +51,21 @@
             android:name=".data.DxService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <service android:name=".data.WatchService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/" />
+            </intent-filter>
+        </service>
+        <service android:name=".data.RemoteService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+        <receiver android:name=".data.AirWidget" android:exported="false" android:label="QSO-LOG">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_air" />
+        </receiver>
+        <service android:name=".data.AirJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!-- Hands voice notes to other apps when the user shares them. -->
         <provider

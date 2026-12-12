@@ -97,7 +97,7 @@ fun DxClusterPane(vm: AppState) {
     val shown = spots.filter { s ->
         (vm.dxBand == null || s.band == vm.dxBand) &&
             (vm.dxGroups.isEmpty() || DxCluster.group(s.mode) in vm.dxGroups) &&
-            (!vm.dxOnlyNew || marks[s] in setOf(DxMark.NEW_COUNTRY, DxMark.NEW_REGION, DxMark.NEW_BAND, DxMark.NEW_MODE))
+            (!vm.dxOnlyNew || marks[s] in setOf(DxMark.NEW_COUNTRY, DxMark.NEW_REGION, DxMark.NEW_RDA, DxMark.NEW_BAND, DxMark.NEW_MODE))
     }.let { if (vm.dxByFreq) it.sortedBy { s -> s.khz } else it }
     // "По трансиверу": the band and the mode group follow the radio's CAT.
     val rig = vm.catRig
@@ -353,6 +353,7 @@ private fun DxTag(mark: DxMark, s: DxSpot) {
     val (text, bg, fg) = when (mark) {
         DxMark.NEW_COUNTRY -> Triple(tr("новая страна"), x.hl, x.hlInk)
         DxMark.NEW_REGION -> Triple(tr("новая область"), x.hl, x.hlInk)
+        DxMark.NEW_RDA -> Triple(tr("новый RDA"), x.hl, x.hlInk)
         DxMark.NEW_BAND -> Triple(tr("новый на %s", s.band.orEmpty()), MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
         DxMark.NEW_MODE -> Triple(tr("новый вид"), MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
         DxMark.WORKED -> Triple(tr("✓ в журнале"), x.okBg, x.ok)

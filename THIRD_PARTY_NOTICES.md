@@ -14,6 +14,10 @@
 | Eclipse Temurin (OpenJDK) | встроенная Java в сборках для macOS, Windows и Linux | GPLv2 with Classpath Exception |
 | Launch4j | запускатель `QSO-LOG.exe` | BSD / MIT (заголовок exe) |
 | usb-serial-for-android (mik3y) | CAT по USB-кабелю на Android | MIT |
+| ft8_lib (Kārlis Goba) | приём и передача FT8 и FT4 на телефоне, `app/src/main/cpp/ft8_lib/` | MIT, [текст](app/src/main/cpp/ft8_lib/LICENSE) |
+| KISS FFT (Mark Borgerding) | в составе ft8_lib | BSD 3-Clause |
+| Wear Compose, Tiles, ProtoLayout (AndroidX), Guava | приложение для часов | Apache License 2.0 |
+| Google Play services (wearable) | связь телефона и часов | условия Google APIs |
 | jSerialComm (Fazecast) | CAT через COM-порт на компьютере | Apache License 2.0 (или LGPL 3.0, на выбор) |
 
 Картографические данные © участники OpenStreetMap, лицензия ODbL. Тайлы загружаются с серверов OpenStreetMap
@@ -30,4 +34,5 @@
   по паспортам производителей.
 - **Субъекты РФ в любительских позывных** — список субъектов Российской Федерации и их идентификаторов,
   Союз радиолюбителей России (СРР), https://srr.ru.
+- **Районы диплома RDA** (`shared/src/main/resources/rda.txt`) — список районов на 01.01.2026, https://rdaward.org.
 - **Любительские диапазоны РФ** — решение ГКРЧ от 15 июля 2010 г. № 10-07-01.

@@ -74,6 +74,14 @@ fun main(args: Array<String>) {
             check(state.blankCard)
             for (i in 1..40) { state.newQso(); state.setCall("R${i % 10}A${'A' + i % 26}DEMO"); state.saveAndNext()?.let { error("not saved: $it") } }
             state.closeEditor(); shot("table")
+            // A made-up radio: the S-meter's scale beside its figures.
+            val radio = fakeRigctld()
+            state.changeCat(state.catConfig.copy(enabled = true, rig = ru.r3xed.qsolog.cat.Rigs.RIGCTLD, link = ru.r3xed.qsolog.cat.CatLinkType.NETWORK, host = "127.0.0.1", port = radio.localPort))
+            state.newQso(); delay(1500)
+            for ((w, h) in listOf(1440 to 900, 1024 to 700, 720 to 480)) shot("rig-$w", w, h)
+            rigStrength = 30; delay(1500); shot("rig-strong", 1440, 900)
+            state.toggleCompactCard(); shot("rig-ordinary", 1280, 800); state.toggleCompactCard()
+            state.closeEditor(); state.changeCat(state.catConfig.copy(enabled = false)); radio.close()
             val known = state.allQsos.maxByOrNull { q -> state.allQsos.count { it.call == q.call } + (if (q.locator.isNotBlank()) 10 else 0) }!!
             state.newQso(); shot("new-empty")
             state.setCall("JA1"); shot("new-prefix")

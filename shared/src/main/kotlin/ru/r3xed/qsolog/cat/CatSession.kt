@@ -35,6 +35,8 @@ class CatSession(
     private val freq = AtomicReference<CatCommand.Freq?>(null)
     private val mode = AtomicReference<CatCommand.Mode?>(null)
     private val ptt = AtomicReference<CatCommand.Ptt?>(null)
+    /** The radio was told to transmit and not yet told to stop: it is never left so, whatever happens to the link. */
+    @Volatile private var keyed = false
     private val raws = java.util.concurrent.ConcurrentLinkedQueue<String>()
 
     /** True while the link is open (a [CatCommand.Raw] can go). */
@@ -63,9 +65,17 @@ class CatSession(
 
     fun stop() {
         running = false
-        runCatching { link?.close() }
-        thread?.interrupt()
+        val l = link
+        val t = thread
         thread = null
+        if (keyed) {
+            // The loop takes the radio off the air first; then the link goes, and at the latest in a second.
+            wake.release()
+            Thread({ runCatching { t?.join(1000) }; runCatching { l?.close() }; t?.interrupt() }, "CAT-release").start()
+            return
+        }
+        runCatching { l?.close() }
+        t?.interrupt()
     }
 
     private companion object {
@@ -103,13 +113,19 @@ class CatSession(
                 // Asked while there was no link: the user has moved on.
                 freq.set(null)
                 mode.set(null)
-                ptt.set(null)
+                // The link was lost on transmit: back to receive before anything else.
+                ptt.set(if (keyed) CatCommand.Ptt(false) else null)
                 connected = true
                 while (running) {
                     // CW text and spots, in the order given.
                     while (true) { val r = raws.poll() ?: break; driver.raw(io, r) }
                     // Transmit on or off first: a program waits for it to start or stop its audio.
-                    ptt.getAndSet(null)?.let { io.clear(); driver.setPtt(io, it.on) }
+                    ptt.getAndSet(null)?.let {
+                        if (it.on) keyed = true
+                        io.clear()
+                        driver.setPtt(io, it.on)
+                        if (!it.on) keyed = false
+                    }
                     // A transverter: the real frequency asked becomes the radio's IF.
                     if (!driver.settling) freq.getAndSet(null)?.let { io.clear(); driver.setFreq(io, config.rigHz(it.hz)) }
                     mode.getAndSet(null)?.let { io.clear(); driver.setMode(io, it.mode) }
@@ -141,6 +157,7 @@ class CatSession(
                     wake.drainPermits()
                 }
                 connected = false
+                if (keyed && !running) { runCatching { io.clear(); driver.setPtt(io, false) }; keyed = false }
                 l.close()
             } catch (e: InterruptedException) {
                 break
