@@ -17,6 +17,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -56,7 +57,7 @@ private val DeleteRed = Color(0xFFC62828)
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun AudioPlayButton(file: File, onDelete: () -> Unit, onShare: (() -> Unit)? = null, modifier: Modifier = Modifier) {
+fun AudioPlayButton(file: File, onDelete: () -> Unit, onShare: (() -> Unit)? = null, modifier: Modifier = Modifier, /** One low line, for the blank of the table mode. */ small: Boolean = false) {
     var player by remember(file) { mutableStateOf<Clip?>(null) }
     var positionMs by remember(file) { mutableIntStateOf(0) }
     val totalMs = remember(file) { VoiceNotes.durationMs(file).toInt() }
@@ -94,7 +95,17 @@ fun AudioPlayButton(file: File, onDelete: () -> Unit, onShare: (() -> Unit)? = n
     // Saving and deleting live in a visible "⋮" menu next to the button (no hidden long presses).
     var menu by remember(file) { mutableStateOf(false) }
     Row(modifier) {
-        Column(
+        if (small) Row(
+            Modifier.fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.primary)
+                .clickable(role = Role.Button, onClickLabel = if (player != null) tr("Остановить") else tr("Проиграть запись")) { if (player != null) stopPlayback() else startPlayback() }
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val fg = MaterialTheme.colorScheme.onPrimary
+            Icon(if (player != null) Icons.Filled.Stop else Icons.Filled.PlayArrow, if (player != null) tr("Остановить") else tr("Проиграть запись"), Modifier.size(18.dp), tint = fg)
+            val shown = if (player != null) positionMs else totalMs
+            Text("%d:%02d".format(shown / 60000, shown / 1000 % 60), fontFamily = Mono, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = fg)
+        } else Column(
             Modifier
                 .width(76.dp)
                 .fillMaxHeight()

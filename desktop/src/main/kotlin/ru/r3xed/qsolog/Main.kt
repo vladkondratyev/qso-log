@@ -178,11 +178,14 @@ fun main(args: Array<String>) {
         // The windows come back where and as big as they were (WindowPlaces).
         val windowState = rememberKeptWindow(state, "main", 1024.dp, 700.dp, centered = true)
         val cardWindow = rememberKeptWindow(state, "card", 640.dp, 780.dp)
+        // The blank of the table mode is wide and low: its window has a place and a size of its own.
+        val blankWindow = rememberKeptWindow(state, "blank", 1240.dp, 480.dp)
         val dxWindow = rememberKeptWindow(state, "dx", 560.dp, 760.dp)
         val bandmapWindow = rememberKeptWindow(state, "bandmap", 300.dp, 760.dp)
         val keepWindows = {
             state.keepWindow("main", windowState)
             state.keepWindow("card", cardWindow)
+            state.keepWindow("blank", blankWindow)
             state.keepWindow("dx", dxWindow)
             state.keepWindow("bandmap", bandmapWindow)
         }
@@ -371,20 +374,21 @@ fun main(args: Array<String>) {
             }
         }
         // "Отдельное окно: карточка QSO" and "… DX-кластер": each in a window of its own, apart.
-        if (state.separateCard && (state.pane == Pane.Edit || state.pane == Pane.Contest)) {
+        val blank = state.blankCard && state.pane == Pane.Edit
+        if (state.separateCard && (state.pane == Pane.Edit || state.pane == Pane.Contest)) key(blank) {
             Window(
                 onCloseRequest = { if (state.pane == Pane.Edit) state.requestClose() else state.requestCloseContest() },
                 title = if (state.form.isNew) tr("Добавить QSO") else tr("QSO с %s", state.form.call),
                 icon = painterResource("icon.png"),
-                state = cardWindow,
+                state = if (blank) blankWindow else cardWindow,
                 onPreviewKeyEvent = onKeyAway,
             ) {
-                LaunchedEffect(Unit) { keepPlace(state, "card", window, Dimension(480, 520)) }
+                LaunchedEffect(Unit) { keepPlace(state, if (blank) "blank" else "card", window, if (blank) Dimension(720, 420) else Dimension(480, 520)) }
                 if (IS_MAC) mainMenu?.let { key(state.language) { AppMenuBar(state, it) } }
                 WindowTheme(state, "card") {
                     key(state.language) {
                         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
-                            if (state.pane == Pane.Contest) key(state.editSession) { ContestPane(state) } else key(state.editSession) { EditPane(state, compact = state.tableMode && state.compactCard) }
+                            if (state.pane == Pane.Contest) key(state.editSession) { ContestPane(state) } else key(state.editSession) { EditPane(state, blank = blank) }
                         }
                     }
                 }
@@ -709,9 +713,12 @@ fun App(state: AppState, files: Exports) {
             val cardAway = state.separateCard && (state.pane == Pane.Edit || state.pane == Pane.Contest)
             val table = state.tableMode && state.pane in setOf(Pane.Empty, Pane.Edit, Pane.Contest)
             if (table) Box(Modifier.weight(1f).fillMaxWidth()) {
-                ru.r3xed.qsolog.ui.LogTable(state, NEW_SHORTCUT, files.exportSelected, Modifier.fillMaxSize())
+                ru.r3xed.qsolog.ui.LogTable(
+                    state, NEW_SHORTCUT, files.exportSelected, Modifier.fillMaxSize(),
+                    card = if (!cardAway && state.blankCard && state.pane == Pane.Edit) { { key(state.editSession) { EditPane(state, blank = true, fill = false) } } } else null,
+                )
                 if (!cardAway) when (state.pane) {
-                    Pane.Edit -> ru.r3xed.qsolog.ui.TableCardOverlay({ state.cardHasFocus = it }, compact = state.compactCard) { key(state.editSession) { EditPane(state, compact = state.compactCard) } }
+                    Pane.Edit -> if (!state.blankCard) ru.r3xed.qsolog.ui.TableCardOverlay({ state.cardHasFocus = it }) { key(state.editSession) { EditPane(state) } }
                     Pane.Contest -> ru.r3xed.qsolog.ui.TableCardOverlay { key(state.editSession) { ContestPane(state) } }
                     else -> {}
                 }

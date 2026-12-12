@@ -610,6 +610,9 @@ class AppState {
     /** «Компактная карточка QSO» of the table mode; off — the card as it was before (wish 12.12.2026). */
     var compactCard by mutableStateOf(prefs.compactCard); private set
 
+    /** The card is the blank of cells (ui/BlankCard.kt): in the table mode, over the table or in its own window. */
+    val blankCard: Boolean get() = tableMode && compactCard
+
     fun toggleCompactCard() {
         compactCard = !compactCard
         prefs.compactCard = compactCard
@@ -1929,8 +1932,10 @@ class AppState {
      * ↑ ↓ with a saved contact's card open over the table and no field in it: the card of the row above or below.
      * Changes are not dropped: the card asks to save or close first.
      */
+    fun sayUnsaved() = say(tr("Сначала сохраните изменения (F12) или закройте карточку (Esc)"))
+
     fun stepTableCard(delta: Int) {
-        if (hasUnsavedChanges) { say(tr("Сначала сохраните изменения (F12) или закройте карточку (Esc)")); return }
+        if (hasUnsavedChanges) { sayUnsaved(); return }
         if (logCursor != form.id) logCursor = form.id
         moveLogCursor(delta)
         if (logCursor != form.id) cursorQso()?.let { edit(it) }

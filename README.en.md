@@ -1036,13 +1036,14 @@ import and the reference are also in the File menu.
 ### Log as a table
 
 Since 2.9.3: "View → Log as a table". The whole log as a compact table over the window: pick the columns, click a header
-to sort, search, filter and group by band, mode, date, station, country or region above it. A new QSO opens as a compact
-card over the table. The Cabrillo report writes the full header (CATEGORY-POWER, -ASSISTED, -TRANSMITTER, GRID-LOCATOR,
+to sort, search, filter and group by band, mode, date, station, country or region above it. A new QSO opens as a
+card. The Cabrillo report writes the full header (CATEGORY-POWER, -ASSISTED, -TRANSMITTER, GRID-LOCATOR,
 CLUB, OPERATORS, NAME, ADDRESS, EMAIL). Since 2.9.6 drag a header's edge to change a column's width, double-click the edge to fit
 the contents; the export dots (ADIF, CSV, Cabrillo, HAMLOG) sit next to the number.
 Since 3.5 the rows are lower: the margin around the text goes from zero to half a letter (Settings → Interface). The QSO
-card over the table is wider and lower, so all of it fits on the screen; the "Compact QSO card" switch there brings the
-former one back.
+card in this mode is a blank of cells above the table: the callsign, frequency and reports, the modes and bands, every ADIF
+field, the past contacts and the map are in sight at once, and the log below stays open. With "Separate window: QSO card" on,
+the same blank opens in a window of its own. The "Compact QSO card" switch there brings the ordinary card back.
 
 As a callsign is typed the card shows at once, without the internet, the country or region, the distance, the short and
 long path bearings, the CQ and ITU zones and the local time.

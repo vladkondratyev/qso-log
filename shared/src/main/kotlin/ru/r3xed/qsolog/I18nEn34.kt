@@ -121,8 +121,8 @@ internal val EN_3_4: Map<String, String> = mapOf(
         "These letters have signals of their own, absent from the international alphabet; the other Russian letters are in the table above. Ъ is hardly ever heard on the air.",
     "Дополнительно: знаки и служебные сигналы" to "Extra: punctuation and prosigns",
     "Компактная карточка QSO" to "Compact QSO card",
-    "Для журнала таблицей: карточка шире и ниже, позывной, частота и рапорты в одну строку, данные станции, прошлые связи и карта рядом — всё на экране без прокрутки. Выключено — обычная карточка." to
-        "For the log as a table: the card is wider and lower, the callsign, the frequency and the reports in one line, the station, the past contacts and the map side by side — all on the screen without scrolling. Off — the ordinary card.",
+    "Для журнала таблицей: бланк из ячеек над таблицей — все поля связи сразу на виду, журнал под ним не закрыт; так же и в отдельном окне. Выключено — обычная карточка." to
+        "For the log as a table: a blank of cells above the table — every field of the contact in sight, the log below stays open; the same in a window of its own. Off — the ordinary card.",
     "Отступы в таблице" to "Table margins",
     "Меньше отступ" to "Smaller margin",
     "Больше отступ" to "Larger margin",
@@ -141,8 +141,8 @@ internal val EN_3_4: Map<String, String> = mapOf(
     "Одна строка на связь: на экране вдвое больше связей." to "One line a contact: twice as many on the screen.",
     "Журнал таблицей: логотип и номер версии слева вверху, строки компактнее; отступ вокруг текста настраивается от 0 до половины буквы (Настройки → Интерфейс)." to
         "The log as a table: the logo and the version at the top left, lower rows; the margin around the text is set from 0 to half a letter (Settings → Interface).",
-    "Компактная карточка QSO в табличном режиме: шире и ниже, всё на экране без прокрутки. Прежняя карточка возвращается переключателем в настройках интерфейса." to
-        "A compact QSO card in the table mode: wider and lower, all on the screen without scrolling. A switch in the interface settings brings the former card back.",
+    "Карточка QSO в табличном режиме — бланк из ячеек над таблицей: все поля связи сразу на виду, журнал под ним не закрыт; такой же бланк и в отдельном окне. Обычная карточка возвращается переключателем в настройках интерфейса." to
+        "The QSO card in the table mode is a blank of cells above the table: every field of the contact in sight, the log below stays open; the same blank in a window of its own. A switch in the interface settings brings the ordinary card back.",
     "Новое QSO: страна или область, расстояние, азимут по короткому и длинному пути, зоны CQ и ITU и местное время видны сразу при наборе позывного, без интернета." to
         "New QSO: the country or region, the distance, the short and long path bearings, the CQ and ITU zones and the local time show at once as the callsign is typed, without the internet.",
     "Только что записанная связь всегда видна в журнале: раньше при сортировке «новые сверху» она могла остаться над видимой частью списка." to
@@ -161,4 +161,13 @@ internal val EN_3_4: Map<String, String> = mapOf(
         "Xiegu X6200 / X6100 over Wi-Fi (WFSERVER): a hint in the CAT settings on what to start in the radio and which name and password to enter.",
     "Исправлено: Backspace в поле адреса «Обмен по Wi-Fi» и в других окнах больше не предлагает удалить выделенные связи." to
         "Fixed: Backspace in the address field of “Wi-Fi exchange” and in other dialogs no longer offers to delete the selected contacts.",
+    "Прошлые связи" to "Past contacts",
+    "QSL получ." to "QSL rcvd",
+    "Укажите свой локатор в настройках" to "Enter your locator in the settings",
+    "Нет координат: впишите локатор корреспондента" to "No coordinates: enter the station's locator",
+    "Фото" to "Photo",
+    "Трасса" to "Path",
+    "Путь, км" to "Distance, km",
+    "Азимут" to "Bearing",
+    "Длинный" to "Long path",
 )

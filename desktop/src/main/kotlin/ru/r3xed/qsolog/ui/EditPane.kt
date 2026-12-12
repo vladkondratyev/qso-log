@@ -136,30 +136,12 @@ import ru.r3xed.qsolog.data.MODES
 import ru.r3xed.qsolog.utc
 
 
-/** How much smaller the compact card is drawn: its text comes out a little larger than the table's. */
-private const val COMPACT_CARD = 0.85f
-
 /**
- * The card of a contact. [compact] — the wide and low card of the table mode (wish 12.12.2026): drawn smaller, the
- * callsign, the frequency and the reports in one line, the station, the past contacts and the map side by side.
+ * The card of a contact. [blank] — the card of the table mode (wish 12.12.2026): cells with every field in sight, see
+ * [BlankCard]; [fill] — it has a window of its own to fill, otherwise it is as high as it needs.
  */
 @Composable
-fun EditPane(vm: AppState, compact: Boolean = false) {
-    if (!compact) { EditCard(vm, null); return }
-    BoxWithConstraints(propagateMinConstraints = true) {
-        val d = androidx.compose.ui.platform.LocalDensity.current
-        val width = maxWidth / COMPACT_CARD
-        androidx.compose.runtime.CompositionLocalProvider(
-            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density * COMPACT_CARD, d.fontScale),
-        ) { EditCard(vm, width) }
-    }
-}
-
-/** [compact] — the width the compact card has for its layout; null — the ordinary card. */
-@Composable
-private fun EditCard(vm: AppState, compact: androidx.compose.ui.unit.Dp?) {
-    val oneLine = compact != null && compact >= 1080.dp
-    val columns = compact != null && compact >= 900.dp
+fun EditPane(vm: AppState, blank: Boolean = false, fill: Boolean = true) {
     val f = vm.form
     val x = LocalExtra.current
     var showMap by remember(vm.editSession) { mutableStateOf(false) }
@@ -217,7 +199,7 @@ private fun EditCard(vm: AppState, compact: androidx.compose.ui.unit.Dp?) {
     // F2–F5 jump to the callsign, frequency and reports, F6 sets the current time, F8 saves and opens the next card,
     // F12 saves (F1 and F9 work in the whole window, see Main.kt).
     Column(
-        (if (compact != null) Modifier.fillMaxWidth() else Modifier.fillMaxSize()).background(MaterialTheme.colorScheme.background).onPreviewKeyEvent { e ->
+        (if (blank && !fill) Modifier.fillMaxWidth() else Modifier.fillMaxSize()).background(MaterialTheme.colorScheme.background).onPreviewKeyEvent { e ->
             if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             val digit = DIGIT_KEYS.indexOf(e.key)
             val c = e.chord()
@@ -255,10 +237,29 @@ private fun EditCard(vm: AppState, compact: androidx.compose.ui.unit.Dp?) {
                 else -> false
             }
         },
-        // The compact card is as tall as it needs: its bottom bar keeps to the bottom edge, the rest to the top.
-        verticalArrangement = Arrangement.SpaceBetween,
     ) {
-      Column(Modifier.weight(1f, fill = compact == null)) {
+      if (blank) {
+        BlankCard(
+            vm,
+            BlankFocus(
+                call = Modifier.focusRequester(callFocus).onFocusChanged { callFocused = it.isFocused },
+                freq = Modifier.focusRequester(freqFocus),
+                rst = Modifier.focusRequester(rstFocus).onFocusChanged { rstSentFocused = it.isFocused },
+                rcvd = Modifier.focusRequester(rstRcvdFocus).onFocusChanged { rstRcvdFocused = it.isFocused },
+                // Space leaves the code for the callsign in a contest contact only.
+                contestRcvd = Modifier.focusRequester(contestRcvdFocus).onFocusChanged { contestRcvdFocused = it.isFocused && ContestMode.isContest(vm.form.adif) },
+            ),
+            fill = fill, callError = error == CALL_ERROR, onClose = close,
+            onSave = { showSaveError(vm.trySave()) }, onNext = { showSaveError(vm.saveAndNext()) },
+            onDelete = { confirmDelete = true },
+            onShare = {
+                val form = vm.form
+                shareForm(form, vm.myPositionFor(form), form.audio.ifBlank { null }?.let { vm.voice.file(it) }, vm::say)
+            },
+            onMap = { showMap = true }, onFocusCall = { callFocus.requestFocus() },
+        )
+      } else {
+      Column(Modifier.weight(1f)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = close, modifier = Modifier.size(52.dp)) {
                 Icon(Icons.Filled.Close, tr("Закрыть (Esc)"), Modifier.size(30.dp))
@@ -289,8 +290,8 @@ private fun EditCard(vm: AppState, compact: androidx.compose.ui.unit.Dp?) {
         }
 
         Column(
-            Modifier.weight(1f, fill = compact == null).verticalScroll(scroll).padding(horizontal = if (compact != null) 16.dp else 24.dp),
-            verticalArrangement = Arrangement.spacedBy(if (compact != null) 8.dp else 10.dp),
+            Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             // What is typed comes first and never moves: the station's data, found later, shows up below the reports.
             // --- callsign and frequency ---
@@ -301,7 +302,7 @@ private fun EditCard(vm: AppState, compact: androidx.compose.ui.unit.Dp?) {
             val quick = quickReports(f.mode)
             val rstKeyboard = if (quick.first().startsWith("-")) KeyboardType.Text else KeyboardType.Number
             val swl = ru.r3xed.qsolog.data.Swl.isSwl(f.adif)
-            val rstWidth = (if (oneLine) 142.dp else 150.dp) * LocalTextBoost.current
+            val rstWidth = 150.dp * LocalTextBoost.current
             val sentReport = @Composable { m: Modifier ->
                 Row(m, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
                     RstField(if (swl) tr("Мой RST") else tr("RST отправлен"), f.rstSent, { vm.update(vm.form.copy(rstSent = it)) }, Modifier.width(rstWidth).focusRequester(rstFocus).onFocusChanged { rstSentFocused = it.isFocused }, rstKeyboard, onNext = { rstRcvdFocus.requestFocus() })
@@ -320,7 +321,7 @@ private fun EditCard(vm: AppState, compact: androidx.compose.ui.unit.Dp?) {
                     }
                 }
             }
-            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = if (oneLine) Alignment.CenterVertically else Alignment.Top) {
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = f.call,
                     onValueChange = vm::setCall,
@@ -348,7 +349,7 @@ private fun EditCard(vm: AppState, compact: androidx.compose.ui.unit.Dp?) {
                     ) else OutlinedTextFieldDefaults.colors(unfocusedBorderColor = MaterialTheme.colorScheme.primary),
                 )
                 // Frequency next to the callsign: typing it picks the band below by itself.
-                Field(tr("Частота, МГц"), f.freq, vm::setFreq, Modifier.width((if (oneLine) 160.dp else 190.dp) * LocalTextBoost.current).padding(top = if (oneLine) 0.dp else 8.dp).focusRequester(freqFocus), KeyboardType.Decimal, mono = true, onNext = { rstFocus.requestFocus() })
+                Field(tr("Частота, МГц"), f.freq, vm::setFreq, Modifier.width(190.dp * LocalTextBoost.current).padding(top = 8.dp).focusRequester(freqFocus), KeyboardType.Decimal, mono = true, onNext = { rstFocus.requestFocus() })
                 if (f.audio.isNotBlank()) {
                     AudioPlayButton(
                         vm.voice.file(f.audio),
@@ -360,8 +361,6 @@ private fun EditCard(vm: AppState, compact: androidx.compose.ui.unit.Dp?) {
                         modifier = Modifier.fillMaxHeight().padding(top = 8.dp),
                     )
                 }
-                // The compact card: the reports in the same line, the fields' order for Tab is unchanged.
-                if (oneLine) { sentReport(Modifier.weight(0.85f)); rcvdReport(Modifier.weight(0.85f)) }
             }
             if (tint != null && error != CALL_ERROR) dupe.note(f.band, f.mode)?.let { Text(it, color = tint, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
             if (f.isNew) CallPlaceLine(vm)
@@ -390,7 +389,7 @@ private fun EditCard(vm: AppState, compact: androidx.compose.ui.unit.Dp?) {
             ChoiceRow(tr("Вид связи"), modes, f.mode, vm::setMode)
             ChoiceRow(tr("Диапазон"), bands, f.band, vm::setBand)
 
-            if (!oneLine) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 sentReport(Modifier.weight(1f))
                 rcvdReport(Modifier.weight(1f))
             }
@@ -403,13 +402,7 @@ private fun EditCard(vm: AppState, compact: androidx.compose.ui.unit.Dp?) {
 
             // --- two columns: who the station is and how far | whether and when it was worked ---
             // In the narrowest window the two go one under the other.
-            if (columns) {
-                if (f.call.length >= 3 || f.name.isNotBlank()) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Column(Modifier.weight(1f)) { StationCard(vm) }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) { DupeCard(vm); HistoryCard(vm) }
-                    Column(Modifier.weight(1f)) { DistanceCard(vm, onOpenMap = { showMap = true }) }
-                }
-            } else BoxWithConstraints {
+            BoxWithConstraints {
                 val wide = maxWidth >= 640.dp
                 val left = @Composable { StationCard(vm) }
                 val right = @Composable {
@@ -425,7 +418,7 @@ private fun EditCard(vm: AppState, compact: androidx.compose.ui.unit.Dp?) {
                 }
             }
             // --- distance & map, the whole width of the card ---
-            if (!columns) DistanceCard(vm, onOpenMap = { showMap = true })
+            DistanceCard(vm, onOpenMap = { showMap = true })
 
             // --- all fields: each group opens on its own, the header says how many fields are filled ---
             Label(tr("Все поля ADIF"))
@@ -463,10 +456,7 @@ private fun EditCard(vm: AppState, compact: androidx.compose.ui.unit.Dp?) {
             // Anything else the imported log carried, shown under its ADIF name.
             val other = f.adif.keys.filter { it !in AdifLabels.KNOWN && it !in ExportFormat.FIELDS && it !in ru.r3xed.qsolog.data.OnlineLog.FIELDS }
             val otherGroup = @Composable { if (other.isNotEmpty()) FieldGroup(tr("Другие поля ADIF"), filled(other)) { AdifFields(vm, other.associateWith { it }) } }
-            if (columns) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) { themGroup(); contactGroup() }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) { mineGroup(); weatherGroup(); otherGroup() }
-            } else { themGroup(); contactGroup(); mineGroup(); weatherGroup(); otherGroup() }
+            themGroup(); contactGroup(); mineGroup(); weatherGroup(); otherGroup()
 
             // --- at the very bottom: when this contact went into ADIF, CSV and contest-report files ---
             if (!f.isNew) ExportMarks(f.adif, onClear = vm::clearExportMark, onClearOnline = vm::clearUploadMark)
@@ -476,9 +466,9 @@ private fun EditCard(vm: AppState, compact: androidx.compose.ui.unit.Dp?) {
 
       // --- bottom bar ---
       Column {
-        val barHeight = if (compact != null) 48.dp else 60.dp
+        val barHeight = 60.dp
         HorizontalDivider(color = x.line)
-        Column(if (compact != null) Modifier.padding(horizontal = 16.dp, vertical = 8.dp) else Modifier.padding(horizontal = 24.dp, vertical = 12.dp)) {
+        Column(Modifier.padding(horizontal = 24.dp, vertical = 12.dp)) {
             error?.takeIf { it != CALL_ERROR }?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(bottom = 8.dp))
             }
@@ -525,6 +515,7 @@ private fun EditCard(vm: AppState, compact: androidx.compose.ui.unit.Dp?) {
                 }
             }
         }
+      }
       }
     }
 
@@ -597,7 +588,7 @@ private fun CardClock(vm: AppState) {
  * region, the distance, the short and the long path, the zones, the local time there. One quiet line under the callsign.
  */
 @Composable
-private fun CallPlaceLine(vm: AppState) {
+internal fun CallPlaceLine(vm: AppState, style: TextStyle = MaterialTheme.typography.bodyMedium, maxLines: Int = 2) {
     val call = vm.form.call
     if (call.length < 2) return
     val place = remember(call) { ru.r3xed.qsolog.data.CallPlace.of(call) } ?: return
@@ -613,7 +604,7 @@ private fun CallPlaceLine(vm: AppState) {
     }
     Text(
         listOfNotNull(place.title, path, "CQ ${place.cqZone} · ITU ${place.ituZone}", tr("там ≈ %s", "%02d:%02d".format(place.localTime(now).hour, place.localTime(now).minute))).joinToString(" · "),
-        style = MaterialTheme.typography.bodyMedium, color = LocalExtra.current.muted, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        style = style, color = LocalExtra.current.muted, maxLines = maxLines, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
     )
 }
 
@@ -920,7 +911,7 @@ private fun Label(text: String, value: String? = null) {
 private val CALL_ERROR get() = tr("Введите позывной")
 
 /** Reports most often given in this mode, offered as one-tap buttons under the RST fields. */
-private fun quickReports(mode: String): List<String> = when (defaultRst(mode)) {
+internal fun quickReports(mode: String): List<String> = when (defaultRst(mode)) {
     "599" -> listOf("599", "579", "559")
     "-10" -> listOf("-05", "-10", "-15")
     else -> listOf("59", "57", "55")
@@ -1079,22 +1070,24 @@ private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
  * 1411 → 14.11), what is short is completed when the field is left, ↑ and ↓ step a minute or a day.
  */
 @Composable
-fun DateTimeField(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, date: Boolean) {
+fun DateTimeField(
+    label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, date: Boolean,
+    /** Draws the field in its own way (the blank's cells); null — outlined. */
+    cell: (@Composable (TextFieldValue, (TextFieldValue) -> Unit, Modifier) -> Unit)? = null,
+) {
     val live: (String) -> String = if (date) ru.r3xed.qsolog.data.DateTimeInput::liveDate else ru.r3xed.qsolog.data.DateTimeInput::liveTime
     fun today() = java.time.LocalDate.now(java.time.ZoneOffset.UTC)
     fun finish(v: String) = if (date) ru.r3xed.qsolog.data.DateTimeInput.finishDate(v, today()) else ru.r3xed.qsolog.data.DateTimeInput.finishTime(v)
     var tf by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
     // Changed from outside (F6, the clock of a new card): the cursor to the end.
     val shown = if (tf.text == value) tf else TextFieldValue(value, TextRange(value.length))
-    OutlinedTextField(
-        value = shown,
-        onValueChange = { v ->
+    val edit = { v: TextFieldValue ->
             val text = live(v.text)
             val at = ru.r3xed.qsolog.data.DateTimeInput.cursor(v.text, v.selection.end, text, live)
             tf = TextFieldValue(text, TextRange(at))
             if (text != value) onChange(text)
-        },
-        modifier = modifier
+    }
+    val keys = modifier
             .onFocusChanged { if (!it.isFocused) finish(value).let { v -> if (v != value) onChange(v) } }
             .onPreviewKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown || e.isCtrlPressed || e.isMetaPressed || e.isAltPressed) return@onPreviewKeyEvent false
@@ -1103,7 +1096,12 @@ fun DateTimeField(label: String, value: String, onChange: (String) -> Unit, modi
                 else ru.r3xed.qsolog.data.DateTimeInput.stepTime(value, step * (if (e.isShiftPressed) 10 else 1))
                 if (v != value) onChange(v)
                 true
-            },
+            }
+    if (cell != null) { cell(shown, edit, keys); return }
+    OutlinedTextField(
+        value = shown,
+        onValueChange = edit,
+        modifier = keys,
         label = { Text(label) },
         placeholder = { Text(if (date) tr("ДДММГГГГ") else tr("ЧЧММ"), fontFamily = Mono) },
         singleLine = true,
@@ -1147,7 +1145,7 @@ fun Field(
 
 /** Red pill in the card's header while a voice note records: pulsing dot, elapsed time, ■. */
 @Composable
-private fun CardRecording(since: Long, onStop: () -> Unit) {
+internal fun CardRecording(since: Long, onStop: () -> Unit) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(since) {
         while (true) {
