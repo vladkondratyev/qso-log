@@ -139,8 +139,8 @@ internal val EN_3_4: Map<String, String> = mapOf(
         "If the SDR's panorama over TCI lags behind the radio's dial, lower «Poll int., ms» in OmniRig's own settings (usually 500) to 100–200: the frequency cannot be known more often than OmniRig asks the radio.",
     "Россия" to "Russia",
     "Одна строка на связь: на экране вдвое больше связей." to "One line a contact: twice as many on the screen.",
-    "Журнал таблицей: логотип и номер версии справа вверху, строки компактнее; отступ вокруг текста настраивается от 0 до половины буквы (Настройки → Интерфейс)." to
-        "The log as a table: the logo and the version at the top right, lower rows; the margin around the text is set from 0 to half a letter (Settings → Interface).",
+    "Журнал таблицей: логотип и номер версии слева вверху, строки компактнее; отступ вокруг текста настраивается от 0 до половины буквы (Настройки → Интерфейс)." to
+        "The log as a table: the logo and the version at the top left, lower rows; the margin around the text is set from 0 to half a letter (Settings → Interface).",
     "Компактная карточка QSO в табличном режиме: шире и ниже, всё на экране без прокрутки. Прежняя карточка возвращается переключателем в настройках интерфейса." to
         "A compact QSO card in the table mode: wider and lower, all on the screen without scrolling. A switch in the interface settings brings the former card back.",
     "Новое QSO: страна или область, расстояние, азимут по короткому и длинному пути, зоны CQ и ITU и местное время видны сразу при наборе позывного, без интернета." to

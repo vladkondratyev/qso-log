@@ -198,6 +198,11 @@ fun LogTable(state: AppState, shortcut: String, onExportSelected: () -> Unit, mo
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            // The name and the version first at the left, as over the list log (wishes 12.12.2026).
+            Row(Modifier.padding(end = 8.dp), verticalAlignment = Alignment.Bottom) {
+                QsoLogo(fontSize = 24.sp)
+                Text("v$APP_VERSION", style = MaterialTheme.typography.labelMedium, color = x.muted, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+            }
           Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val searchFocus = remember { FocusRequester() }
             LaunchedEffect(state.searchFocus) { if (state.searchFocus > 0) searchFocus.requestFocus() }
@@ -237,11 +242,6 @@ fun LogTable(state: AppState, shortcut: String, onExportSelected: () -> Unit, mo
                 Icon(Icons.Filled.Add, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(tr("Новое QSO") + if (roomy && shortcut.isNotBlank()) "  $shortcut" else "", maxLines = 1, softWrap = false)
-            }
-            // The name and the version at the right, as over the list log (wish 12.12.2026).
-            Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.Bottom) {
-                QsoLogo(fontSize = 24.sp)
-                Text("v$APP_VERSION", style = MaterialTheme.typography.labelMedium, color = x.muted, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
             }
         } }
         ActivationBanner(state)
