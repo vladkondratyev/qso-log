@@ -334,6 +334,11 @@ fun SettingsPane(
                         if (!vm.highContrast) FocusRingSwitch(vm.focusRing, vm::changeFocusRing)
                         SwitchRow(tr("Журнал таблицей"), vm.tableMode) { vm.toggleTableMode() }
                         Note(tr("Вся история QSO — компактной таблицей на всё окно, как в классических логгерах: колонки выбираются кнопкой «Колонки», щелчок по заголовку сортирует, над таблицей — поиск, фильтры и группировка. Новое QSO открывается компактной карточкой поверх таблицы. Включается и в меню «Вид»."))
+                        SwitchRow(tr("Компактная карточка QSO"), vm.compactCard) { vm.toggleCompactCard() }
+                        Note(tr("Для журнала таблицей: карточка шире и ниже, позывной, частота и рапорты в одну строку, данные станции, прошлые связи и карта рядом — всё на экране без прокрутки. Выключено — обычная карточка."))
+                        Text(tr("Отступы в таблице"), style = MaterialTheme.typography.titleSmall)
+                        TableGapPicker(vm.tableGap, vm::changeTableGap)
+                        Note(tr("Свободное место вокруг текста в строках таблицы, в долях размера буквы: 0% — строки почти вплотную, 50% — отступ в половину буквы. Меньше отступ — больше связей на экране."))
                         Text(tr("Масштаб интерфейса"), style = MaterialTheme.typography.titleSmall)
                         ScalePicker(vm.uiScale, vm::changeUiScale)
                         Note(
@@ -1246,6 +1251,7 @@ private fun CatSettings(vm: AppState) {
         c.protocol == CatProtocol.OMNIRIG -> {
             Choice(listOf(1 to "Rig 1", 2 to "Rig 2"), c.omniRig) { vm.changeCat(c.copy(omniRig = it)) }
             Note(tr("OmniRig держит трансивер сам, QSO-LOG спрашивает у него частоту, вид и передачу и перестраивает трансивер через него — вместе с другими программами, работающими через OmniRig (MixW, JTDX, N1MM, HDSDR). Установите OmniRig (dxatlas.com/omnirig), выберите в нём трансивер и COM-порт для Rig 1 или Rig 2 и тот же номер здесь."))
+            Note(tr("Если панорама SDR по TCI отстаёт от ручки трансивера, уменьшите в настройках самого OmniRig «Poll int., ms» (обычно 500) до 100–200: чаще, чем OmniRig спрашивает трансивер, частоту не узнать."))
         }
         c.protocol == CatProtocol.ICOM && c.link == CatLinkType.NETWORK -> {
             Choice(listOf(true to tr("Сеть Icom (LAN, Wi-Fi)"), false to tr("TCP-адаптер")), c.icomLan) { lan ->
@@ -1256,6 +1262,7 @@ private fun CatSettings(vm: AppState) {
             if (c.icomLan) {
                 SettingField(tr("Имя пользователя (Network User)"), c.lanUser, { vm.changeCat(c.copy(lanUser = it.trim())) }, mono = true)
                 SecretField(tr("Пароль пользователя"), c.lanPassword) { vm.changeCat(c.copy(lanPassword = it)) }
+                if (c.rig == "Xiegu X6200" || c.rig == "Xiegu X6100") Note(tr("Xiegu X6200 / X6100: в меню трансивера SYSTEM → WFSERVER нажмите START и дождитесь синего значка WF на главном экране. Имя и пароль здесь — те же, что на экране WFSERVER (USER NAME и PASSWORD, заводские user и 123), порт — CTRL PORT (50001)."))
                 Note(tr("Как в RS-BA1, wfview и SDR-Control: программа входит в трансивер по его сетевому протоколу (UDP, порты 50001–50003). В меню трансивера: Network → Network Control — ON; Network User1 — имя и пароль (права Administrator); Control Port — 50001. Адрес трансивера — в его меню (Network → IP Address), в том числе когда компьютер подключён к точке доступа самого трансивера."))
                 Note(tr("Одновременно трансивер обслуживает одну программу: закройте RS-BA1, wfview или SDR-Control. Если подключение оборвалось, трансивер держит его ещё около минуты."))
             } else {

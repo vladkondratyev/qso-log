@@ -347,6 +347,8 @@ fun SettingsScreen(
                         if (vm.themeMode == ThemeMode.CUSTOM) CustomThemeEditor(vm.customTheme, vm::changeCustomTheme)
                         ContrastSwitch(vm.highContrast, vm::changeHighContrast)
                         if (!vm.highContrast) FocusRingSwitch(vm.focusRing, vm::changeFocusRing)
+                        SwitchRow(tr("Плотный журнал"), vm.compactLog) { vm.toggleCompactLog() }
+                        Note(tr("Одна строка на связь: на экране вдвое больше связей."))
                         Text(tr("Масштаб интерфейса"), style = MaterialTheme.typography.titleSmall)
                         ScalePicker(vm.uiScale, vm::changeUiScale)
                         Note(tr("От 50% до 150% с шагом 10%: меньше 100% — компактный вид (кнопки, поля и отступы меньше, текст уменьшается мягче, при 50–60% карточка связи раскладывается в две колонки), больше 100% — всё крупнее. С клавиатуры: Ctrl + и Ctrl − (Ctrl 0 — 100%)."))
@@ -1323,6 +1325,7 @@ private fun CatSettings(vm: AppViewModel) {
             if (c.icomLan) {
                 SettingField(tr("Имя пользователя (Network User)"), c.lanUser, { vm.changeCat(c.copy(lanUser = it.trim())) }, mono = true)
                 SecretField(tr("Пароль пользователя"), c.lanPassword) { vm.changeCat(c.copy(lanPassword = it)) }
+                if (c.rig == "Xiegu X6200" || c.rig == "Xiegu X6100") Note(tr("Xiegu X6200 / X6100: в меню трансивера SYSTEM → WFSERVER нажмите START и дождитесь синего значка WF на главном экране. Имя и пароль здесь — те же, что на экране WFSERVER (USER NAME и PASSWORD, заводские user и 123), порт — CTRL PORT (50001)."))
                 Note(tr("Как в RS-BA1, wfview и SDR-Control: программа входит в трансивер по его сетевому протоколу (UDP, порты 50001–50003). В меню трансивера: Network → Network Control — ON; Network User1 — имя и пароль (права Administrator); Control Port — 50001. Адрес трансивера — в его меню (Network → IP Address), в том числе когда телефон подключён к точке доступа самого трансивера."))
                 Note(tr("Одновременно трансивер обслуживает одну программу: закройте RS-BA1, wfview или SDR-Control. Если подключение оборвалось, трансивер держит его ещё около минуты."))
             } else {

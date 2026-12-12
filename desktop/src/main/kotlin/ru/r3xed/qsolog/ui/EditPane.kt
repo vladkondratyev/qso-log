@@ -136,8 +136,30 @@ import ru.r3xed.qsolog.data.MODES
 import ru.r3xed.qsolog.utc
 
 
+/** How much smaller the compact card is drawn: its text comes out a little larger than the table's. */
+private const val COMPACT_CARD = 0.85f
+
+/**
+ * The card of a contact. [compact] — the wide and low card of the table mode (wish 12.12.2026): drawn smaller, the
+ * callsign, the frequency and the reports in one line, the station, the past contacts and the map side by side.
+ */
 @Composable
-fun EditPane(vm: AppState) {
+fun EditPane(vm: AppState, compact: Boolean = false) {
+    if (!compact) { EditCard(vm, null); return }
+    BoxWithConstraints(propagateMinConstraints = true) {
+        val d = androidx.compose.ui.platform.LocalDensity.current
+        val width = maxWidth / COMPACT_CARD
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density * COMPACT_CARD, d.fontScale),
+        ) { EditCard(vm, width) }
+    }
+}
+
+/** [compact] — the width the compact card has for its layout; null — the ordinary card. */
+@Composable
+private fun EditCard(vm: AppState, compact: androidx.compose.ui.unit.Dp?) {
+    val oneLine = compact != null && compact >= 1080.dp
+    val columns = compact != null && compact >= 900.dp
     val f = vm.form
     val x = LocalExtra.current
     var showMap by remember(vm.editSession) { mutableStateOf(false) }
@@ -195,7 +217,7 @@ fun EditPane(vm: AppState) {
     // F2–F5 jump to the callsign, frequency and reports, F6 sets the current time, F8 saves and opens the next card,
     // F12 saves (F1 and F9 work in the whole window, see Main.kt).
     Column(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).onPreviewKeyEvent { e ->
+        (if (compact != null) Modifier.fillMaxWidth() else Modifier.fillMaxSize()).background(MaterialTheme.colorScheme.background).onPreviewKeyEvent { e ->
             if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             val digit = DIGIT_KEYS.indexOf(e.key)
             val c = e.chord()
@@ -233,7 +255,10 @@ fun EditPane(vm: AppState) {
                 else -> false
             }
         },
+        // The compact card is as tall as it needs: its bottom bar keeps to the bottom edge, the rest to the top.
+        verticalArrangement = Arrangement.SpaceBetween,
     ) {
+      Column(Modifier.weight(1f, fill = compact == null)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = close, modifier = Modifier.size(52.dp)) {
                 Icon(Icons.Filled.Close, tr("Закрыть (Esc)"), Modifier.size(30.dp))
@@ -249,19 +274,7 @@ fun EditPane(vm: AppState) {
             ) {
                 Icon(Icons.Filled.Schedule, null, Modifier.size(20.dp), tint = x.muted)
                 Spacer(Modifier.width(8.dp))
-                // "Фиксировать время сохранения": the clock runs until the contact is saved.
-                val live = vm.timeLive
-                var tick by remember { mutableStateOf(System.currentTimeMillis()) }
-                if (live) LaunchedEffect(Unit) { while (true) { tick = System.currentTimeMillis(); kotlinx.coroutines.delay(250) } }
-                val now = if (live) utc(tick) else null
-                Text(
-                    buildAnnotatedString {
-                        withStyle(SpanStyle(fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 18.sp)) { append(now?.let(TIME_SEC_FMT::format) ?: f.time) }
-                        withStyle(SpanStyle(fontSize = 13.sp, color = x.muted)) { append(" UTC  ") }
-                        withStyle(SpanStyle(fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 15.sp)) { append(now?.let(DATE_FMT::format) ?: f.date) }
-                    },
-                    maxLines = 1,
-                )
+                CardClock(vm)
                 IconButton(onClick = vm::setNow) { Icon(Icons.Filled.Refresh, tr("Текущее время") + " (F6)") }
             }
             Spacer(Modifier.weight(1f))
@@ -276,15 +289,38 @@ fun EditPane(vm: AppState) {
         }
 
         Column(
-            Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            Modifier.weight(1f, fill = compact == null).verticalScroll(scroll).padding(horizontal = if (compact != null) 16.dp else 24.dp),
+            verticalArrangement = Arrangement.spacedBy(if (compact != null) 8.dp else 10.dp),
         ) {
             // What is typed comes first and never moves: the station's data, found later, shows up below the reports.
             // --- callsign and frequency ---
             // IntrinsicSize.Min: the play button takes the height of the field; top padding skips the floating label.
             val dupe = vm.dupe
             val tint = dupeTint(dupe)
-            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Reports: field and the usual values one click away on the same line, digits unless the mode reports in dB.
+            val quick = quickReports(f.mode)
+            val rstKeyboard = if (quick.first().startsWith("-")) KeyboardType.Text else KeyboardType.Number
+            val swl = ru.r3xed.qsolog.data.Swl.isSwl(f.adif)
+            val rstWidth = (if (oneLine) 142.dp else 150.dp) * LocalTextBoost.current
+            val sentReport = @Composable { m: Modifier ->
+                Row(m, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+                    RstField(if (swl) tr("Мой RST") else tr("RST отправлен"), f.rstSent, { vm.update(vm.form.copy(rstSent = it)) }, Modifier.width(rstWidth).focusRequester(rstFocus).onFocusChanged { rstSentFocused = it.isFocused }, rstKeyboard, onNext = { rstRcvdFocus.requestFocus() })
+                    QuickValues(quick, f.rstSent, Modifier.weight(1f).padding(bottom = 6.dp)) { vm.update(vm.form.copy(rstSent = it)) }
+                }
+            }
+            val rcvdReport = @Composable { m: Modifier ->
+                Row(m, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+                    // A listener's report: in place of the received RST — whom the heard station was working.
+                    if (swl) Field(
+                        tr("Работал с"), ru.r3xed.qsolog.data.Swl.with(f.adif), { vm.setAdif(ru.r3xed.qsolog.data.Swl.WITH, it.uppercase().trim()) },
+                        Modifier.weight(1f).focusRequester(rstRcvdFocus).onFocusChanged { rstRcvdFocused = it.isFocused }, mono = true, capitalize = true, last = true,
+                    ) else {
+                        RstField(tr("RST принят"), f.rstRcvd, { vm.update(vm.form.copy(rstRcvd = it)) }, Modifier.width(rstWidth).focusRequester(rstRcvdFocus).onFocusChanged { rstRcvdFocused = it.isFocused }, rstKeyboard, onNext = null)
+                        QuickValues(quick, f.rstRcvd, Modifier.weight(1f).padding(bottom = 6.dp)) { vm.update(vm.form.copy(rstRcvd = it)) }
+                    }
+                }
+            }
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = if (oneLine) Alignment.CenterVertically else Alignment.Top) {
                 OutlinedTextField(
                     value = f.call,
                     onValueChange = vm::setCall,
@@ -312,7 +348,7 @@ fun EditPane(vm: AppState) {
                     ) else OutlinedTextFieldDefaults.colors(unfocusedBorderColor = MaterialTheme.colorScheme.primary),
                 )
                 // Frequency next to the callsign: typing it picks the band below by itself.
-                Field(tr("Частота, МГц"), f.freq, vm::setFreq, Modifier.width(190.dp * LocalTextBoost.current).padding(top = 8.dp).focusRequester(freqFocus), KeyboardType.Decimal, mono = true, onNext = { rstFocus.requestFocus() })
+                Field(tr("Частота, МГц"), f.freq, vm::setFreq, Modifier.width((if (oneLine) 160.dp else 190.dp) * LocalTextBoost.current).padding(top = if (oneLine) 0.dp else 8.dp).focusRequester(freqFocus), KeyboardType.Decimal, mono = true, onNext = { rstFocus.requestFocus() })
                 if (f.audio.isNotBlank()) {
                     AudioPlayButton(
                         vm.voice.file(f.audio),
@@ -324,8 +360,11 @@ fun EditPane(vm: AppState) {
                         modifier = Modifier.fillMaxHeight().padding(top = 8.dp),
                     )
                 }
+                // The compact card: the reports in the same line, the fields' order for Tab is unchanged.
+                if (oneLine) { sentReport(Modifier.weight(0.85f)); rcvdReport(Modifier.weight(0.85f)) }
             }
             if (tint != null && error != CALL_ERROR) dupe.note(f.band, f.mode)?.let { Text(it, color = tint, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
+            if (f.isNew) CallPlaceLine(vm)
             RigBadge(vm)
             CwBar(vm)
             LaunchedEffect(vm.editSession) { if (f.isNew || vm.openedByKeys) callFocus.requestFocus() }
@@ -351,25 +390,9 @@ fun EditPane(vm: AppState) {
             ChoiceRow(tr("Вид связи"), modes, f.mode, vm::setMode)
             ChoiceRow(tr("Диапазон"), bands, f.band, vm::setBand)
 
-            // Reports: field and the usual values one click away on the same line, digits unless the mode reports in dB.
-            val quick = quickReports(f.mode)
-            val rstKeyboard = if (quick.first().startsWith("-")) KeyboardType.Text else KeyboardType.Number
-            val swl = ru.r3xed.qsolog.data.Swl.isSwl(f.adif)
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
-                    RstField(if (swl) tr("Мой RST") else tr("RST отправлен"), f.rstSent, { vm.update(vm.form.copy(rstSent = it)) }, Modifier.width(150.dp * LocalTextBoost.current).focusRequester(rstFocus).onFocusChanged { rstSentFocused = it.isFocused }, rstKeyboard, onNext = { rstRcvdFocus.requestFocus() })
-                    QuickValues(quick, f.rstSent, Modifier.weight(1f).padding(bottom = 6.dp)) { vm.update(vm.form.copy(rstSent = it)) }
-                }
-                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
-                    // A listener's report: in place of the received RST — whom the heard station was working.
-                    if (swl) Field(
-                        tr("Работал с"), ru.r3xed.qsolog.data.Swl.with(f.adif), { vm.setAdif(ru.r3xed.qsolog.data.Swl.WITH, it.uppercase().trim()) },
-                        Modifier.weight(1f).focusRequester(rstRcvdFocus).onFocusChanged { rstRcvdFocused = it.isFocused }, mono = true, capitalize = true, last = true,
-                    ) else {
-                        RstField(tr("RST принят"), f.rstRcvd, { vm.update(vm.form.copy(rstRcvd = it)) }, Modifier.width(150.dp * LocalTextBoost.current).focusRequester(rstRcvdFocus).onFocusChanged { rstRcvdFocused = it.isFocused }, rstKeyboard, onNext = null)
-                        QuickValues(quick, f.rstRcvd, Modifier.weight(1f).padding(bottom = 6.dp)) { vm.update(vm.form.copy(rstRcvd = it)) }
-                    }
-                }
+            if (!oneLine) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                sentReport(Modifier.weight(1f))
+                rcvdReport(Modifier.weight(1f))
             }
             // A contest contact: the exchanged numbers right under the reports, as in the contest card.
             val contest = ContestMode.isContest(f.adif)
@@ -380,7 +403,13 @@ fun EditPane(vm: AppState) {
 
             // --- two columns: who the station is and how far | whether and when it was worked ---
             // In the narrowest window the two go one under the other.
-            BoxWithConstraints {
+            if (columns) {
+                if (f.call.length >= 3 || f.name.isNotBlank()) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.weight(1f)) { StationCard(vm) }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) { DupeCard(vm); HistoryCard(vm) }
+                    Column(Modifier.weight(1f)) { DistanceCard(vm, onOpenMap = { showMap = true }) }
+                }
+            } else BoxWithConstraints {
                 val wide = maxWidth >= 640.dp
                 val left = @Composable { StationCard(vm) }
                 val right = @Composable {
@@ -396,15 +425,15 @@ fun EditPane(vm: AppState) {
                 }
             }
             // --- distance & map, the whole width of the card ---
-            DistanceCard(vm, onOpenMap = { showMap = true })
+            if (!columns) DistanceCard(vm, onOpenMap = { showMap = true })
 
             // --- all fields: each group opens on its own, the header says how many fields are filled ---
             Label(tr("Все поля ADIF"))
             val filled = { keys: Collection<String> -> keys.count { !f.adif[it].isNullOrBlank() } }
             // Name, QTH, country and locator are edited in the card at the top; only fields found nowhere else here.
-            FieldGroup(tr("Корреспондент"), filled(AdifLabels.THEM.keys)) { AdifFields(vm, AdifLabels.THEM) }
+            val themGroup = @Composable { FieldGroup(tr("Корреспондент"), filled(AdifLabels.THEM.keys)) { AdifFields(vm, AdifLabels.THEM) } }
             // End time and receive band/frequency are filled from the main fields, see AdifLabels.DERIVED.
-            FieldGroup(
+            val contactGroup = @Composable { FieldGroup(
                 tr("Связь"),
                 filled(AdifLabels.CONTACT.keys) + listOf(f.power.isNotBlank(), f.qslSent, f.qslRcvd, f.comment.isNotBlank()).count { it },
             ) {
@@ -422,27 +451,34 @@ fun EditPane(vm: AppState) {
                     modifier = Modifier.fillMaxWidth(), label = { Text(tr("Комментарий")) },
                     textStyle = MaterialTheme.typography.bodyLarge, minLines = 2, shape = RoundedCornerShape(12.dp),
                 )
-            }
-            FieldGroup(tr("Моя станция"), filled(AdifLabels.MINE.keys) + listOf(f.myCall, f.myLocator).count { it.isNotBlank() }) {
+            } }
+            val mineGroup = @Composable { FieldGroup(tr("Моя станция"), filled(AdifLabels.MINE.keys) + listOf(f.myCall, f.myLocator).count { it.isNotBlank() }) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Field(tr("Мой позывной"), f.myCall, { vm.update(f.copy(myCall = it.uppercase())) }, Modifier.weight(1f), mono = true)
                     Field(tr("Мой локатор"), f.myLocator, { vm.update(f.copy(myLocator = it)) }, Modifier.weight(1f), mono = true)
                 }
                 AdifFields(vm, AdifLabels.MINE)
-            }
-            FieldGroup(tr("Прохождение"), filled(AdifLabels.SPACE_WEATHER.keys)) { AdifFields(vm, AdifLabels.SPACE_WEATHER, perRow = 3) }
+            } }
+            val weatherGroup = @Composable { FieldGroup(tr("Прохождение"), filled(AdifLabels.SPACE_WEATHER.keys)) { AdifFields(vm, AdifLabels.SPACE_WEATHER, perRow = 3) } }
             // Anything else the imported log carried, shown under its ADIF name.
             val other = f.adif.keys.filter { it !in AdifLabels.KNOWN && it !in ExportFormat.FIELDS && it !in ru.r3xed.qsolog.data.OnlineLog.FIELDS }
-            if (other.isNotEmpty()) FieldGroup(tr("Другие поля ADIF"), filled(other)) { AdifFields(vm, other.associateWith { it }) }
+            val otherGroup = @Composable { if (other.isNotEmpty()) FieldGroup(tr("Другие поля ADIF"), filled(other)) { AdifFields(vm, other.associateWith { it }) } }
+            if (columns) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) { themGroup(); contactGroup() }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) { mineGroup(); weatherGroup(); otherGroup() }
+            } else { themGroup(); contactGroup(); mineGroup(); weatherGroup(); otherGroup() }
 
             // --- at the very bottom: when this contact went into ADIF, CSV and contest-report files ---
             if (!f.isNew) ExportMarks(f.adif, onClear = vm::clearExportMark, onClearOnline = vm::clearUploadMark)
             Spacer(Modifier.height(8.dp))
         }
+      }
 
-        // --- bottom bar ---
+      // --- bottom bar ---
+      Column {
+        val barHeight = if (compact != null) 48.dp else 60.dp
         HorizontalDivider(color = x.line)
-        Column(Modifier.padding(horizontal = 24.dp, vertical = 12.dp)) {
+        Column(if (compact != null) Modifier.padding(horizontal = 16.dp, vertical = 8.dp) else Modifier.padding(horizontal = 24.dp, vertical = 12.dp)) {
             error?.takeIf { it != CALL_ERROR }?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(bottom = 8.dp))
             }
@@ -451,7 +487,7 @@ fun EditPane(vm: AppState) {
                     // Bin icon only; the confirmation dialog still asks before anything is deleted.
                     OutlinedIconButton(
                         onClick = { confirmDelete = true },
-                        modifier = Modifier.size(60.dp),
+                        modifier = Modifier.size(barHeight),
                         shape = RoundedCornerShape(16.dp),
                         border = BorderStroke(2.dp, MaterialTheme.colorScheme.error),
                         colors = IconButtonDefaults.outlinedIconButtonColors(contentColor = MaterialTheme.colorScheme.error),
@@ -462,14 +498,14 @@ fun EditPane(vm: AppState) {
                             val form = vm.form
                             shareForm(form, vm.myPositionFor(form), form.audio.ifBlank { null }?.let { vm.voice.file(it) }, vm::say)
                         },
-                        modifier = Modifier.size(60.dp),
+                        modifier = Modifier.size(barHeight),
                         shape = RoundedCornerShape(16.dp),
                     ) { Icon(Icons.Filled.Share, tr("Отправить QSO"), Modifier.size(28.dp)) }
                 }
                 // New card: "＋ Следующая" saves and opens the next card on the same band, mode and frequency.
                 if (f.isNew) FilledTonalButton(
                     onClick = { showSaveError(vm.saveAndNext()) },
-                    modifier = Modifier.height(60.dp),
+                    modifier = Modifier.height(barHeight),
                     shape = RoundedCornerShape(16.dp),
                 ) {
                     Icon(Icons.Filled.Add, null, Modifier.size(24.dp))
@@ -480,7 +516,7 @@ fun EditPane(vm: AppState) {
                 }
                 Button(
                     onClick = { showSaveError(vm.trySave()) },
-                    modifier = Modifier.weight(1f).height(60.dp),
+                    modifier = Modifier.weight(1f).height(barHeight),
                     shape = RoundedCornerShape(16.dp),
                 ) {
                     Text(tr("Сохранить"), fontSize = 21.sp, fontWeight = FontWeight.Bold)
@@ -489,6 +525,7 @@ fun EditPane(vm: AppState) {
                 }
             }
         }
+      }
     }
 
     if (showMap && me != null && them != null) MapOverlay(vm, onClose = { showMap = false })
@@ -533,6 +570,51 @@ fun EditPane(vm: AppState) {
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Отмена")) } },
         )
     }
+}
+
+/** The time of the card; a function of its own, so the running clock redraws itself once a second and not the card. */
+@Composable
+private fun CardClock(vm: AppState) {
+    val f = vm.form
+    val x = LocalExtra.current
+    // "Фиксировать время сохранения": the clock runs until the contact is saved.
+    val live = vm.timeLive
+    var tick by remember { mutableStateOf(System.currentTimeMillis()) }
+    if (live) LaunchedEffect(Unit) { while (true) { tick = System.currentTimeMillis(); delay(1000 - tick % 1000) } }
+    val now = if (live) utc(tick) else null
+    Text(
+        buildAnnotatedString {
+            withStyle(SpanStyle(fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 18.sp)) { append(now?.let(TIME_SEC_FMT::format) ?: f.time) }
+            withStyle(SpanStyle(fontSize = 13.sp, color = x.muted)) { append(" UTC  ") }
+            withStyle(SpanStyle(fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 15.sp)) { append(now?.let(DATE_FMT::format) ?: f.date) }
+        },
+        maxLines = 1,
+    )
+}
+
+/**
+ * Where the station is by its callsign alone, at once and without the internet (wish 12.12.2026): the country or the
+ * region, the distance, the short and the long path, the zones, the local time there. One quiet line under the callsign.
+ */
+@Composable
+private fun CallPlaceLine(vm: AppState) {
+    val call = vm.form.call
+    if (call.length < 2) return
+    val place = remember(call) { ru.r3xed.qsolog.data.CallPlace.of(call) } ?: return
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(60_000 - now % 60_000) } }
+    val me = vm.myPositionFor(vm.form)
+    // The station's own position once it is known; until then the region's or the country's.
+    val exact = vm.form.position?.takeIf { !vm.form.approxPosition }
+    val them = exact ?: place.position
+    val path = me?.let {
+        val az = Geo.bearing(it, them).toInt()
+        (if (exact == null) "≈ " else "") + formatKm(Geo.distanceKm(it, them)) + " · " + tr("азимут %s° / длинный %s°", az, (az + 180) % 360)
+    }
+    Text(
+        listOfNotNull(place.title, path, "CQ ${place.cqZone} · ITU ${place.ituZone}", tr("там ≈ %s", "%02d:%02d".format(place.localTime(now).hour, place.localTime(now).minute))).joinToString(" · "),
+        style = MaterialTheme.typography.bodyMedium, color = LocalExtra.current.muted, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+    )
 }
 
 /** Name, city and locator of the other station, in large type. */

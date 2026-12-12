@@ -3184,6 +3184,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         prefs.putText("dx_sort_freq", dxByFreq.toString())
     }
 
+    /** "Одной строкой": each spot in a single low row; kept between runs. */
+    var dxOneLine by mutableStateOf(prefs.text("dx_one_line") == "true"); private set
+
+    fun toggleDxOneLine() {
+        dxOneLine = !dxOneLine
+        prefs.putText("dx_one_line", dxOneLine.toString())
+    }
+
     /** The cluster's list as shown (after the filters) and the bands that have spots: set by the screen for its keys. */
     var dxShownSpots: List<ru.r3xed.qsolog.data.DxSpot> = emptyList()
     var dxShownBands: List<String> = emptyList()

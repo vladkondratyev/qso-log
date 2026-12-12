@@ -693,6 +693,16 @@ class Settings {
         get() = get("table_mode", "false") == "true"
         set(v) = put("table_mode", v.toString())
 
+    /** «Компактная карточка QSO»: the wide and low card over the table. */
+    var compactCard: Boolean
+        get() = get("compact_card", "true") == "true"
+        set(v) = put("compact_card", v.toString())
+
+    /** The margin around the table's text, % of the letter's size: 0–50 (see [ru.r3xed.qsolog.ui.TableGap]). */
+    var tableGap: Int
+        get() = get("table_gap").toIntOrNull() ?: ru.r3xed.qsolog.ui.TableGap.DEFAULT
+        set(v) = put("table_gap", v.toString())
+
     /** The table's columns, in order: [ru.r3xed.qsolog.ui.TableColumn] names, comma-separated; empty — the defaults. */
     var tableColumns: String
         get() = get("table_columns")

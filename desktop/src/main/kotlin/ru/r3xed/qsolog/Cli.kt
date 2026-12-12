@@ -223,7 +223,8 @@ object Cli {
         }
         cty?.let { h ->
             val me = s.myPosition
-            val far = me?.let { m -> " · " + Geo.distanceKm(m, ru.r3xed.qsolog.data.LatLon(h.entity.lat, h.entity.lon)).toInt() + " km · " + Geo.bearing(m, ru.r3xed.qsolog.data.LatLon(h.entity.lat, h.entity.lon)).toInt() + "°" }.orEmpty()
+            val there = ru.r3xed.qsolog.data.CallPlace.of(call)?.position
+            val far = if (me != null && there != null) " · " + Geo.distanceKm(me, there).toInt() + " km · " + Geo.bearing(me, there).toInt() + "°" else ""
             out.println("DXCC: ${h.entity.name} · CQ ${h.cqZone} · ITU ${h.ituZone} · ${h.entity.continent}$far")
         }
     }

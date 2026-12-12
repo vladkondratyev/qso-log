@@ -76,6 +76,9 @@ interface RigDriver {
     /** Transmit on or off (CAT PTT). */
     fun setPtt(io: CatIo, on: Boolean): Boolean
 
+    /** The last frequency sent is still on its way to the radio: the next one waits (only the newest is kept). */
+    val settling: Boolean get() = false
+
     /** A command of the protocol as it is (TCI: CW text, spots); false when this protocol takes none. */
     fun raw(io: CatIo, text: String): Boolean = false
 
@@ -787,7 +790,15 @@ private fun digits(s: String): Long? = s.trim().takeIf { it.isNotEmpty() && it.a
  * ([SCRIPT]) speaking lines: "poll" → "S <status> <freq> <mode bits> <tx bits> <status text>", "freq N", "mode BITS",
  * "tx 1|0" → "OK". Status 4 is "on line"; the mode and transmit are OmniRig's PM_* bits.
  */
-class OmniRigDriver(private val rig: Int = 1) : RigDriver {
+class OmniRigDriver(private val rig: Int = 1, private val now: () -> Long = System::currentTimeMillis) : RigDriver {
+    /**
+     * The frequency just set. OmniRig only queues it and goes on telling the old one until its own next poll of the radio
+     * (500 ms by default): that old value is not news, and sent on to an SDR on TCI it pulled the panorama back.
+     */
+    private var asked = 0L
+    private var askedAt = 0L
+    override val settling get() = asked != 0L && now() - askedAt < SETTLE_MS
+
     override var answered = false; private set
     private var status: String? = null
     override val what get() = "OmniRig · Rig $rig" + (status?.let { " · $it" } ?: "")
@@ -803,13 +814,20 @@ class OmniRigDriver(private val rig: Int = 1) : RigDriver {
         status = if (online) null else p.getOrNull(5)?.trim()?.ifBlank { null } ?: tr("трансивер не отвечает")
         if (!online) return s
         answered = true
-        p[2].toLongOrNull()?.takeIf { it > 0 }?.let { s = s.copy(freqHz = it, at = System.currentTimeMillis()) }
+        p[2].toLongOrNull()?.takeIf { it > 0 }?.let { hz ->
+            if (asked != 0L && (kotlin.math.abs(hz - asked) <= 50 || now() - askedAt >= HOLD_MS)) asked = 0L
+            s = s.copy(freqHz = if (asked != 0L) asked else hz, at = System.currentTimeMillis())
+        }
         p[3].toLongOrNull()?.let { m -> modeName(m)?.let { s = s.copy(radioMode = it) } }
         p[4].toLongOrNull()?.let { t -> if (t and (PM_TX or PM_RX) != 0L) s = s.copy(tx = t and PM_TX != 0L) }
         return s
     }
 
-    override fun setFreq(io: CatIo, hz: Long): Boolean = ask(io, "freq $hz") == "OK"
+    override fun setFreq(io: CatIo, hz: Long): Boolean {
+        val ok = ask(io, "freq $hz") == "OK"
+        if (ok) { asked = hz; askedAt = now() }
+        return ok
+    }
 
     override fun setMode(io: CatIo, mode: RadioMode): Boolean = ask(io, "mode " + when (mode) {
         RadioMode.LSB -> PM_SSB_L
@@ -829,6 +847,11 @@ class OmniRigDriver(private val rig: Int = 1) : RigDriver {
     }
 
     companion object {
+        /** The longest wait for OmniRig to confirm a frequency before the next one goes. */
+        private const val SETTLE_MS = 400L
+        /** How long its old frequency is not believed after a new one was set. */
+        private const val HOLD_MS = 2000L
+
         const val PM_CW_U = 0x00800000L
         const val PM_CW_L = 0x01000000L
         const val PM_SSB_U = 0x02000000L

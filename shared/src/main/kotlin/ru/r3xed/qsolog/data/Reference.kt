@@ -83,6 +83,16 @@ object Reference {
         )[code].orEmpty())
     }
 
+    /**
+     * The table of the reference is one alphabet, not two (wish 12.12.2026): the international letters, each with the
+     * Russian one of the same signal after it (C/Ц, V/Ж, W/В), and apart — the Russian letters with signals of their own.
+     */
+    val MORSE_RUSSIAN_TWIN: Map<String, String> = MORSE_LATIN.associate { (lat, code) -> lat to MORSE_CYRILLIC.first { it.second == code }.first }
+    val MORSE_RUSSIAN_ONLY: List<Pair<String, String>> = MORSE_CYRILLIC.filter { (_, code) -> MORSE_LATIN.none { it.second == code } }
+
+    /** The chants by the Latin letter: those of its Russian twin. */
+    val MORSE_LATIN_CHANTS: Map<String, String> = MORSE_RUSSIAN_TWIN.mapValues { MORSE_CHANTS.getValue(it.value) }
+
     val MORSE_DIGITS = listOf(
         "1" to ".----", "2" to "..---", "3" to "...--", "4" to "....-", "5" to ".....",
         "6" to "-....", "7" to "--...", "8" to "---..", "9" to "----.", "0" to "-----",

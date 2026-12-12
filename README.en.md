@@ -30,12 +30,12 @@ The app is free and open source. The interface is in Russian and English.
 
 | System | Version | File |
 |---|---|---|
-| Android 8.0 or newer | 3.4 | [QSO-LOG-3.4.apk](../../releases/tag/v3.4) |
-| macOS 11 or newer, Apple silicon (M1 and newer) | 3.4 | [QSO-LOG-3.4-macos-arm64.dmg](../../releases/tag/desktop-v3.4) |
-| macOS 11 or newer, Intel | 3.4 | [QSO-LOG-3.4-macos-x64.dmg](../../releases/tag/desktop-v3.4) |
-| Windows 10 and 11, 64-bit | 3.4 | [QSO-LOG-3.4-windows-x64.zip](../../releases/tag/desktop-v3.4) |
-| Linux: Ubuntu 22.04+, Debian 12, Mint | 3.4 | [QSO-LOG-3.4-linux-amd64.deb](../../releases/tag/desktop-v3.4) |
-| Raspberry Pi 3/4/5 and other ARM, 64-bit Linux | 3.4 | [QSO-LOG-3.4-linux-arm64.deb](../../releases/tag/desktop-v3.4) |
+| Android 8.0 or newer | 3.5 | [QSO-LOG-3.5.apk](../../releases/tag/v3.5) |
+| macOS 11 or newer, Apple silicon (M1 and newer) | 3.5 | [QSO-LOG-3.5-macos-arm64.dmg](../../releases/tag/desktop-v3.5) |
+| macOS 11 or newer, Intel | 3.5 | [QSO-LOG-3.5-macos-x64.dmg](../../releases/tag/desktop-v3.5) |
+| Windows 10 and 11, 64-bit | 3.5 | [QSO-LOG-3.5-windows-x64.zip](../../releases/tag/desktop-v3.5) |
+| Linux: Ubuntu 22.04+, Debian 12, Mint | 3.5 | [QSO-LOG-3.5-linux-amd64.deb](../../releases/tag/desktop-v3.5) |
+| Raspberry Pi 3/4/5 and other ARM, 64-bit Linux | 3.5 | [QSO-LOG-3.5-linux-arm64.deb](../../releases/tag/desktop-v3.5) |
 
 How to install: [Android](#android) · [macOS](#macos) · [Windows](#windows) · [Linux](#linux).
 Nothing to install: [QSO-LOG Web](https://qso-log.ru/app/) is a light version in the browser (the log, country and distance, dupes, ADIF and CSV, statistics, CAT in Chrome and Edge); it works offline and installs to the home screen. The log stays in the browser only.
@@ -199,7 +199,7 @@ the transceiver answers right now.
 | Transceivers | Protocol |
 |---|---|
 | ICOM: IC-705, IC-7300, IC-7610, IC-9700, IC-905, IC-7100, IC-7851, IC-7800, IC-7700, IC-7600, IC-7410, IC-7200, IC-9100, IC-7000, IC-756PRO, IC-746PRO, IC-910H, IC-718, IC-706MKIIG, IC-703, IC-R8600 and others | CI-V (the address can be set by hand) |
-| Xiegu X6100, X6200, G90, X5105, X108G | CI-V compatible |
+| Xiegu X6100, X6200, G90, X5105, X108G | CI-V compatible; X6200 over Wi-Fi — "Icom network (LAN, Wi-Fi)", start WFSERVER in the radio (port 50001, the name and password from its screen) |
 | Kenwood TS-590, TS-890, TS-990, TS-480, TS-2000; Elecraft K3, K4, KX2, KX3; FlexRadio (SmartSDR CAT); Lab599 TX-500, TX-500MP (set the TS-2000 protocol in the radio's menu) | Kenwood |
 | Yaesu FT-991, FT-891, FT-710, FTDX10, FTDX101, FTDX3000, FT-950, FT-450 | Yaesu, new CAT |
 | Yaesu FT-817, FT-818, FT-857, FT-897 | Yaesu, old 5-byte CAT |
@@ -366,6 +366,8 @@ you come back without reconnecting.
 Since 3.3 **«By the radio»** shows the spots of the band and mode the radio is on (CAT), and the chain-link button
 disconnects the cluster from the server and connects it again.
 Since 3.4 the **«By frequency»** button orders the spots by frequency (low to high) instead of arrival; the choice is kept.
+Since 3.5 **«One line»** shows each spot in a single line, and the distance to Russian stations is counted to the centre
+of their region.
 
 Every spot is checked against the log:
 
@@ -1038,6 +1040,12 @@ to sort, search, filter and group by band, mode, date, station, country or regio
 card over the table. The Cabrillo report writes the full header (CATEGORY-POWER, -ASSISTED, -TRANSMITTER, GRID-LOCATOR,
 CLUB, OPERATORS, NAME, ADDRESS, EMAIL). Since 2.9.6 drag a header's edge to change a column's width, double-click the edge to fit
 the contents; the export dots (ADIF, CSV, Cabrillo, HAMLOG) sit next to the number.
+Since 3.5 the rows are lower: the margin around the text goes from zero to half a letter (Settings → Interface). The QSO
+card over the table is wider and lower, so all of it fits on the screen; the "Compact QSO card" switch there brings the
+former one back.
+
+As a callsign is typed the card shows at once, without the internet, the country or region, the distance, the short and
+long path bearings, the CQ and ITU zones and the local time.
 
 ## Installation
 
@@ -1045,30 +1053,30 @@ Install a new version over the old one; the log and settings are kept.
 
 ### Android
 
-Download `QSO-LOG-3.4.apk` from the [release page](../../releases/tag/v3.4) and open it on the phone; allow
+Download `QSO-LOG-3.5.apk` from the [release page](../../releases/tag/v3.5) and open it on the phone; allow
 installing from this source if Android asks.
 
 ### macOS
 
-Download `QSO-LOG-3.4-macos-arm64.dmg` (Apple silicon) or `-macos-x64.dmg` (Intel) from the
-[release page](../../releases/tag/desktop-v3.4), open it and drag QSO-LOG to Applications. The app is not signed by
+Download `QSO-LOG-3.5-macos-arm64.dmg` (Apple silicon) or `-macos-x64.dmg` (Intel) from the
+[release page](../../releases/tag/desktop-v3.5), open it and drag QSO-LOG to Applications. The app is not signed by
 Apple: on the first start go to System Settings → Privacy & Security and click "Open Anyway".
 
 ### Windows
 
-Download `QSO-LOG-3.4-windows-x64.zip` from the [release page](../../releases/tag/desktop-v3.4), unpack the
+Download `QSO-LOG-3.5-windows-x64.zip` from the [release page](../../releases/tag/desktop-v3.5), unpack the
 whole archive and run `QSO-LOG.exe` (Java is included). If SmartScreen warns, click "More info" → "Run anyway".
 
 ### Linux
 
-Download `QSO-LOG-3.4-linux-amd64.deb` from the [release page](../../releases/tag/desktop-v3.4) and install it:
+Download `QSO-LOG-3.5-linux-amd64.deb` from the [release page](../../releases/tag/desktop-v3.5) and install it:
 
 ```bash
-sudo apt install ./QSO-LOG-3.4-linux-amd64.deb
+sudo apt install ./QSO-LOG-3.5-linux-amd64.deb
 ```
 
 **Raspberry Pi** (since 3.4): a Pi 3, 4 or 5 with 64-bit Raspberry Pi OS (or another 64-bit ARM Linux). Download
-`QSO-LOG-3.4-linux-arm64.deb` and install it the same way: `sudo apt install ./QSO-LOG-3.4-linux-arm64.deb`.
+`QSO-LOG-3.5-linux-arm64.deb` and install it the same way: `sudo apt install ./QSO-LOG-3.5-linux-arm64.deb`.
 There is no 32-bit package: Compose's graphics library exists for 64-bit only.
 
 ### Terminal mode

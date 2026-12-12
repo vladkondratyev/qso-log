@@ -546,6 +546,30 @@ class CatTest {
         assertEquals(CatProtocol.YAESU_LEGACY, Rigs.byName("FT-990").protocol)
     }
 
+    /** OmniRig tells the old frequency until its next poll of the radio: it is no news, and the next command waits. */
+    @Test
+    fun omniRigOldFrequencyAfterASetIsNotNews() {
+        var t = 0L
+        var hz = 14_000_000L
+        val radio = FakeRadio(::text) { c -> (if (c.toString(Charsets.US_ASCII).trim() == "poll") "S 4 $hz ${OmniRigDriver.PM_CW_U} ${OmniRigDriver.PM_RX} \n" else "OK\n").toByteArray() }
+        val d = OmniRigDriver(1) { t }
+        var s = d.poll(CatIo(radio), RigState())
+        assertEquals(14_000_000, s.freqHz)
+        assertTrue(d.setFreq(CatIo(radio), 14_025_000))
+        t = 100; s = d.poll(CatIo(radio), s)
+        assertEquals(14_025_000, s.freqHz)
+        assertTrue(d.settling)
+        // The radio is there: the hold ends, its own dial counts again.
+        hz = 14_025_000; t = 300; s = d.poll(CatIo(radio), s)
+        assertEquals(false, d.settling)
+        hz = 14_030_000; t = 350; s = d.poll(CatIo(radio), s)
+        assertEquals(14_030_000, s.freqHz)
+        // A radio that refuses the frequency: after two seconds its own one is shown.
+        d.setFreq(CatIo(radio), 14_100_000)
+        t = 2400; s = d.poll(CatIo(radio), s)
+        assertEquals(14_030_000, s.freqHz)
+    }
+
     @Test
     fun omniRigLines() {
         val radio = FakeRadio(::text) { c ->

@@ -386,7 +386,6 @@ internal val EN: Map<String, String> = hashMapOf(
     "Цифры" to "Digits",
     "Знаки и служебные сигналы" to "Punctuation and prosigns",
     "AR — конец передачи, SK — конец связи, KN — ответ только вызванной станции, = (BT) — раздел." to "AR — end of message, SK — end of contact, KN — go ahead, named station only, = (BT) — break.",
-    "Как читать позывной голосом: по международному (ICAO) алфавиту или по русской таблице, которой пользуются радиолюбители. Например, UA3DEMO: Ульяна, Анна, Тройка, Дмитрий, Елена, Михаил, Ольга." to "How to say a callsign: with the international (ICAO) alphabet or the Russian table used by Russian amateurs. For example, UA3DEMO: Uniform, Alfa, Three, Delta, Echo, Mike, Oscar.",
     "По-русски" to "Russian",
     "CW и узкополосные цифровые виды, ЭИИМ до 1 Вт" to "CW and narrow-band digital modes, EIRP up to 1 W",
     "CW и узкополосные цифровые виды" to "CW and narrow-band digital modes",

@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -258,34 +259,36 @@ fun main(args: Array<String>) {
             else if (hit(KeyAction.LOG_VIEW)) { state.toggleTableMode(); true }
             else if (hit(KeyAction.NEXT_STATION)) { state.outsideCard(state::nextStation); true }
             // DX-кластер: arrows through the spots, Enter works one, S — one's own spot, digits — the band.
-            else if (e.type == KeyEventType.KeyDown && state.pane == Pane.DxCluster && !mod && !e.isAltPressed && state.dxKey(dxKeyName(e))) true
+            else if (e.type == KeyEventType.KeyDown && state.pane == Pane.DxCluster && !state.dialogOpen && !mod && !e.isAltPressed && state.dxKey(dxKeyName(e))) true
             else if (e.type == KeyEventType.KeyDown && state.pane == Pane.Propagation && !mod && e.key == Key.F5) { state.refreshPropagation(force = true); true }
             // The table with a saved contact's card over it and no field in use: ↑ ↓ open the row above or below.
-            else if (e.type == KeyEventType.KeyDown && state.tableMode && state.pane == Pane.Edit && !state.form.isNew && !state.cardHasFocus &&
+            else if (e.type == KeyEventType.KeyDown && state.tableMode && state.pane == Pane.Edit && !state.form.isNew && !state.cardHasFocus && !state.dialogOpen &&
                 !mod && !e.isAltPressed && !e.isShiftPressed && (e.key == Key.DirectionUp || e.key == Key.DirectionDown)) {
                 state.stepTableCard(if (e.key == Key.DirectionDown) 1 else -1); true
             }
-            else if (e.type == KeyEventType.KeyDown && state.pane == Pane.Empty && !state.searchFocused && !state.showKeys && state.logDeleteAsk == null && !state.showTransfer && logKey(state, e, mod, c)) true
+            else if (e.type == KeyEventType.KeyDown && state.pane == Pane.Empty && !state.searchFocused && !state.dialogOpen && logKey(state, e, mod, c)) true
             // Alt+W or Ctrl+Esc (⌘Esc) wipes a new card, as in classic loggers: a clean card, the cursor in the callsign.
             else if (inCard && hit(KeyAction.CLEAR_CARD)) { if (state.form.isNew) state.clearCard(); true }
-            else if (e.type == KeyEventType.KeyDown && state.pane == Pane.History && !state.historyTyping && state.historyEditCalls == null && state.historyDeleteAsk == null && historyKey(state, e, mod, c)) true
-            else if (e.type == KeyEventType.KeyDown && state.pane == Pane.Dashboard && !mod && DASH_KEYS.indexOf(e.key) >= 0) {
+            else if (e.type == KeyEventType.KeyDown && state.pane == Pane.History && !state.historyTyping && state.historyEditCalls == null && !state.dialogOpen && historyKey(state, e, mod, c)) true
+            else if (e.type == KeyEventType.KeyDown && state.pane == Pane.Dashboard && !state.dialogOpen && !mod && DASH_KEYS.indexOf(e.key) >= 0) {
                 state.changeDashFilter(state.dashFilter.copy(period = ru.r3xed.qsolog.data.StatPeriod.entries[DASH_KEYS.indexOf(e.key)]))
                 true
             }
             else if (hit(KeyAction.SEARCH)) { state.requestSearchFocus(); true }
             else if (hit(KeyAction.KEYS_HELP)) { state.showKeys = !state.showKeys; true }
             // Esc closes the card; with changes it asks first (Enter in the dialog closes).
-            else if (inCard && !state.showKeys && !state.showTransfer && hit(KeyAction.CLOSE_CARD)) {
+            else if (inCard && !state.dialogOpen && hit(KeyAction.CLOSE_CARD)) {
                 if (state.confirmClose) state.confirmClose = false
                 else if (state.pane == Pane.Edit) state.requestClose() else state.requestCloseContest()
                 true
             }
             else if (e.type == KeyEventType.KeyDown && e.key == Key.Escape && !mod) when {
                 state.showKeys -> { state.showKeys = false; true }
-                state.selecting -> { state.clearSelection(); true }
                 state.logDeleteAsk != null -> { state.logDeleteAsk = null; true }
                 state.showTransfer -> { state.showTransfer = false; true }
+                // Any other dialog closes itself by Esc; what is behind it stays as it is.
+                state.dialogOpen -> false
+                state.selecting -> { state.clearSelection(); true }
                 state.pane == Pane.Edit || state.pane == Pane.Contest -> false
                 state.pane == Pane.Settings -> { state.closeSettings(); true }
                 state.pane == Pane.History -> { state.closeHistory(); true }
@@ -381,7 +384,7 @@ fun main(args: Array<String>) {
                 WindowTheme(state, "card") {
                     key(state.language) {
                         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
-                            if (state.pane == Pane.Contest) key(state.editSession) { ContestPane(state) } else key(state.editSession) { EditPane(state) }
+                            if (state.pane == Pane.Contest) key(state.editSession) { ContestPane(state) } else key(state.editSession) { EditPane(state, compact = state.tableMode && state.compactCard) }
                         }
                     }
                 }
@@ -679,13 +682,20 @@ class Exports(
 fun App(state: AppState, files: Exports) {
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(Unit) {
+        // A newer message takes the place of a plain one: queued at 4 s each they told of contacts long saved.
+        // One with "Отменить" stays its time, the newer one waits for it.
+        var plain: kotlinx.coroutines.Job? = null
         state.messages.collect { m ->
-            val r = snackbar.showSnackbar(
-                m.text,
-                actionLabel = if (m.undo != null) tr("Отменить") else null,
-                duration = if (m.undo != null) SnackbarDuration.Long else SnackbarDuration.Short,
-            )
-            if (r == SnackbarResult.ActionPerformed) m.undo?.invoke()
+            plain?.cancel()
+            val job = launch {
+                val r = snackbar.showSnackbar(
+                    m.text,
+                    actionLabel = if (m.undo != null) tr("Отменить") else null,
+                    duration = if (m.undo != null) SnackbarDuration.Long else SnackbarDuration.Short,
+                )
+                if (r == SnackbarResult.ActionPerformed) m.undo?.invoke()
+            }
+            plain = job.takeIf { m.undo == null }
         }
     }
     // The settings table: what another device changed comes on start (it works after a restart).
@@ -701,7 +711,7 @@ fun App(state: AppState, files: Exports) {
             if (table) Box(Modifier.weight(1f).fillMaxWidth()) {
                 ru.r3xed.qsolog.ui.LogTable(state, NEW_SHORTCUT, files.exportSelected, Modifier.fillMaxSize())
                 if (!cardAway) when (state.pane) {
-                    Pane.Edit -> ru.r3xed.qsolog.ui.TableCardOverlay({ state.cardHasFocus = it }) { key(state.editSession) { EditPane(state) } }
+                    Pane.Edit -> ru.r3xed.qsolog.ui.TableCardOverlay({ state.cardHasFocus = it }, compact = state.compactCard) { key(state.editSession) { EditPane(state, compact = state.compactCard) } }
                     Pane.Contest -> ru.r3xed.qsolog.ui.TableCardOverlay { key(state.editSession) { ContestPane(state) } }
                     else -> {}
                 }

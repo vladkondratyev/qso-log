@@ -360,6 +360,7 @@ fun LogPane(state: AppState, shortcut: String, onExportSelected: () -> Unit, mod
             val firsts = remember(state.allQsos) { ru.r3xed.qsolog.data.LogMarks.firstWithCountry(state.allQsos) }
             var jump by remember { mutableStateOf(false) }
             val jumpScope = rememberCoroutineScope()
+            if (jump) DialogMark(state)
             if (jump) JumpToDateDialog(onDismiss = { jump = false }) { day ->
                 jump = false
                 val days = groups.map { java.time.LocalDate.parse(it.key.removePrefix("d")).toEpochDay() }
@@ -384,9 +385,9 @@ fun LogPane(state: AppState, shortcut: String, onExportSelected: () -> Unit, mod
                 if (id == -1L) at = 0
                 if (at < 0) return@LaunchedEffect
                 savedPending = null
-                val info = listState.layoutInfo
-                val seen = info.visibleItemsInfo.any { it.index == at && it.offset >= 0 && it.offset + it.size <= info.viewportEndOffset }
-                if (!seen) listState.animateScrollToItem((at - 1).coerceAtLeast(0))
+                // Always, not "unless it is seen": the layout here is still the one before the save, and a keyed list then
+                // keeps its old first row in place with the new one hidden above it (wish 12.12.2026).
+                listState.scrollToItem((at - 1).coerceAtLeast(0))
             }
             // The keyboard's cursor: the list knows the order of the rows, and keeps the outlined one in view.
             LaunchedEffect(groups) { state.logOrder = groups.flatMap { g -> g.items.map { it.id } } }
@@ -865,9 +866,11 @@ fun Tip(text: String, content: @Composable () -> Unit) {
 /** A menu line with its key at the end. */
 @Composable
 private fun MenuText(text: String, key: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(text, fontSize = 17.sp)
-        Text("   $key", fontFamily = Mono, fontSize = 14.sp, color = LocalExtra.current.muted)
+    // The keys in a column of their own at the right, never squeezed onto a second line (the row with the switch was).
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(text, fontSize = 17.sp, maxLines = 1, softWrap = false)
+        Spacer(Modifier.weight(1f).widthIn(min = 20.dp))
+        Text(key, fontFamily = Mono, fontSize = 14.sp, color = LocalExtra.current.muted, maxLines = 1, softWrap = false)
     }
 }
 

@@ -19,7 +19,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.ViewHeadline
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.combinedClickable
@@ -216,13 +215,6 @@ fun LogScreen(
                             )
                             HistoryMenuItem(vm) { menu = false; vm.openHistory() }
                         }
-                        // One line a contact: twice as many on the screen.
-                        DropdownMenuItem(
-                            text = { Text(tr("Плотный журнал"), fontSize = 18.sp) },
-                            leadingIcon = { Icon(Icons.Filled.ViewHeadline, null) },
-                            trailingIcon = { androidx.compose.material3.Switch(checked = vm.compactLog, onCheckedChange = null) },
-                            onClick = { vm.toggleCompactLog() },
-                        )
                         HorizontalDivider()
                         DropdownMenuItem(
                             text = { Text(tr("Экспорт и импорт…"), fontSize = 18.sp) },
@@ -405,9 +397,9 @@ fun LogScreen(
                     if (id == -1L) at = 0
                     if (at < 0) return@LaunchedEffect
                     vm.logSavedPending = null
-                    val info = listState.layoutInfo
-                    val seen = info.visibleItemsInfo.any { it.index == at && it.offset >= 0 && it.offset + it.size <= info.viewportEndOffset }
-                    if (!seen) listState.animateScrollToItem((at - 1).coerceAtLeast(0))
+                    // Always, not "unless it is seen": the layout here is still the one before the save, and a keyed list then
+                    // keeps its old first row in place with the new one hidden above it (wish 12.12.2026).
+                    listState.scrollToItem((at - 1).coerceAtLeast(0))
                 }
                 // The keyboard's cursor: the list knows the order of the rows, and keeps the outlined one in view.
                 LaunchedEffect(groups) { vm.logOrder = groups.flatMap { g -> g.items.map { it.id } } }

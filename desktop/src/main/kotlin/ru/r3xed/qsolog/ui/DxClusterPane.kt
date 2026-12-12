@@ -61,7 +61,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import ru.r3xed.qsolog.AppState
 import ru.r3xed.qsolog.data.BANDS
-import ru.r3xed.qsolog.data.Cty
+import ru.r3xed.qsolog.data.CallPlace
 import ru.r3xed.qsolog.data.DxCluster
 import ru.r3xed.qsolog.data.DxLogIndex
 import ru.r3xed.qsolog.data.DxMark
@@ -162,6 +162,7 @@ fun DxClusterPane(vm: AppState) {
             }
             DxPill(tr("Только новые"), vm.dxOnlyNew) { vm.dxOnlyNew = !vm.dxOnlyNew }
             DxPill(tr("По частоте"), vm.dxByFreq, vm::toggleDxByFreq)
+            DxPill(tr("Одной строкой"), vm.dxOneLine, vm::toggleDxOneLine)
         }
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -203,10 +204,11 @@ fun DxClusterPane(vm: AppState) {
                 LazyColumn(
                     Modifier.fillMaxSize(), state = listState,
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(if (vm.dxOneLine) 2.dp else 8.dp),
                 ) {
                     items(shown, key = { it.call + "|" + it.khz + "|" + it.timeUtc }) { s ->
-                        DxSpotRow(s, marks[s] ?: DxMark.NONE, now, vm.settings.myPosition, cursor = vm.dxSpotKey(s) == vm.dxCursor, onTap = { vm.workSpot(s) }, onHold = { vm.workSpot(s, tune = false) })
+                        if (vm.dxOneLine) DxSpotLine(s, marks[s] ?: DxMark.NONE, now, vm.settings.myPosition, cursor = vm.dxSpotKey(s) == vm.dxCursor, onTap = { vm.workSpot(s) }, onHold = { vm.workSpot(s, tune = false) })
+                        else DxSpotRow(s, marks[s] ?: DxMark.NONE, now, vm.settings.myPosition, cursor = vm.dxSpotKey(s) == vm.dxCursor, onTap = { vm.workSpot(s) }, onHold = { vm.workSpot(s, tune = false) })
                     }
                 }
             }
@@ -287,7 +289,8 @@ private fun DxSpotRow(s: DxSpot, mark: DxMark, now: Long, me: LatLon?, cursor: B
     val newCountry = mark == DxMark.NEW_COUNTRY
     val ink = if (newCountry) x.hlInk else MaterialTheme.colorScheme.onSurface
     val sub = if (newCountry) x.hlInk else x.muted
-    val entity = remember(s.call) { Cty.lookup(s.call)?.entity }
+    // The middle of the region for Russia: "Asiatic Russia" as a whole put all of Siberia at one distance.
+    val place = remember(s.call) { CallPlace.of(s.call) }
     Column(
         Modifier.fillMaxWidth().alpha(if (mark == DxMark.WORKED && !LocalContrast.current) 0.55f else 1f)
             .background(if (newCountry) x.hl else MaterialTheme.colorScheme.surface, shape)
@@ -308,9 +311,39 @@ private fun DxSpotRow(s: DxSpot, mark: DxMark, now: Long, me: LatLon?, cursor: B
             Text(s.call, fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = ink, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             DxTag(mark, s)
         }
-        val km = if (me != null && entity != null) formatKm(Geo.distanceKm(me, LatLon(entity.lat, entity.lon))) else null
-        val line = listOfNotNull(entity?.name, km?.let { "≈ $it" }, s.comment.ifBlank { null }, tr("от %s", s.spotter)).joinToString(" · ")
+        val km = if (me != null && place != null) formatKm(Geo.distanceKm(me, place.position)) else null
+        val line = listOfNotNull(place?.title, km?.let { "≈ $it" }, s.comment.ifBlank { null }, tr("от %s", s.spotter)).joinToString(" · ")
         Text(line, style = MaterialTheme.typography.bodyMedium, color = sub, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** "Одной строкой" (wish 12.12.2026): the frequency, the station, where it is, the mark and the age in a single low row. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun DxSpotLine(s: DxSpot, mark: DxMark, now: Long, me: LatLon?, cursor: Boolean, onTap: () -> Unit, onHold: () -> Unit) {
+    val x = LocalExtra.current
+    val shape = RoundedCornerShape(8.dp)
+    val newCountry = mark == DxMark.NEW_COUNTRY
+    val ink = if (newCountry) x.hlInk else MaterialTheme.colorScheme.onSurface
+    val sub = if (newCountry) x.hlInk else x.muted
+    val place = remember(s.call) { CallPlace.of(s.call) }
+    Row(
+        Modifier.fillMaxWidth().alpha(if (mark == DxMark.WORKED && !LocalContrast.current) 0.55f else 1f)
+            .background(if (newCountry) x.hl else MaterialTheme.colorScheme.surface, shape)
+            .border(if (cursor) 2.dp else 1.dp, if (cursor) MaterialTheme.colorScheme.primary else if (newCountry) x.hlBorder else x.line, shape)
+            .combinedClickable(onClick = onTap, onLongClick = onHold, onLongClickLabel = tr("Открыть карточку без перестройки трансивера"))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(String.format(java.util.Locale.ROOT, "%.1f", s.khz), fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = if (newCountry) x.hlInk else MaterialTheme.colorScheme.primary, maxLines = 1, softWrap = false)
+        Text(s.call, fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 16.sp, color = ink, maxLines = 1, softWrap = false)
+        val km = if (me != null && place != null) "≈ " + formatKm(Geo.distanceKm(me, place.position)) else null
+        Text(
+            listOfNotNull(s.mode.ifBlank { null }, place?.title, km, s.comment.ifBlank { null }, tr("от %s", s.spotter)).joinToString(" · "),
+            fontSize = 13.sp, color = sub, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+        )
+        DxTag(mark, s)
+        Text(spotAge(s.timeUtc, now), fontFamily = Mono, fontSize = 12.sp, color = sub, maxLines = 1, softWrap = false)
     }
 }
 

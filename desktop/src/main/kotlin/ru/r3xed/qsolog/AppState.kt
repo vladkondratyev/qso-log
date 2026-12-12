@@ -607,6 +607,22 @@ class AppState {
         prefs.tableMode = tableMode
     }
 
+    /** «Компактная карточка QSO» of the table mode; off — the card as it was before (wish 12.12.2026). */
+    var compactCard by mutableStateOf(prefs.compactCard); private set
+
+    fun toggleCompactCard() {
+        compactCard = !compactCard
+        prefs.compactCard = compactCard
+    }
+
+    /** «Отступы в таблице»: % of the letter's size around a cell's text (wish 12.12.2026). */
+    var tableGap by mutableStateOf(ru.r3xed.qsolog.ui.TableGap.of(prefs.tableGap)); private set
+
+    fun changeTableGap(percent: Int) {
+        tableGap = ru.r3xed.qsolog.ui.TableGap.of(percent)
+        prefs.tableGap = tableGap
+    }
+
     var tableColumns by mutableStateOf(ru.r3xed.qsolog.ui.TableColumn.decode(prefs.tableColumns)); private set
 
     /** Widths the user set by dragging a header's edge (dp); the others keep TableColumn.width. */
@@ -961,9 +977,27 @@ class AppState {
         }
     }
 
+    private var filterJob: Job? = null
+
+    /** The search over the log already read: the database is not read again at every letter, an older search gives way. */
+    private fun filterLog() {
+        filterJob?.cancel()
+        filterJob = scope.launch {
+            val all = allQsos
+            val q = query
+            val mine = stationFilter?.takeIf { stationCalls.size > 1 }
+            val f = logFilter
+            val found = withContext(Dispatchers.Default) {
+                QsoDb.search(all, q).filter { (mine == null || it.myCall.equals(mine, ignoreCase = true)) && (!f.active || f.matches(it)) }
+            }
+            // The log was read anew meanwhile: that reading has filtered it by the same query.
+            if (allQsos === all) qsos = found
+        }
+    }
+
     fun search(q: String) {
         query = q
-        reload()
+        filterLog()
         searchLookupJob?.cancel()
         searchLookup = SearchLookup.Idle
         val call = q.trim().uppercase()
@@ -2268,8 +2302,8 @@ class AppState {
     /** Callsigns from the log that start with what is typed, most recent first: one tap instead of the rest of the call. */
     fun callSuggestions(typed: String): List<String> {
         if (typed.length < 2) return emptyList()
-        return allQsos.sortedByDescending { it.timeUtc }.asSequence().map { it.call }.distinct()
-            .filter { it.startsWith(typed) && it != typed }.take(3).toList()
+        return allQsos.filter { it.call.startsWith(typed) && it.call != typed }.sortedByDescending { it.timeUtc }
+            .asSequence().map { it.call }.distinct().take(3).toList()
     }
 
     /**
@@ -2300,6 +2334,17 @@ class AppState {
 
     /** «Обмен по Wi-Fi» is open, and what it shows. */
     var showLanSync by mutableStateOf(false)
+
+    /** Dialogs a pane opens by itself (a date to jump to, the table's columns); see [ru.r3xed.qsolog.ui.DialogMark]. */
+    var paneDialogs by mutableStateOf(0)
+
+    /**
+     * A dialog is over the window: the plain keys (Backspace, arrows, Enter, digits, letters) are its own, not the log's
+     * behind it. Backspace in the address of "Обмен по Wi-Fi" asked to delete the picked contacts (GitHub #18).
+     */
+    val dialogOpen: Boolean
+        get() = paneDialogs > 0 || showLanSync || showTransfer || showSelect || showKeys || showPalette || showRigPanel || showWhatsNew || historyAsk ||
+            exportTarget != null || contestTarget != null || uploadTarget != null || eqslInbox != null || adifImport != null || logDeleteAsk != null || historyDeleteAsk != null
     var lanSync by mutableStateOf<ru.r3xed.qsolog.data.LanSyncUi>(ru.r3xed.qsolog.data.LanSyncUi.Idle); private set
     private var lanHost: ru.r3xed.qsolog.data.LanSyncHost? = null
     private val lanPending = ru.r3xed.qsolog.data.LanPending(java.io.File(AppDirs.data, "wifi-sync-pending.txt"))
@@ -2974,6 +3019,8 @@ class AppState {
         if (!c.enabled) return
         lateinit var session: CatSession
         session = CatSession(c, { CatDesktop.open(c) }, { st -> scope.launch { if (catSession === session) onCat(st) } },
+            // OmniRig answers from the memory of this computer: asked often, its news reaches the SDR and the card at once.
+            pollMs = if (c.protocol == ru.r3xed.qsolog.cat.CatProtocol.OMNIRIG) 50 else 250,
             openAt = if (c.serial) ({ b -> CatDesktop.open(c, b) }) else null,
             onBaud = { b -> scope.launch { if (catSession === session) { catConfig = catConfig.copy(baud = b); prefs.cat = catConfig } } },
             onSpotClick = { call, hz -> scope.launch { if (catSession === session) tciSpotClicked(call, hz) } })
@@ -3008,7 +3055,7 @@ class AppState {
     }
 
     private fun onSdr(st: CatStatus) {
-        sdrStatus = st
+        if (!sameRig(sdrStatus, st)) sdrStatus = st
         val s = (st as? CatStatus.Connected)?.takeIf { !it.silent }?.state
         if (s == null) rigBridge.sdrLost() else rigBridge.fromSdr(s)
     }
@@ -3119,9 +3166,13 @@ class AppState {
         if (catRig == null) rig?.let(::applyRig)
     }
 
+    /** The same but for the time of the answer: nothing to draw anew (the radio answers 4–30 times a second). */
+    private fun sameRig(a: CatStatus, b: CatStatus): Boolean =
+        a is CatStatus.Connected && b is CatStatus.Connected && a.what == b.what && a.silent == b.silent && a.state?.copy(at = 0) == b.state?.copy(at = 0)
+
     private fun onCat(st: CatStatus) {
         val wasUp = catRig != null
-        catStatus = st
+        if (!sameRig(catStatus, st)) catStatus = st
         // TCI has just answered: the cluster's spots go onto the SDR's panorama.
         if (!wasUp && catRig != null && catConfig.protocol == ru.r3xed.qsolog.cat.CatProtocol.TCI) tciAllSpots()
         catRig?.let { r ->
@@ -3197,6 +3248,14 @@ class AppState {
     fun toggleDxByFreq() {
         dxByFreq = !dxByFreq
         prefs.putText("dx_sort_freq", dxByFreq.toString())
+    }
+
+    /** "Одной строкой": each spot in a single low row; kept between runs. */
+    var dxOneLine by mutableStateOf(prefs.text("dx_one_line") == "true"); private set
+
+    fun toggleDxOneLine() {
+        dxOneLine = !dxOneLine
+        prefs.putText("dx_one_line", dxOneLine.toString())
     }
 
     /** The cluster's list as shown (after the filters) and the bands that have spots: set by the screen for its keys. */

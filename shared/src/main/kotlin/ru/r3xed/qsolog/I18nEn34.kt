@@ -109,4 +109,56 @@ internal val EN_3_4: Map<String, String> = mapOf(
         "DX cluster: several servers at once (e.g. an ordinary cluster and your own CW Skimmer), your own addresses stay in the list of servers; the newest spots always in view (can be turned off in the cluster settings).",
     "Максимальный контраст (настройки, рядом с выбором темы): чистый чёрный на белом или белый на чёрном, без серых подписей, чёткие рамки." to
         "Maximum contrast (settings, next to the theme choice): pure black on white or white on black, no grey captions, clear borders.",
+    // The table log's margins (12.12.2026).
+    "Фонетический алфавит" to "Phonetic alphabet",
+    "Как передать голосом по буквам позывной, имя, QTH или любое слово: по международному (ICAO) алфавиту или по русской таблице, которой пользуются радиолюбители. Например, UA3DEMO: Ульяна, Анна, Тройка, Дмитрий, Елена, Михаил, Ольга." to
+        "How to spell a callsign, a name, a QTH or any word by voice: with the international (ICAO) alphabet or the Russian table that Russian operators use. For example, UA3DEMO: Ульяна, Анна, Тройка, Дмитрий, Елена, Михаил, Ольга.",
+    "Основное: международная азбука и цифры" to "Essential: the international alphabet and digits",
+    "Это нужно для экзамена на категорию. После латинской буквы — русская с тем же сигналом (C/Ц, V/Ж, W/В). Под буквой — напев, по которому её учат: слог на каждый знак, долгие слоги (тире) заглавными." to
+        "This is what the Russian licence exam needs. After the Latin letter is the Russian one with the same signal (C/Ц, V/Ж, W/В). Under the letter is the Russian chant it is learned by: a syllable per element, the long ones (dashes) in capitals.",
+    "Дополнительно: русские буквы" to "Extra: Russian letters",
+    "У этих букв свои сигналы, в международной азбуке их нет; остальные русские буквы — в таблице выше. Ъ в эфире почти не встречается." to
+        "These letters have signals of their own, absent from the international alphabet; the other Russian letters are in the table above. Ъ is hardly ever heard on the air.",
+    "Дополнительно: знаки и служебные сигналы" to "Extra: punctuation and prosigns",
+    "Компактная карточка QSO" to "Compact QSO card",
+    "Для журнала таблицей: карточка шире и ниже, позывной, частота и рапорты в одну строку, данные станции, прошлые связи и карта рядом — всё на экране без прокрутки. Выключено — обычная карточка." to
+        "For the log as a table: the card is wider and lower, the callsign, the frequency and the reports in one line, the station, the past contacts and the map side by side — all on the screen without scrolling. Off — the ordinary card.",
+    "Отступы в таблице" to "Table margins",
+    "Меньше отступ" to "Smaller margin",
+    "Больше отступ" to "Larger margin",
+    "Свободное место вокруг текста в строках таблицы, в долях размера буквы: 0% — строки почти вплотную, 50% — отступ в половину буквы. Меньше отступ — больше связей на экране." to
+        "The free space around the text in the table's rows, as a share of the letter's size: 0% — the rows almost touch, 50% — a margin of half a letter. The smaller the margin, the more contacts on the screen.",
+    // Wishes of 12.12.2026.
+    "азимут %s° / длинный %s°" to "bearing %s° / long path %s°",
+    "там ≈ %s" to "≈ %s there",
+    "Одной строкой" to "One line",
+    "(до центра области)" to "(to the region's centre)",
+    "Xiegu X6200 / X6100: в меню трансивера SYSTEM → WFSERVER нажмите START и дождитесь синего значка WF на главном экране. Имя и пароль здесь — те же, что на экране WFSERVER (USER NAME и PASSWORD, заводские user и 123), порт — CTRL PORT (50001)." to
+        "Xiegu X6200 / X6100: in the radio's menu SYSTEM → WFSERVER press START and wait for the blue WF icon on the main screen. The name and the password here are those of the WFSERVER screen (USER NAME and PASSWORD, user and 123 from the factory), the port is CTRL PORT (50001).",
+    "Если панорама SDR по TCI отстаёт от ручки трансивера, уменьшите в настройках самого OmniRig «Poll int., ms» (обычно 500) до 100–200: чаще, чем OmniRig спрашивает трансивер, частоту не узнать." to
+        "If the SDR's panorama over TCI lags behind the radio's dial, lower «Poll int., ms» in OmniRig's own settings (usually 500) to 100–200: the frequency cannot be known more often than OmniRig asks the radio.",
+    "Россия" to "Russia",
+    "Одна строка на связь: на экране вдвое больше связей." to "One line a contact: twice as many on the screen.",
+    "Журнал таблицей: логотип и номер версии справа вверху, строки компактнее; отступ вокруг текста настраивается от 0 до половины буквы (Настройки → Интерфейс)." to
+        "The log as a table: the logo and the version at the top right, lower rows; the margin around the text is set from 0 to half a letter (Settings → Interface).",
+    "Компактная карточка QSO в табличном режиме: шире и ниже, всё на экране без прокрутки. Прежняя карточка возвращается переключателем в настройках интерфейса." to
+        "A compact QSO card in the table mode: wider and lower, all on the screen without scrolling. A switch in the interface settings brings the former card back.",
+    "Новое QSO: страна или область, расстояние, азимут по короткому и длинному пути, зоны CQ и ITU и местное время видны сразу при наборе позывного, без интернета." to
+        "New QSO: the country or region, the distance, the short and long path bearings, the CQ and ITU zones and the local time show at once as the callsign is typed, without the internet.",
+    "Только что записанная связь всегда видна в журнале: раньше при сортировке «новые сверху» она могла остаться над видимой частью списка." to
+        "The contact just logged is always in view: with the newest first it could stay above the visible part of the list.",
+    "Меньше нагрузка на компьютер: поиск не перечитывает весь журнал на каждую букву, часы в карточке и опрос трансивера не перерисовывают окно без нужды, сообщения внизу не копятся в очереди." to
+        "Less load on the computer: the search does not read the whole log again at every letter, the card's clock and the transceiver's polling do not redraw the window needlessly, the messages at the bottom do not queue up.",
+    "OmniRig и SDR по TCI: частота передаётся быстрее, панорама больше не отскакивает на старую частоту." to
+        "OmniRig and an SDR over TCI: the frequency goes over faster, the panorama no longer jumps back to the old one.",
+    "DX-кластер: кнопка «Одной строкой» — каждый спот в одну строку; расстояние до российских станций считается до центра их области, а не всей Азиатской России." to
+        "DX cluster: the “One line” button — each spot in a single line; the distance to Russian stations is counted to the centre of their region, not of all Asiatic Russia.",
+    "Справка → Морзе: одна таблица вместо двух азбук — латиница с русскими буквами того же сигнала и цифры (основное), отдельно русские буквы со своими сигналами и знаки. Вкладка «Позывные» теперь называется «Фонетический алфавит»." to
+        "Reference → Morse: one table instead of two alphabets — the Latin letters with the Russian ones of the same signal and the digits (essential), apart the Russian letters with signals of their own and the signs. The “Callsigns” tab is now “Phonetic alphabet”.",
+    "«Плотный журнал» перенесён из меню ⋮ в Настройки → Интерфейс." to
+        "“Dense log” has moved from the ⋮ menu to Settings → Interface.",
+    "Xiegu X6200 / X6100 по Wi-Fi (WFSERVER): подсказка в настройках CAT, что включить в трансивере и какие имя и пароль вписать." to
+        "Xiegu X6200 / X6100 over Wi-Fi (WFSERVER): a hint in the CAT settings on what to start in the radio and which name and password to enter.",
+    "Исправлено: Backspace в поле адреса «Обмен по Wi-Fi» и в других окнах больше не предлагает удалить выделенные связи." to
+        "Fixed: Backspace in the address field of “Wi-Fi exchange” and in other dialogs no longer offers to delete the selected contacts.",
 )

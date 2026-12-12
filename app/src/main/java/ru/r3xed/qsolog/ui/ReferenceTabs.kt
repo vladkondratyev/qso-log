@@ -389,8 +389,9 @@ internal fun PrefixTab(myPosition: LatLon?) {
                 { RefPair(tr("Зоны"), "CQ ${region?.cqZone ?: hit.cqZone} · ITU ${region?.ituZone ?: hit.ituZone}", mono = false) },
             )
             if (myPosition != null) {
-                val there = LatLon(e.lat, e.lon)
-                rows += { RefPair(tr("От вас"), "${formatKm(Geo.distanceKm(myPosition, there))}, " + tr("азимут %s°", Geo.bearing(myPosition, there).toInt()) + " " + tr("(до центра страны)"), mono = false) }
+                val place = ru.r3xed.qsolog.data.CallPlace.of(q)
+                val there = place?.position ?: LatLon(e.lat, e.lon)
+                rows += { RefPair(tr("От вас"), "${formatKm(Geo.distanceKm(myPosition, there))}, " + tr("азимут %s°", Geo.bearing(myPosition, there).toInt()) + " " + (if (place?.region != null) tr("(до центра области)") else tr("(до центра страны)")), mono = false) }
             }
             if (region != null) {
                 rows += { RefPair(tr("Регион"), region.name, mono = false) }

@@ -68,7 +68,7 @@ fun ReferencePane(onClose: () -> Unit, myPosition: LatLon? = null) {
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             listOf(
-                tr("Клавиши"), tr("Частоты РФ"), tr("План и активность"), tr("Морзе"), tr("Позывные"), tr("Коды"),
+                tr("Клавиши"), tr("Частоты РФ"), tr("План и активность"), tr("Морзе"), tr("Фонетический алфавит"), tr("Коды"),
                 tr("Уровни"), tr("Кабели"), tr("Антенны"), tr("Префиксы"), tr("Прохождение"),
             ).forEachIndexed { i, title ->
                 val on = tab == i
@@ -159,7 +159,7 @@ private fun Signal(code: String) {
 
 /**
  * Morse signals in cells; a tap plays the signal. [chants]: the Russian learning chant under the letter, in grey;
- * [twins]: the Latin letter with the same signal, shown before it as "A/А".
+ * [twins]: the Russian letter with the same signal, shown after it as "C/Ц".
  */
 @Composable
 private fun MorseGrid(items: List<Pair<String, String>>, perRow: Int = 2, chants: Map<String, String> = emptyMap(), twins: Map<String, String> = emptyMap()) {
@@ -180,10 +180,10 @@ private fun MorseGrid(items: List<Pair<String, String>>, perRow: Int = 2, chants
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (twin.isNullOrEmpty()) Text(ch, fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.width(44.dp))
                         else Text(
-                            // The Latin twin first, in grey: "A/А".
+                            // The Russian twin after it, in grey: "C/Ц".
                             buildAnnotatedString {
-                                withStyle(SpanStyle(color = x.muted)) { append("$twin/") }
                                 append(ch)
+                                withStyle(SpanStyle(color = x.muted)) { append("/$twin") }
                             },
                             fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 18.sp, maxLines = 1, softWrap = false, modifier = Modifier.width(56.dp),
                         )
@@ -214,15 +214,15 @@ private fun MorseTables() {
         3 -> { MorseReceiveTrainer(rememberMorseStore()); return }
     }
     RefNote(tr("Точка — короткий сигнал, тире — втрое длиннее. Пауза между знаками буквы — одна точка, между буквами — три, между словами — семь. Нажмите на знак, чтобы услышать его (тон 700 Гц, 18 слов в минуту)."))
-    RefHeading(tr("Латиница (международная)"))
-    MorseGrid(Reference.MORSE_LATIN)
-    RefHeading(tr("Кириллица (русская)"))
-    MorseGrid(Reference.MORSE_CYRILLIC, chants = Reference.MORSE_CHANTS, twins = Reference.MORSE_LATIN_TWIN)
-    RefNote(tr("Перед русской буквой — латинская с тем же сигналом (W/В, Q/Щ). Для Ч, Ш, Ъ, Э, Ю, Я пары в латинице нет, указаны расширенные знаки. Под буквой — напев, по которому её учат: слог на каждый знак, долгие слоги (тире) заглавными. Нажмите на букву, чтобы услышать."))
-    RefHeading(tr("Цифры"))
-    // Five or six elements: one per row, so a phone shows them whole.
+    RefHeading(tr("Основное: международная азбука и цифры"))
+    RefNote(tr("Это нужно для экзамена на категорию. После латинской буквы — русская с тем же сигналом (C/Ц, V/Ж, W/В). Под буквой — напев, по которому её учат: слог на каждый знак, долгие слоги (тире) заглавными."))
+    MorseGrid(Reference.MORSE_LATIN, chants = Reference.MORSE_LATIN_CHANTS, twins = Reference.MORSE_RUSSIAN_TWIN)
+    // Five elements: one per row, so a phone shows them whole.
     MorseGrid(Reference.MORSE_DIGITS, perRow = 1, chants = Reference.MORSE_CHANTS)
-    RefHeading(tr("Знаки и служебные сигналы"))
+    RefHeading(tr("Дополнительно: русские буквы"))
+    MorseGrid(Reference.MORSE_RUSSIAN_ONLY, chants = Reference.MORSE_CHANTS)
+    RefNote(tr("У этих букв свои сигналы, в международной азбуке их нет; остальные русские буквы — в таблице выше. Ъ в эфире почти не встречается."))
+    RefHeading(tr("Дополнительно: знаки и служебные сигналы"))
     MorseGrid(Reference.MORSE_SIGNS, perRow = 1, chants = Reference.MORSE_CHANTS)
     RefNote(tr("AR — конец передачи, SK — конец связи, KN — ответ только вызванной станции, = (BT) — раздел. Напевы цифр и точки — классические, у остальных знаков — запоминалки по тому же правилу: слог на знак, долгие слоги заглавными."))
 }
@@ -230,7 +230,7 @@ private fun MorseTables() {
 @Composable
 private fun PhoneticTable() {
     val x = LocalExtra.current
-    RefNote(tr("Как читать позывной голосом: по международному (ICAO) алфавиту или по русской таблице, которой пользуются радиолюбители. Например, UA3DEMO: Ульяна, Анна, Тройка, Дмитрий, Елена, Михаил, Ольга."))
+    RefNote(tr("Как передать голосом по буквам позывной, имя, QTH или любое слово: по международному (ICAO) алфавиту или по русской таблице, которой пользуются радиолюбители. Например, UA3DEMO: Ульяна, Анна, Тройка, Дмитрий, Елена, Михаил, Ольга."))
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(x.field)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)) {
             Text("", Modifier.width(44.dp))

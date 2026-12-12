@@ -75,8 +75,10 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ru.r3xed.qsolog.APP_VERSION
 import ru.r3xed.qsolog.AppState
 import ru.r3xed.qsolog.DATE_FMT
 import ru.r3xed.qsolog.Pane
@@ -191,11 +193,12 @@ fun LogTable(state: AppState, shortcut: String, onExportSelected: () -> Unit, mo
     var columnsDialog by remember { mutableStateOf(false) }
     Column(modifier.background(MaterialTheme.colorScheme.background)) {
         // --- the toolbar: search, station, filter, grouping, columns, a new QSO; while records are picked — the selection bar ---
-        if (state.selecting) SelectionBar(state, onExportSelected) else Row(
+        if (state.selecting) SelectionBar(state, onExportSelected) else BoxWithConstraints { val roomy = maxWidth >= 1300.dp * LocalTextBoost.current; Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+          Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val searchFocus = remember { FocusRequester() }
             LaunchedEffect(state.searchFocus) { if (state.searchFocus > 0) searchFocus.requestFocus() }
             OutlinedTextField(
@@ -227,18 +230,26 @@ fun LogTable(state: AppState, shortcut: String, onExportSelected: () -> Unit, mo
                 Spacer(Modifier.width(6.dp))
                 Text(tr("Колонки"))
             }
-            Spacer(Modifier.weight(1f))
-            Text(tr("записей: %s", state.qsos.size), color = x.muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, softWrap = false)
+          }
+            // In a narrow window the count and the key's name give way to the search.
+            if (roomy) Text(tr("записей: %s", state.qsos.size), color = x.muted, style = MaterialTheme.typography.bodyMedium, maxLines = 1, softWrap = false)
             Button(onClick = { state.addQso() }) {
                 Icon(Icons.Filled.Add, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(tr("Новое QSO") + if (shortcut.isNotBlank()) "  $shortcut" else "", maxLines = 1, softWrap = false)
+                Text(tr("Новое QSO") + if (roomy && shortcut.isNotBlank()) "  $shortcut" else "", maxLines = 1, softWrap = false)
             }
-        }
+            // The name and the version at the right, as over the list log (wish 12.12.2026).
+            Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.Bottom) {
+                QsoLogo(fontSize = 24.sp)
+                Text("v$APP_VERSION", style = MaterialTheme.typography.labelMedium, color = x.muted, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
+            }
+        } }
         ActivationBanner(state)
         HorizontalDivider(color = x.line)
 
         val cols = state.tableColumns
+        val gapV = TableGap.vertical(state.tableGap)
+        val gapH = TableGap.horizontal(state.tableGap)
         // Numbers count from the oldest contact of the log, so they stay the same whatever the order.
         val numbered = remember(state.allQsos) {
             state.allQsos.sortedWith(compareBy<Qso> { it.timeUtc }.thenBy { it.id }).withIndex().associate { (i, q) -> q.id to i + 1 }
@@ -273,14 +284,14 @@ fun LogTable(state: AppState, shortcut: String, onExportSelected: () -> Unit, mo
                     cols.forEach { c ->
                         val on = state.tableSort == c
                         Row(
-                            cellWidth(state.tableWidth(c), wide).height(34.dp),
+                            cellWidth(state.tableWidth(c), wide).height(with(androidx.compose.ui.platform.LocalDensity.current) { TableGap.LINE.toDp() } + gapV * 2 + 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Row(
-                                Modifier.weight(1f).fillMaxHeight().clickable(onClickLabel = tr("Сортировать: %s", c.title)) { state.sortTable(c) }.padding(start = 4.dp),
+                                Modifier.weight(1f).fillMaxHeight().clickable(onClickLabel = tr("Сортировать: %s", c.title)) { state.sortTable(c) }.padding(start = gapH),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(c.title, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                                Text(c.title, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold, fontSize = 13.sp, lineHeight = TableGap.LINE, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                                 if (on) Icon(if (state.tableSortDesc) Icons.Filled.ArrowDownward else Icons.Filled.ArrowUpward, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onPrimary)
                             }
                             ColumnEdge(state, c, rows, measure)
@@ -307,9 +318,9 @@ fun LogTable(state: AppState, shortcut: String, onExportSelected: () -> Unit, mo
                     if (id == -1L) at = 0
                     if (at < 0) return@LaunchedEffect
                     savedPending = null
-                    val info = list.layoutInfo
-                    val seen = info.visibleItemsInfo.any { it.index == at && it.offset >= 0 && it.offset + it.size <= info.viewportEndOffset }
-                    if (!seen) list.scrollToItem((at - 2).coerceAtLeast(0))
+                    // Always, not "unless it is seen": the layout here is still the one before the save, and a keyed list then
+                    // keeps its old first row in place with the new one hidden above it (wish 12.12.2026).
+                    list.scrollToItem((at - 1).coerceAtLeast(0))
                 }
                 // The cursor's row stays in sight while the arrows move it.
                 LaunchedEffect(state.logCursor) {
@@ -330,19 +341,20 @@ fun LogTable(state: AppState, shortcut: String, onExportSelected: () -> Unit, mo
                 LazyColumn(width.weight(1f), state = list) {
                     groups.forEach { (title, items) ->
                         if (title != null) stickyHeader(key = "g$title") {
-                            Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 12.dp, vertical = 4.dp)) {
+                            Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 12.dp, vertical = minOf(gapV, 4.dp))) {
                                 Text(title, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                                 Text("  · " + items.size, color = MaterialTheme.colorScheme.onPrimaryContainer)
                             }
                         }
                         items(items, key = { it.first.id }) { (q, no) ->
-                            TableRow(state, q, no, cols, wide, order)
+                            TableRow(state, q, no, cols, wide, order, gapH, gapV)
                         }
                     }
                 }
             }
         }
     }
+    if (columnsDialog) DialogMark(state)
     if (columnsDialog) ColumnsDialog(state.tableColumns, state::changeTableColumns) { columnsDialog = false }
     LogDeleteDialog(state)
 }
@@ -359,6 +371,7 @@ private fun androidx.compose.foundation.layout.RowScope.cellWidth(w: Int, wide: 
 @Composable
 private fun ColumnEdge(state: AppState, c: TableColumn, rows: List<Pair<Qso, Int>>, measure: androidx.compose.ui.text.TextMeasurer) {
     val density = androidx.compose.ui.platform.LocalDensity.current
+    val gapH = TableGap.horizontal(state.tableGap)
     var drag by remember { mutableStateOf(0f) }
     val style = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, fontFamily = if (c == TableColumn.CALL || c == TableColumn.FREQ || c == TableColumn.LOCATOR) Mono else null, fontWeight = if (c == TableColumn.CALL) FontWeight.Bold else null)
     Box(
@@ -376,17 +389,17 @@ private fun ColumnEdge(state: AppState, c: TableColumn, rows: List<Pair<Qso, Int
                 val texts = rows.asSequence().take(2000).map { c.text(it.first, it.second) } + c.title
                 val px = texts.maxOf { measure.measure(it, style).size.width }
                 val dots = if (c == TableColumn.NO) 14 else 0
-                state.changeTableWidth(c, with(density) { px.toDp().value }.toInt() + 14 + dots)
+                state.changeTableWidth(c, with(density) { px.toDp().value }.toInt() + 6 + Math.ceil(gapH.value * 2.0).toInt() + dots)
             }) {},
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.width(1.dp).height(18.dp).background(MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.35f)))
+        Box(Modifier.width(1.dp).fillMaxHeight(0.6f).background(MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.35f)))
     }
 }
 
 @Composable
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-private fun TableRow(state: AppState, q: Qso, no: Int, cols: List<TableColumn>, wide: Boolean, order: List<Long>) {
+private fun TableRow(state: AppState, q: Qso, no: Int, cols: List<TableColumn>, wide: Boolean, order: List<Long>, gapH: Dp, gapV: Dp) {
     val window = androidx.compose.ui.platform.LocalWindowInfo.current
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val x = LocalExtra.current
@@ -416,14 +429,14 @@ private fun TableRow(state: AppState, q: Qso, no: Int, cols: List<TableColumn>, 
     ) {
         cols.forEach { c ->
             // The number with the HAMLOG dot after it (where the stripe of 2.9.5 was).
-            if (c == TableColumn.NO) Row(cellWidth(state.tableWidth(c), wide).padding(horizontal = 4.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(c.text(q, no), color = x.muted, maxLines = 1, fontSize = 14.sp)
+            if (c == TableColumn.NO) Row(cellWidth(state.tableWidth(c), wide).padding(horizontal = gapH, vertical = gapV), verticalAlignment = Alignment.CenterVertically) {
+                Text(c.text(q, no), color = x.muted, maxLines = 1, fontSize = TableGap.FONT, lineHeight = TableGap.LINE)
                 ExportDots(q.adif, size = 7.dp, modifier = Modifier.padding(start = 6.dp), hamlogOnly = true)
             } else Text(
                 c.text(q, no), color = if (c == TableColumn.NO) x.muted else ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                fontSize = 14.sp, fontFamily = if (c == TableColumn.CALL || c == TableColumn.FREQ || c == TableColumn.LOCATOR) Mono else null,
+                fontSize = TableGap.FONT, lineHeight = TableGap.LINE, fontFamily = if (c == TableColumn.CALL || c == TableColumn.FREQ || c == TableColumn.LOCATOR) Mono else null,
                 fontWeight = if (c == TableColumn.CALL) FontWeight.Bold else null,
-                modifier = cellWidth(state.tableWidth(c), wide).padding(horizontal = 4.dp, vertical = 5.dp),
+                modifier = cellWidth(state.tableWidth(c), wide).padding(horizontal = gapH, vertical = gapV),
             )
         }
     }
@@ -445,6 +458,15 @@ private fun GroupChooser(state: AppState) {
                 DropdownMenuItem(text = { Text(c.title) }, onClick = { open = false; state.changeTableGroup(c) })
             }
         }
+    }
+}
+
+/** Tells the window's keys that a pane's own dialog is open (see [AppState.dialogOpen]). */
+@Composable
+internal fun DialogMark(state: AppState) {
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        state.paneDialogs++
+        onDispose { state.paneDialogs-- }
     }
 }
 
@@ -483,11 +505,13 @@ private fun ColumnsDialog(chosen: List<TableColumn>, onChange: (List<TableColumn
  * Esc and the card's own buttons close it, as usual.
  */
 @Composable
-fun TableCardOverlay(onFocus: (Boolean) -> Unit = {}, content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).clickable(enabled = false) {}, contentAlignment = Alignment.Center) {
+fun TableCardOverlay(onFocus: (Boolean) -> Unit = {}, compact: Boolean = false, content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)).clickable(enabled = false) {}, contentAlignment = if (compact) Alignment.TopCenter else Alignment.Center) {
         Surface(
             // A field of the card has the cursor: the arrows are the field's, not the table's.
-            Modifier.widthIn(max = 760.dp).fillMaxWidth(0.9f).fillMaxHeight(0.92f).onFocusChanged { onFocus(it.hasFocus) },
+            // The compact card: wide, as tall as it needs, from the top — its fields stay put when the station's data comes.
+            (if (compact) Modifier.padding(vertical = 20.dp).widthIn(max = 1240.dp).fillMaxWidth(0.96f).heightIn(min = 620.dp)
+            else Modifier.widthIn(max = 760.dp).fillMaxWidth(0.9f).fillMaxHeight(0.92f)).onFocusChanged { onFocus(it.hasFocus) },
             shape = RoundedCornerShape(18.dp), tonalElevation = 6.dp, shadowElevation = 12.dp,
             color = MaterialTheme.colorScheme.background,
         ) { content() }

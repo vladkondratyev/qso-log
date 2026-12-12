@@ -26,15 +26,15 @@ class WhatsNewTest {
 
     @Test
     fun computerAndPhonePoints() {
-        // 3.4 replacement files: separate windows first on the computer, the spots' time first on the phone;
-        // CLI, Pi and windows only on the computer.
+        // 3.5: the table first on the computer, the saved contact first on the phone; the replacement files of 3.4 after them.
         I18n.chosen = Lang.RU
         try {
-            assertTrue(WhatsNew.items(desktop = true).first().startsWith("Отдельные окна"))
-            assertTrue(WhatsNew.items(desktop = false).first().startsWith("DX-кластер: время хранения"))
-            assertTrue(WhatsNew.items(desktop = true).any { it.startsWith("Работа в терминале") })
-            assertTrue(WhatsNew.items(desktop = true).any { "Raspberry Pi" in it })
-            assertTrue(WhatsNew.items(desktop = false).none { "--cli" in it || "Raspberry Pi" in it || "Бендмап" in it || "SDR-панорама" in it || "Отдельные окна" in it })
+            assertTrue(WhatsNew.items(desktop = true).first().startsWith("Журнал таблицей"))
+            assertTrue(WhatsNew.items(desktop = false).first().startsWith("Только что записанная связь"))
+            assertTrue(WhatsNew.items(desktop = true).any { it.startsWith("Отдельные окна") })
+            assertTrue(WhatsNew.items(desktop = true).any { "Backspace" in it })
+            assertTrue(WhatsNew.items(desktop = false).none { "OmniRig" in it || "Backspace" in it || "Отдельные окна" in it })
+            assertTrue(WhatsNew.items(desktop = false).any { "Плотный журнал" in it })
         } finally {
             I18n.chosen = Lang.SYSTEM
         }

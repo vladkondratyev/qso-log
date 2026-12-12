@@ -111,7 +111,7 @@ class CatSession(
                     // Transmit on or off first: a program waits for it to start or stop its audio.
                     ptt.getAndSet(null)?.let { io.clear(); driver.setPtt(io, it.on) }
                     // A transverter: the real frequency asked becomes the radio's IF.
-                    freq.getAndSet(null)?.let { io.clear(); driver.setFreq(io, config.rigHz(it.hz)) }
+                    if (!driver.settling) freq.getAndSet(null)?.let { io.clear(); driver.setFreq(io, config.rigHz(it.hz)) }
                     mode.getAndSet(null)?.let { io.clear(); driver.setMode(io, it.mode) }
                     val wasHz = state.freqHz
                     state = driver.poll(io, state)
