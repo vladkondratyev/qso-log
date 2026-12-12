@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBox
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Place
@@ -107,9 +108,6 @@ private const val BLANK_SCALE = 0.9f
 private const val BLANK_WIDE = 1120f
 private const val BLANK_MIDDLE = 800f
 
-/** "Фото" instead of "Карта" in the blank: stays chosen from card to card while the program runs. */
-private var photoShown by mutableStateOf(false)
-
 /** The focus of the fields the card's keys jump to (F2–F5, Space), put on them by the blank. */
 internal class BlankFocus(val call: Modifier, val freq: Modifier, val rst: Modifier, val rcvd: Modifier, val contestRcvd: Modifier)
 
@@ -152,17 +150,17 @@ internal fun BlankCard(
                     val all = groupHeight(5, b)
                     when {
                         w >= BLANK_WIDE -> Line {
-                            Column(Modifier.weight(370f)) { Them(vm, b) { picker = true } }
-                            Column(Modifier.weight(370f)) { Contact(vm, focus, b) }
+                            Column(Modifier.weight(400f)) { Them(vm, b) { picker = true } }
+                            Column(Modifier.weight(350f)) { Contact(vm, focus, b) }
                             Column(Modifier.weight(264f)) { Mine(vm, b) }
                             Worked(vm, b, Modifier.weight(196f).height(all))
                             Route(vm, b, onMap, Modifier.weight(242f).height(all))
                         }
                         w >= BLANK_MIDDLE -> {
                             Line {
-                                Column(Modifier.weight(37f)) { Them(vm, b) { picker = true } }
+                                Column(Modifier.weight(39f)) { Them(vm, b) { picker = true } }
                                 Column(Modifier.weight(33f)) { Contact(vm, focus, b) }
-                                Column(Modifier.weight(30f)) { Mine(vm, b) }
+                                Column(Modifier.weight(28f)) { Mine(vm, b) }
                             }
                             Line {
                                 Worked(vm, b, Modifier.weight(3f).height(176.dp * b))
@@ -171,7 +169,7 @@ internal fun BlankCard(
                         }
                         else -> {
                             Line {
-                                Column(Modifier.weight(37f)) { Them(vm, b) { picker = true } }
+                                Column(Modifier.weight(39f)) { Them(vm, b) { picker = true } }
                                 Column(Modifier.weight(33f)) { Contact(vm, focus, b) }
                             }
                             Line {
@@ -534,15 +532,45 @@ private fun Them(vm: AppState, b: Float, onPickQth: () -> Unit) = Group(tr("Ко
         Cell(tr("Страна"), f.country, { vm.update(vm.form.copy(country = it, infoFromQrz = false)) }, h.weight(2f))
         Adif(vm, "STATE", label("STATE"), b, 2f)
     }
+    // The photo has a place of its own beside the last three lines, with or without one: nothing moves when it is found.
     Line {
-        Cell(tr("Локатор"), f.locator, vm::setLocator, h.weight(1f), mono = true)
-        Adif(vm, "CNTY", label("CNTY"), b); Adif(vm, "IOTA", "IOTA", b); Adif(vm, "DXCC", "DXCC", b, mono = true)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(hair())) {
+            Line {
+                Cell(tr("Локатор"), f.locator, vm::setLocator, h.weight(1f), mono = true)
+                Adif(vm, "CNTY", label("CNTY"), b); Adif(vm, "IOTA", "IOTA", b)
+            }
+            Line {
+                Adif(vm, "CQZ", label("CQZ"), b, mono = true); Adif(vm, "ITUZ", label("ITUZ"), b, mono = true)
+                Adif(vm, "CONT", label("CONT"), b, mono = true)
+            }
+            Line { Adif(vm, "DXCC", "DXCC", b, mono = true); Adif(vm, "QSL_VIA", label("QSL_VIA"), b); Adif(vm, "EMAIL", label("EMAIL"), b) }
+        }
+        Photo(vm, Modifier.width(96.dp * b).height(groupHeight(3, b) - HEAD * b - hair()))
     }
-    Line {
-        Adif(vm, "CQZ", label("CQZ"), b, mono = true); Adif(vm, "ITUZ", label("ITUZ"), b, mono = true)
-        Adif(vm, "CONT", label("CONT"), b, mono = true); Adif(vm, "QSL_VIA", label("QSL_VIA"), b)
+}
+
+/** The station's photo from the callbook, or the one kept with a saved contact; a click opens it large. */
+@Composable
+private fun Photo(vm: AppState, modifier: Modifier) {
+    val f = vm.form
+    val x = LocalExtra.current
+    val kept = remember(f.id, vm.savedPhotoTick) { vm.savedPhoto(f.id) }
+    val photo = (vm.lookup as? Lookup.Found)?.info?.takeIf { it.call.equals(f.call, ignoreCase = true) }?.photo?.ifBlank { null } ?: kept
+    Box(modifier.background(x.field), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(Icons.Filled.AccountBox, null, Modifier.size(28.dp), tint = x.muted.copy(alpha = 0.5f))
+            when {
+                vm.photoLoading -> Text(tr("Ищу фото…"), fontSize = 11.sp, color = x.muted, maxLines = 1)
+                // A saved contact without a photo: fetched on request.
+                photo.isBlank() && !f.isNew && f.call.length >= 3 && vm.hasQrzAccount -> Text(
+                    tr("Загрузить фото"), fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
+                    color = MaterialTheme.colorScheme.primary, modifier = Modifier.press(tr("Загрузить фото")) { vm.fetchSavedPhoto(f.id, f.call) }.padding(4.dp),
+                )
+                else -> Text(tr("Фото"), fontSize = 11.sp, color = x.muted, maxLines = 1)
+            }
+        }
+        if (photo.isNotBlank()) androidx.compose.runtime.key(photo) { CallPhoto(photo, Modifier.fillMaxSize(), name = f.call, corner = 0.dp) }
     }
-    Line { Adif(vm, "EMAIL", label("EMAIL"), b) }
 }
 
 @Composable
@@ -642,28 +670,17 @@ private fun Worked(vm: AppState, b: Float, modifier: Modifier) {
 
 private val SHORT_DATE = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yy")
 
-/** The way to the station: the map (a click opens it large) or the photo, under it the distance and both bearings. */
+/** The way to the station: the map (a click opens it large), under it the distance and both bearings. */
 @Composable
 private fun Route(vm: AppState, b: Float, onMap: () -> Unit, modifier: Modifier) {
     val f = vm.form
     val x = LocalExtra.current
     val me = vm.myPositionFor(f)
     val them = f.position
-    val kept = remember(f.id, vm.savedPhotoTick) { vm.savedPhoto(f.id) }
-    val photo = (vm.lookup as? Lookup.Found)?.info?.takeIf { it.call.equals(f.call, ignoreCase = true) }?.photo?.ifBlank { null } ?: kept
     Column(modifier, verticalArrangement = Arrangement.spacedBy(hair())) {
-        Head(tr("Трасса"), b) {
-            if (photo.isNotBlank()) {
-                Link(tr("Карта"), on = !photoShown) { photoShown = false }
-                Link(tr("Фото"), on = photoShown) { photoShown = true }
-            } else if (!f.isNew && f.call.length >= 3 && vm.hasQrzAccount) {
-                if (vm.photoLoading) Text(tr("Ищу фото…"), fontSize = 12.sp, color = x.muted, maxLines = 1)
-                else Link(tr("Загрузить фото")) { photoShown = true; vm.fetchSavedPhoto(f.id, f.call) }
-            }
-        }
+        Head(tr("Трасса"), b)
         Box(Modifier.fillMaxWidth().weight(1f).background(x.field), contentAlignment = Alignment.Center) {
             when {
-                photoShown && photo.isNotBlank() -> CallPhoto(photo, Modifier.fillMaxHeight(), name = f.call)
                 me != null && them != null -> {
                     AppDensity { TileMap(me, them, f.myCall.ifBlank { vm.settings.myCall }, f.call, interactive = false, modifier = Modifier.fillMaxSize()) }
                     Box(Modifier.fillMaxSize().press(tr("Карта"), onMap))

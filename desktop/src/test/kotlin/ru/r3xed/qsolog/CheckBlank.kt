@@ -36,6 +36,10 @@ fun main(args: Array<String>) {
     val data = Files.createTempDirectory("qsolog-check").toFile()
     System.setProperty("qsolog.data", data.absolutePath)
     seed(data)
+    // A photo kept with a saved contact: its place beside the station's fields (the program's icon stands in for it).
+    QsoDb(File(data, "qsolog.db")).all().filter { it.call == "R9DEMO" }.forEach { q ->
+        ru.r3xed.qsolog.data.QsoPhotos(File(data, "photos")).save(q.uid, File("../docs/icon.png").readBytes())
+    }
     runBlocking {
         withContext(Dispatchers.Main) {
             val state = AppState()

@@ -1042,8 +1042,11 @@ CLUB, OPERATORS, NAME, ADDRESS, EMAIL). Since 2.9.6 drag a header's edge to chan
 the contents; the export dots (ADIF, CSV, Cabrillo, HAMLOG) sit next to the number.
 Since 3.5 the rows are lower: the margin around the text goes from zero to half a letter (Settings → Interface). The QSO
 card in this mode is a blank of cells above the table: the callsign, frequency and reports, the modes and bands, every ADIF
-field, the past contacts and the map are in sight at once, and the log below stays open. With "Separate window: QSO card" on,
+field, the station's photo, the past contacts and the map are in sight at once, and the log below stays open. With "Separate window: QSO card" on,
 the same blank opens in a window of its own. The "Compact QSO card" switch there brings the ordinary card back.
+
+<img src="docs/screenshots/desktop-39-table-card.png" width="440" alt="The new QSO form above the table log: a new band">
+<img src="docs/screenshots/desktop-40-table-dupe.png" width="440" alt="The new QSO form: a dupe in red">
 
 As a callsign is typed the card shows at once, without the internet, the country or region, the distance, the short and
 long path bearings, the CQ and ITU zones and the local time.

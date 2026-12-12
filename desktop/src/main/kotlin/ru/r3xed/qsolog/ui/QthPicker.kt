@@ -170,7 +170,7 @@ fun QthPickerDialog(
 
 /** The station's photo: from QRZ.ru / QRZ.com while the card is filled, or kept on this device ("file:…"). */
 @Composable
-fun CallPhoto(url: String, modifier: Modifier = Modifier, name: String = "") {
+fun CallPhoto(url: String, modifier: Modifier = Modifier, name: String = "", corner: androidx.compose.ui.unit.Dp = 12.dp) {
     // The file as downloaded (kept for "Сохранить" in full size) and the picture made of it.
     val loaded by produceState<Pair<ByteArray, androidx.compose.ui.graphics.ImageBitmap>?>(null, url) {
         value = withContext(Dispatchers.IO) {
@@ -188,7 +188,7 @@ fun CallPhoto(url: String, modifier: Modifier = Modifier, name: String = "") {
     var big by remember { mutableStateOf(false) }
     Image(
         b, tr("Фото корреспондента"),
-        modifier = modifier.clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = tr("Открыть фото крупно")) { big = true },
+        modifier = modifier.clip(RoundedCornerShape(corner)).clickable(onClickLabel = tr("Открыть фото крупно")) { big = true },
         contentScale = ContentScale.Crop,
     )
     if (big) PhotoViewer(b, onSave = { savePhotoFile(bytes, name) }) { big = false }
