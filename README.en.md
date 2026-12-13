@@ -30,13 +30,13 @@ The app is free and open source. The interface is in Russian and English.
 
 | System | Version | File |
 |---|---|---|
-| Android 8.0 or newer | 3.6 | [QSO-LOG-3.6.apk](../../releases/tag/v3.6) |
+| Android 8.0 or newer | 3.6 | [QSO-LOG-3.6.apk](../../releases/tag/android-v3.6) |
 | Wear OS watch (Galaxy Watch 4 and newer, Pixel Watch, TicWatch) | 3.6 | [QSO-LOG-3.6-watch.apk](../../releases/tag/watch-v3.6) |
-| macOS 11 or newer, Apple silicon (M1 and newer) | 3.6 | [QSO-LOG-3.6-macos-arm64.dmg](../../releases/tag/desktop-v3.6) |
-| macOS 11 or newer, Intel | 3.6 | [QSO-LOG-3.6-macos-x64.dmg](../../releases/tag/desktop-v3.6) |
-| Windows 10 and 11, 64-bit | 3.6 | [QSO-LOG-3.6-windows-x64.zip](../../releases/tag/desktop-v3.6) |
-| Linux: Ubuntu 22.04+, Debian 12, Mint | 3.6 | [QSO-LOG-3.6-linux-amd64.deb](../../releases/tag/desktop-v3.6) |
-| Raspberry Pi 3/4/5 and other ARM, 64-bit Linux | 3.6 | [QSO-LOG-3.6-linux-arm64.deb](../../releases/tag/desktop-v3.6) |
+| macOS 11 or newer, Apple silicon (M1 and newer) | 3.6 | [QSO-LOG-3.6-macos-arm64.dmg](../../releases/tag/pc-v3.6) |
+| macOS 11 or newer, Intel | 3.6 | [QSO-LOG-3.6-macos-x64.dmg](../../releases/tag/pc-v3.6) |
+| Windows 10 and 11, 64-bit | 3.6 | [QSO-LOG-3.6-windows-x64.zip](../../releases/tag/pc-v3.6) |
+| Linux: Ubuntu 22.04+, Debian 12, Mint | 3.6 | [QSO-LOG-3.6-linux-amd64.deb](../../releases/tag/pc-v3.6) |
+| Raspberry Pi 3/4/5 and other ARM, 64-bit Linux | 3.6 | [QSO-LOG-3.6-linux-arm64.deb](../../releases/tag/pc-v3.6) |
 
 How to install: [Android](#android) · [watch](#wear-os-watch) · [macOS](#macos) · [Windows](#windows) · [Linux](#linux).
 Nothing to install: [QSO-LOG Web](https://qso-log.ru/app/) is a light version in the browser (the log, country and distance, dupes, ADIF and CSV, statistics, CAT in Chrome and Edge); it works offline and installs to the home screen. The log stays in the browser only.
@@ -1132,7 +1132,7 @@ Install a new version over the old one; the log and settings are kept.
 
 ### Android
 
-Download `QSO-LOG-3.6.apk` from the [release page](../../releases/tag/v3.6) and open it on the phone; allow
+Download `QSO-LOG-3.6.apk` from the [release page](../../releases/tag/android-v3.6) and open it on the phone; allow
 installing from this source if Android asks.
 
 ### Wear OS watch
@@ -1161,17 +1161,17 @@ them the watch keeps the time, the conditions and the timer.
 ### macOS
 
 Download `QSO-LOG-3.6-macos-arm64.dmg` (Apple silicon) or `-macos-x64.dmg` (Intel) from the
-[release page](../../releases/tag/desktop-v3.6), open it and drag QSO-LOG to Applications. The app is not signed by
+[release page](../../releases/tag/pc-v3.6), open it and drag QSO-LOG to Applications. The app is not signed by
 Apple: on the first start go to System Settings → Privacy & Security and click "Open Anyway".
 
 ### Windows
 
-Download `QSO-LOG-3.6-windows-x64.zip` from the [release page](../../releases/tag/desktop-v3.6), unpack the
+Download `QSO-LOG-3.6-windows-x64.zip` from the [release page](../../releases/tag/pc-v3.6), unpack the
 whole archive and run `QSO-LOG.exe` (Java is included). If SmartScreen warns, click "More info" → "Run anyway".
 
 ### Linux
 
-Download `QSO-LOG-3.6-linux-amd64.deb` from the [release page](../../releases/tag/desktop-v3.6) and install it:
+Download `QSO-LOG-3.6-linux-amd64.deb` from the [release page](../../releases/tag/pc-v3.6) and install it:
 
 ```bash
 sudo apt install ./QSO-LOG-3.6-linux-amd64.deb

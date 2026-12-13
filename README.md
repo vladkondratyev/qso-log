@@ -29,13 +29,13 @@ QSO-LOG — аппаратный журнал радиолюбителя. Раб
 
 | Система | Версия | Файл |
 |---|---|---|
-| Android 8.0 и новее | 3.6 | [QSO-LOG-3.6.apk](../../releases/tag/v3.6) |
+| Android 8.0 и новее | 3.6 | [QSO-LOG-3.6.apk](../../releases/tag/android-v3.6) |
 | Часы Wear OS (Galaxy Watch 4 и новее, Pixel Watch, TicWatch) | 3.6 | [QSO-LOG-3.6-watch.apk](../../releases/tag/watch-v3.6) |
-| macOS 11 и новее, процессор Apple (M1 и новее) | 3.6 | [QSO-LOG-3.6-macos-arm64.dmg](../../releases/tag/desktop-v3.6) |
-| macOS 11 и новее, процессор Intel | 3.6 | [QSO-LOG-3.6-macos-x64.dmg](../../releases/tag/desktop-v3.6) |
-| Windows 10 и 11, 64 бит | 3.6 | [QSO-LOG-3.6-windows-x64.zip](../../releases/tag/desktop-v3.6) |
-| Linux: Ubuntu 22.04+, Debian 12, Mint | 3.6 | [QSO-LOG-3.6-linux-amd64.deb](../../releases/tag/desktop-v3.6) |
-| Raspberry Pi 3/4/5 и другие ARM, 64-битный Linux | 3.6 | [QSO-LOG-3.6-linux-arm64.deb](../../releases/tag/desktop-v3.6) |
+| macOS 11 и новее, процессор Apple (M1 и новее) | 3.6 | [QSO-LOG-3.6-macos-arm64.dmg](../../releases/tag/pc-v3.6) |
+| macOS 11 и новее, процессор Intel | 3.6 | [QSO-LOG-3.6-macos-x64.dmg](../../releases/tag/pc-v3.6) |
+| Windows 10 и 11, 64 бит | 3.6 | [QSO-LOG-3.6-windows-x64.zip](../../releases/tag/pc-v3.6) |
+| Linux: Ubuntu 22.04+, Debian 12, Mint | 3.6 | [QSO-LOG-3.6-linux-amd64.deb](../../releases/tag/pc-v3.6) |
+| Raspberry Pi 3/4/5 и другие ARM, 64-битный Linux | 3.6 | [QSO-LOG-3.6-linux-arm64.deb](../../releases/tag/pc-v3.6) |
 
 Как установить: [Android](#android) · [часы](#часы-wear-os) · [macOS](#macos) · [Windows](#windows) · [Linux](#linux).
 Без установки: [QSO-LOG Web](https://qso-log.ru/app/) — облегчённая версия в браузере (журнал, страна и расстояние, повторы, ADIF и CSV, статистика, CAT в Chrome и Edge); работает без интернета и ставится на главный экран. Журнал хранится только в браузере.
@@ -1436,7 +1436,7 @@ QSO» такой же бланк открывается в своём окне. 
 
 ### Android
 
-1. Скачайте `QSO-LOG-3.6.apk` со [страницы релиза](../../releases/tag/v3.6).
+1. Скачайте `QSO-LOG-3.6.apk` со [страницы релиза](../../releases/tag/android-v3.6).
 2. Откройте файл на телефоне. Android может попросить разрешить установку из этого источника — разрешите.
 
 ### Часы Wear OS
@@ -1466,7 +1466,7 @@ adb install -r QSO-LOG-3.6-watch.apk
 
 ### macOS
 
-1. Скачайте со [страницы релиза](../../releases/tag/desktop-v3.6) файл для своего Mac:
+1. Скачайте со [страницы релиза](../../releases/tag/pc-v3.6) файл для своего Mac:
    - `QSO-LOG-3.6-macos-arm64.dmg`, если процессор Apple (M1 и новее);
    - `QSO-LOG-3.6-macos-x64.dmg`, если Intel.
 
@@ -1478,7 +1478,7 @@ adb install -r QSO-LOG-3.6-watch.apk
 
 ### Windows
 
-1. Скачайте `QSO-LOG-3.6-windows-x64.zip` со [страницы релиза](../../releases/tag/desktop-v3.6).
+1. Скачайте `QSO-LOG-3.6-windows-x64.zip` со [страницы релиза](../../releases/tag/pc-v3.6).
 2. Распакуйте архив целиком, например в «Документы». Прямо из архива программа не запустится.
 3. Запустите `QSO-LOG.exe`. Java ставить не нужно, она уже в папке.
 4. Windows может показать «Система Windows защитила ваш компьютер», потому что программа не подписана.
@@ -1490,7 +1490,7 @@ adb install -r QSO-LOG-3.6-watch.apk
 
 ### Linux
 
-1. Скачайте `QSO-LOG-3.6-linux-amd64.deb` со [страницы релиза](../../releases/tag/desktop-v3.6).
+1. Скачайте `QSO-LOG-3.6-linux-amd64.deb` со [страницы релиза](../../releases/tag/pc-v3.6).
 2. Установите двойным щелчком или из терминала:
    ```bash
    sudo apt install ./QSO-LOG-3.6-linux-amd64.deb
