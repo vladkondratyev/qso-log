@@ -23,7 +23,7 @@ without touching the screen at all.
 The app is free and open source. The interface is in Russian and English.
 
 <p align="center">
-<img src="docs/screenshots/00-platforms.png" width="820" alt="QSO-LOG: the log and the QSO form on the computer, the transceiver over CAT and TCI, FT8 and the remote station on phones, a Wear OS watch, the DX cluster, the terminal, the widget">
+<img src="docs/screenshots/00-platforms.png" width="820" alt="QSO-LOG: the log and the QSO form on the computer, the transceiver over CAT and TCI, the log and FT8 on Android, the remote station, the DX cluster, the terminal, the widget">
 </p>
 
 ## Download
