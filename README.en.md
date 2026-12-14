@@ -394,6 +394,26 @@ computer). The sound goes on in the QSO card, in other apps and with the screen 
 QSO, and the sound can be decoded in “FT8 / FT4”. The sound and commands are encrypted; “New code” lets go of every phone
 with the old one.
 
+### How to connect the sound and not mix up the jacks
+
+**USB** is best: when the transceiver is joined to the computer by USB and sends its sound over it, no other wires are
+needed. For a transceiver with no USB sound use an external USB sound interface for digital modes. The line input works too,
+but before its first use the program asks you to check the jacks: a mistake can burn the sound card's input.
+
+| | Transceiver | Computer |
+|---|---|---|
+| **Right** | the receiver's line output: ACC, DATA, LINE OUT, AF OUT (see the transceiver's manual for the pin) | the LINE IN jack, usually the blue one |
+| **Never** | the speaker and headphones: EXT SP, SPEAKER, PHONES; the transmit and power pins: MIC, MOD IN, PTT, 13.8 V | the MIC jack (pink), a laptop's combined headset jack |
+
+1. Switch off the transceiver and the computer, disconnect the antenna.
+2. Connect the cases of the transceiver and the computer to the earth.
+3. Connect the cable, better through a 1:1 600 ohm isolating transformer: it separates the grounds and removes the hum.
+4. Switch everything on, set a low input volume in the system and raise it until the level bar moves with the air without
+   reaching the end.
+
+Disconnect the antenna in a thunderstorm. The same goes for the phone: for FT8 feed the transceiver's sound by USB, not into
+the 3.5 mm headset jack, which is made for the weak signal of a microphone.
+
 <p>
 <img src="docs/screenshots/96-remote.png" width="200" alt="Remote station on the phone: frequency, S-meter, volume">
 <img src="docs/screenshots/desktop-44-remote.png" width="440" alt="Remote station on the computer: address, code and sound input">
@@ -969,12 +989,44 @@ encrypted (Android's keystore on the phone, the system keychain on the computer)
 
 ## Log exchange over Wi-Fi
 
-Since 3.3, without Google or the internet: ⋮ → **«Wi-Fi exchange…»** (on the computer — the «Service» menu). Both
-devices must be in one network. On one press «Accept exchange»: it shows its address and a one-time 6-digit code; on
-the other press «Connect» and type them. Afterwards both logs are the same: missing contacts are added, a later edit
-replaces the earlier one, a deletion on one device deletes on the other, the same contact under different marks
-becomes one. With a Google Sheet set up, the changes received go to it at once. The code itself never goes over the
-network (HMAC check); the wait is up to 10 minutes; five wrong codes stop it.
+The phone and the computer exchange contacts on their own while they are in one home network: ⋮ → **«Wi-Fi sync…»** (on
+the computer — the «Service» menu). No Google, no internet. Off by default.
+
+**Setting it up (once):**
+
+1. Open this window on both devices and confirm that the network is yours.
+2. On one press «Add: show the address», on the other «Add: type the address», and type it there.
+3. Compare the 6-digit code on the two screens and press «The codes match» on both. If the digits differ, press «No».
+4. Switch «Exchange automatically» on on both.
+
+The exchange then runs a few seconds after a new contact and every 5 minutes, while QSO-LOG is open on both devices. On a
+phone, an app in the background does not exchange and closes its port.
+
+**What access you give:**
+
+| | |
+|---|---|
+| Who is let in | only the devices you added, by their keys; knowing the Wi-Fi password, the address and the port is not enough |
+| Within reach | contacts: read, add, change, delete; can be limited to receiving only or sending only |
+| Out of reach | passwords, settings, voice notes, control of the transceiver |
+| TCP, port 7373 | the exchange itself, encrypted (TLS); open only on the device's address in the home network and only when needed |
+| UDP, port 7373 | the «I am here» signal when a device's address has changed; no callsign or contacts in it, can be switched off |
+| IP addresses | only your network's; everything else is refused, and the router's settings are not changed |
+
+**The network is not scanned.** The app calls the device's last known address. If nobody is there, it sends one common
+signal, at most once in 5 minutes; only your devices answer it.
+
+**What happens to the log.** Missing contacts are added, a later change replaces the earlier one (the devices' clocks must
+be right), deletions are passed on, the same contact is not doubled. If the other device asks to delete 20 contacts or
+more, the app asks first. Clearing the whole log is not passed on: the contacts come back from the other device. A copy
+of the log is saved before the first exchange with a new device. With a Google Sheet set up, the contacts received go to
+it at its next sync.
+
+In a new network the port stays closed until you say the network is yours. If a device is lost, press «Withdraw access» on
+the one you still have. The same window shows who has connected and who was refused, and has a «How it works» section.
+
+Both devices need version 3.6 from the files of 15.12.2026 or newer: the earlier Wi-Fi exchange (3.3–3.5 and the first 3.6 files) does
+not connect to the new sync.
 
 ## Sync through a Google Sheet
 
@@ -1168,6 +1220,9 @@ Apple: on the first start go to System Settings → Privacy & Security and click
 
 Download `QSO-LOG-3.6-windows-x64.zip` from the [release page](../../releases/tag/pc-v3.6), unpack the
 whole archive and run `QSO-LOG.exe` (Java is included). If SmartScreen warns, click "More info" → "Run anyway".
+
+**Windows 7** is not officially supported. A user reports that the program starts and works on 64-bit Windows 7, but it
+has not been tested there, so problems are possible.
 
 ### Linux
 

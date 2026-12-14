@@ -420,7 +420,9 @@ class YaesuDriver(private val name: String, private val sMeter: Boolean = true) 
         // "TX;" → TX0 receive, TX1 (PTT) or TX2 (CAT) transmit.
         if (txSupported) ask(io, "TX;").let { r ->
             val c = r?.getOrNull(2)
-            if (c == null) txSupported = false else s = s.copy(tx = c != '0')
+            if (c != null) { txMisses = 0; txHeard = true; s = s.copy(tx = c != '0') }
+            // One lost answer is not "no such command": only a radio that has never answered it is asked no more.
+            else if (!txHeard && ++txMisses >= 3) txSupported = false
         }
         if (sMeter && s.tx != true) ask(io, "SM0;")?.removePrefix("SM0")?.toIntOrNull()?.let { v -> s = s.copy(sDb = CatFormat.scale(v, 130, 255)) }
         return s
@@ -437,6 +439,8 @@ class YaesuDriver(private val name: String, private val sMeter: Boolean = true) 
     }
 
     private var txSupported = true
+    private var txHeard = false
+    private var txMisses = 0
 
     /** FT-991, FT-891, FT-710, FTDX10, FTDX101 send the frequency in 9 digits, FT-950, FT-2000, FT-450 in 8: set it the same way. */
     private var faDigits = 9

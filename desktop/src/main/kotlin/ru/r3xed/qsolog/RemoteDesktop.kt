@@ -13,6 +13,8 @@ import ru.r3xed.qsolog.remote.RemoteServerStatus
 class RemoteDesktop(private val state: AppState, private val prefs: Settings) {
     var on by mutableStateOf(prefs.text("remote_on") == "true"); private set
     var device by mutableStateOf(prefs.text("remote_input")); private set
+    /** How [device] is wired, kept with it: on Linux only the description tells USB, and the input may be unplugged now. */
+    var kind by mutableStateOf(SoundKind.entries.firstOrNull { it.name == prefs.text("remote_input_kind") } ?: SoundKind.of(device)); private set
     var code by mutableStateOf(prefs.text("remote_code")); private set
     var status by mutableStateOf<RemoteServerStatus>(RemoteServerStatus.Off); private set
     /** Why there is no sound; blank while it comes. */
@@ -31,7 +33,15 @@ class RemoteDesktop(private val state: AppState, private val prefs: Settings) {
     /** Phones paired with the old code are let go. */
     fun newCode() { code = Remote.newCode(); prefs.putText("remote_code", code); restart() }
 
-    fun changeDevice(d: String) { device = d; prefs.putText("remote_input", d); restart() }
+    fun changeDevice(d: SoundSource) {
+        device = d.name; kind = d.kind
+        prefs.putText("remote_input", d.name); prefs.putText("remote_input_kind", d.kind.name)
+        restart()
+    }
+
+    /** The jacks warning was read for this input. */
+    fun wiringKnown(d: SoundSource) = d.name in prefs.text("remote_wired_ok").split('\n')
+    fun wiringRead(d: SoundSource) { if (!wiringKnown(d)) prefs.putText("remote_wired_ok", (prefs.text("remote_wired_ok").split('\n') + d.name).filter { it.isNotBlank() }.joinToString("\n")) }
 
     fun restart() {
         stop()
@@ -43,6 +53,8 @@ class RemoteDesktop(private val state: AppState, private val prefs: Settings) {
         )
         server = srv
         srv.start()
+        // No input is taken by itself: the system's default is usually the microphone.
+        if (device.isBlank()) { soundError = tr("выберите вход"); return }
         var peak = 0f; var frames = 0
         lateinit var inp: SoundInput
         inp = SoundInput(device, { f ->

@@ -61,12 +61,58 @@ internal val EN_3_6: Map<String, String> = mapOf(
         "New code",
     "Звук трансивера" to
         "The transceiver's sound",
-    "Вход системы по умолчанию" to
-        "The system's default input",
     "Нет звука: %s" to
         "No sound: %s",
-    "Выберите вход, куда заведён звук трансивера: «USB Audio CODEC» у трансиверов с USB или линейный вход. По умолчанию система обычно слушает микрофон — тогда телефон услышит комнату. Полоска должна двигаться вместе с эфиром и не упираться в край." to
-        "Choose the input the transceiver's sound comes to: “USB Audio CODEC” of transceivers with USB, or the line input. The system's default is usually the microphone, and then the phone hears the room. The bar should move with the air and not hit the end.",
+    "выберите вход" to
+        "choose an input",
+    "Выберите вход" to
+        "Choose an input",
+    "Звуковых входов нет" to
+        "No sound inputs",
+    "USB — рекомендуется" to
+        "USB, recommended",
+    "виртуальный кабель — для SDR" to
+        "virtual cable, for SDR",
+    "микрофон — не для трансивера" to
+        "microphone, not for the transceiver",
+    "через кабель — сначала прочитайте, как подключить" to
+        "by an audio cable: read how to connect it first",
+    "Вход не USB. Звук берите только с линейного выхода трансивера (ACC, DATA, LINE OUT), не с динамика и не с наушников." to
+        "Not a USB input. Take the sound only from the transceiver's line output (ACC, DATA, LINE OUT), never from the speaker or headphones jack.",
+    "Лучше всего USB: у трансиверов с USB вход называется «USB Audio CODEC», у остальных поможет внешняя USB-карта для цифровых видов. Полоска должна двигаться вместе с эфиром и не упираться в край." to
+        "USB is best: transceivers with USB show as “USB Audio CODEC”, and for the others there are external USB sound interfaces for digital modes. The bar should move with the air and not hit the end.",
+    "Как подключить звук и не перепутать разъёмы" to
+        "How to connect the sound and not mix up the jacks",
+    "Не перепутайте разъёмы" to
+        "Do not mix up the jacks",
+    "Можно" to
+        "Right",
+    "Нельзя" to
+        "Never",
+    "Как подключить" to
+        "How to connect",
+    "• Трансивер: линейный выход приёмника — ACC, DATA, LINE OUT, AF OUT. Нужный контакт смотрите в инструкции к трансиверу." to
+        "• Transceiver: the receiver's line output: ACC, DATA, LINE OUT, AF OUT. See the transceiver's manual for the pin.",
+    "• Компьютер: линейный вход LINE IN, обычно голубое гнездо." to
+        "• Computer: the LINE IN jack, usually the blue one.",
+    "• Выход на динамик или наушники (EXT SP, SPEAKER, PHONES): напряжение там выше и может сжечь вход звуковой карты, а у некоторых усилителей нельзя соединять провод динамика с массой." to
+        "• The speaker or headphones output (EXT SP, SPEAKER, PHONES): its voltage is higher and can burn the sound card's input, and with some amplifiers the speaker wire must not touch the ground.",
+    "• Гнездо микрофона MIC (розовое) и общее гнездо гарнитуры на ноутбуке. Если линейного входа нет, возьмите внешнюю USB-карту." to
+        "• The MIC jack (pink) and a laptop's combined headset jack. With no line input, use an external USB sound card.",
+    "• Контакты передачи и питания в разъёме ACC: MIC, MOD IN, PTT, 13.8 V. Для прослушивания нужны только выход звука и масса." to
+        "• The transmit and power pins of the ACC socket: MIC, MOD IN, PTT, 13.8 V. Listening needs only the sound output and the ground.",
+    "1. Выключите трансивер и компьютер, отключите антенну." to
+        "1. Switch off the transceiver and the computer, disconnect the antenna.",
+    "2. Соедините корпуса трансивера и компьютера с заземлением." to
+        "2. Connect the cases of the transceiver and the computer to the earth.",
+    "3. Подключите кабель, лучше через развязывающий трансформатор 1:1 600 Ом: он разделяет массы и убирает фон." to
+        "3. Connect the cable, better through a 1:1 600 ohm isolating transformer: it separates the grounds and removes the hum.",
+    "4. Включите всё, поставьте в системе малую громкость входа и прибавляйте, пока полоска не начнёт двигаться с эфиром, не доходя до края." to
+        "4. Switch everything on, set a low input volume in the system and raise it until the bar moves with the air without reaching the end.",
+    "В грозу отключайте антенну." to
+        "Disconnect the antenna in a thunderstorm.",
+    "Подключено к линейному выходу" to
+        "Connected to the line output",
     "На телефоне: ⋮ → «Удалённая станция», адрес и код отсюда. Телефон слышит приём, видит частоту и S-метр, меняет частоту, диапазон и вид связи (нужен CAT на этом компьютере). Передавать с телефона нельзя. Работает только в домашней сети, звук и команды зашифрованы." to
         "On the phone: ⋮ → “Remote station”, the address and the code from here. The phone hears the receiver, sees the frequency and the S-meter, changes the frequency, band and mode (needs CAT on this computer). It cannot transmit. Works in the home network only; the sound and commands are encrypted.",
     "Отключиться" to

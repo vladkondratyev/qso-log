@@ -905,9 +905,9 @@ private fun ToggleGrid(items: List<String>, enabled: Set<String>, onToggle: (Str
 private fun SheetSyncSettings(vm: AppViewModel) {
     val x = LocalExtra.current
     val clipboard = LocalClipboardManager.current
-    Section(tr("Обмен по Wi-Fi, без Google"))
-    Note(tr("Два устройства в одной сети объединяют журналы напрямую: на одном «Принять обмен» (адрес и код), на другом «Подключиться»."))
-    ActionButton(tr("Обмен по Wi-Fi…"), Icons.Filled.Wifi) { vm.showLanSync = true }
+    Section(tr("Синхронизация по Wi-Fi, без Google"))
+    Note(tr("Ваши телефон и компьютер обмениваются связями сами, пока они в одной домашней сети. Доступ получают только устройства, которые вы добавили."))
+    ActionButton(tr("Синхронизация по Wi-Fi…"), Icons.Filled.Wifi) { vm.showLanSync = true }
     Section(tr("Синхронизация через Google Таблицу"))
     Note(tr("Один журнал на нескольких устройствах — телефонах, планшете, компьютере. Связи собираются в вашей Google Таблице; синхронизация — по кнопке «Синхронизировать»."))
     val steps = listOf(

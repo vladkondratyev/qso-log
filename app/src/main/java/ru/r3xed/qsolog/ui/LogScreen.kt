@@ -245,7 +245,7 @@ fun LogScreen(
                             )
                         }
                         if (full) DropdownMenuItem(
-                            text = { Text(tr("Обмен по Wi-Fi…"), fontSize = 18.sp) },
+                            text = { Text(tr("Синхронизация по Wi-Fi…"), fontSize = 18.sp) },
                             leadingIcon = { Icon(Icons.Filled.Wifi, null) },
                             onClick = { menu = false; vm.showLanSync = true },
                         )

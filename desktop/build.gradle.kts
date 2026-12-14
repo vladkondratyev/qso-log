@@ -71,11 +71,16 @@ compose.desktop {
                 // The bundled Java 17 runtime needs macOS 11; Ventura (13) and newer, Intel and Apple Silicon.
                 minimumSystemVersion = "11.0"
                 iconFile.set(project.file("icons/icon.icns"))
+                // App Nap would slow the CAT polling and the rigctld server while JTDX covers the window.
                 // Without this key macOS refuses the microphone to the app instead of asking the user.
                 infoPlist {
                     extraKeysRawXml = """
                         <key>NSMicrophoneUsageDescription</key>
                         <string>QSO-LOG записывает голосовые заметки к связям и передаёт звук трансивера на ваш телефон («Удалённая станция»).</string>
+                        <key>NSLocalNetworkUsageDescription</key>
+                        <string>QSO-LOG обменивается журналом с вашими устройствами в домашней сети и подключается к трансиверу по сети.</string>
+                        <key>LSAppNapIsDisabled</key>
+                        <true/>
                     """.trimIndent()
                 }
             }

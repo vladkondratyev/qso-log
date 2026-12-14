@@ -210,7 +210,7 @@ fun LogPane(state: AppState, shortcut: String, onExportSelected: () -> Unit, mod
                         )
                     }
                     DropdownMenuItem(
-                        text = { Text(tr("Обмен по Wi-Fi…"), fontSize = 17.sp) },
+                        text = { Text(tr("Синхронизация по Wi-Fi…"), fontSize = 17.sp) },
                         leadingIcon = { Icon(Icons.Filled.Wifi, null) },
                         onClick = { menu = false; state.showLanSync = true },
                     )

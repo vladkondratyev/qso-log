@@ -234,6 +234,20 @@ class QsoDb(file: File = File(AppDirs.data, "qsolog.db")) : SyncStore {
     }
 
     @Synchronized
+    override fun batch(block: () -> Unit) {
+        conn.autoCommit = false
+        try {
+            block()
+            conn.commit()
+        } catch (e: Exception) {
+            conn.rollback()
+            throw e
+        } finally {
+            conn.autoCommit = true
+        }
+    }
+
+    @Synchronized
     override fun markDeleted(uid: String, at: Long) {
         conn.prepareStatement("INSERT OR REPLACE INTO qso_deleted (uid, at) VALUES (?, ?)").use {
             it.setString(1, uid)

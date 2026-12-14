@@ -183,6 +183,17 @@ class QsoDb(context: Context) : SQLiteOpenHelper(context, "qsolog.db", null, 5),
         writableDatabase.delete("qso", "uid = ?", arrayOf(uid))
     }
 
+    override fun batch(block: () -> Unit) {
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            block()
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+    }
+
     override fun markDeleted(uid: String, at: Long) {
         writableDatabase.insertWithOnConflict(
             "qso_deleted", null,

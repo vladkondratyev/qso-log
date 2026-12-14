@@ -28,6 +28,8 @@ interface SyncStore {
     fun changeUid(old: String, new: String)
     /** Remembers that [uid] was deleted at [at] (a deletion that came over Wi-Fi), so the table hears of it too. */
     fun markDeleted(uid: String, at: Long)
+    /** Many changes as one: all of them or none, and quickly. */
+    fun batch(block: () -> Unit) = block()
 }
 
 /** What a device remembers between syncs: the table's time of the last answer and when it last sent its changes. */

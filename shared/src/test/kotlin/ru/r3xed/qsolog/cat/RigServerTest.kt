@@ -32,6 +32,18 @@ class RigServerTest {
         assertEquals("RPRT -5\n", server(null, sent).answer("f"))
     }
 
+    /** A radio without a transmit state: the program sees its own order, also after the hold time. */
+    @Test
+    fun pttOfARadioThatDoesNotTell() {
+        val s = server(RigState(freqHz = 14_074_000, radioMode = "USB"), CopyOnWriteArrayList())
+        assertEquals("0\n", s.answer("t"))
+        s.answer("T 1")
+        Thread.sleep(1700)
+        assertEquals("1\n", s.answer("t"))
+        s.answer("T 0")
+        assertEquals("0\n", s.answer("t"))
+    }
+
     @Test
     fun modeNames() {
         assertEquals("CWR", RigServer.hamlibMode("CW-R"))

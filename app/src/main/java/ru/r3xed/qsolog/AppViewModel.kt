@@ -345,10 +345,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val name = withContext(Dispatchers.IO) {
                     val all = db.all()
                     if (auto && all.isEmpty()) return@withContext null
-                    val n = ru.r3xed.qsolog.data.Backups.fileName()
-                    java.io.File(backupDir, n).outputStream().use { Adif.export(all, it, Charsets.UTF_8, program = "QSO-LOG", version = BuildConfig.VERSION_NAME) }
-                    ru.r3xed.qsolog.data.Backups.excess(backupDir.list()?.toList().orEmpty()).forEach { java.io.File(backupDir, it).delete() }
-                    n
+                    writeBackup(all)
                 } ?: return@launch
                 backupLast = System.currentTimeMillis()
                 prefs.putText("backup_last", backupLast.toString())
@@ -358,6 +355,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (!auto) say(msg)
         }
+    }
+
+    private fun writeBackup(all: List<Qso> = db.all()): String {
+        val n = ru.r3xed.qsolog.data.Backups.fileName()
+        java.io.File(backupDir, n).outputStream().use { Adif.export(all, it, Charsets.UTF_8, program = "QSO-LOG", version = BuildConfig.VERSION_NAME) }
+        ru.r3xed.qsolog.data.Backups.excess(backupDir.list()?.toList().orEmpty()).forEach { java.io.File(backupDir, it).delete() }
+        return n
     }
 
     fun checkBackup() {
@@ -1294,6 +1298,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         ru.r3xed.qsolog.data.WatchLink.band = null
         if (screen == Screen.Ft8) ft8.stop()
         stopDx()
+        wifiStop()
+        wifiLock(false)
         stopServer()
         catSession?.stop()
         keyer?.close()
@@ -1316,6 +1322,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             val f = logFilter
             qsos = list.filter { (mine == null || it.myCall.equals(mine, ignoreCase = true)) && (!f.active || f.matches(it)) }
             total = all.size
+            wifi.changed()
             airChanged()
         }
     }
@@ -2484,69 +2491,68 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- the log exchanged over Wi-Fi, without Google ----------
 
-    /** «Обмен по Wi-Fi» is open, and what it shows. */
+    /** «Синхронизация по Wi-Fi» is open. */
     var showLanSync by mutableStateOf(false)
-    var lanSync by mutableStateOf<ru.r3xed.qsolog.data.LanSyncUi>(ru.r3xed.qsolog.data.LanSyncUi.Idle); private set
-    private var lanHost: ru.r3xed.qsolog.data.LanSyncHost? = null
+
+    /** What the sync's window shows (see [ru.r3xed.qsolog.lan.WifiSync]). */
+    var wifiState by mutableStateOf(ru.r3xed.qsolog.lan.WifiSyncState()); private set
     private val lanPending = ru.r3xed.qsolog.data.LanPending(java.io.File(getApplication<Application>().filesDir, "wifi-sync-pending.txt"))
-    private val lanDevice get() = "QSO-LOG · " + android.os.Build.MODEL
 
-    /** «Принять обмен»: waits for the other device, showing this one's address and a fresh code. */
-    fun startLanHost() {
-        stopLanHost()
-        val code = ru.r3xed.qsolog.data.LanSync.newCode()
-        val h = try {
-            ru.r3xed.qsolog.data.LanSyncHost(db, code, lanDevice, { r -> viewModelScope.launch { lanFinished(r) } })
-        } catch (e: Exception) {
-            lanSync = ru.r3xed.qsolog.data.LanSyncUi.Failed(e.message ?: e.javaClass.simpleName)
-            return
-        }
-        lanHost = h
-        lanSync = ru.r3xed.qsolog.data.LanSyncUi.Hosting(ru.r3xed.qsolog.digi.localAddresses(), h.port, code)
+    /** The address typed last time: the same device usually. */
+    var lanLastAddress by mutableStateOf("")
+
+    val wifi: ru.r3xed.qsolog.lan.WifiSync by lazy {
+        ru.r3xed.qsolog.lan.WifiSync(
+            file = java.io.File(getApplication<Application>().noBackupFilesDir, "wifi-sync.json"), store = db, device = tr("Телефон") + " · " + android.os.Build.MODEL,
+            networkMark = ::netMark,
+            backup = { runCatching { writeBackup() } },
+            onChanged = { uids -> viewModelScope.launch { wifiChanged(uids) } },
+            onState = { viewModelScope.launch { wifiShown() } },
+        ).also { wifiState = it.state }
     }
 
-    fun stopLanHost() {
-        lanHost?.stop()
-        lanHost = null
-        if (lanSync is ru.r3xed.qsolog.data.LanSyncUi.Hosting) lanSync = ru.r3xed.qsolog.data.LanSyncUi.Idle
+    private fun wifiShown() {
+        val s = wifi.state
+        // Many deletions wait for an answer: said once, wherever the user is.
+        s.peers.firstOrNull { it.fingerprint in s.held && it.fingerprint !in wifiState.held }
+            ?.let { say(tr("«%s» просит удалить связей: %s. Ответьте в «Синхронизация по Wi-Fi»", it.name, s.held.getValue(it.fingerprint).size)) }
+        wifiState = s
+        wifiLock(s.open && s.signal)
     }
 
-    /** The address typed last time: the same computer usually. */
-    var lanLastAddress by mutableStateOf(""); private set
-
-    /** «Подключиться»: the other device waits at [address] with [code]. */
-    fun connectLan(address: String, code: String) {
-        if (lanSync is ru.r3xed.qsolog.data.LanSyncUi.Connecting) return
-        lanLastAddress = address.trim()
-        stopLanHost()
-        lanSync = ru.r3xed.qsolog.data.LanSyncUi.Connecting
-        viewModelScope.launch {
-            val r = runCatching { withContext(Dispatchers.IO) { ru.r3xed.qsolog.data.LanSync.connect(address, code.filter(Char::isDigit), db, lanDevice) } }
-            lanFinished(r)
-        }
+    private fun wifiChanged(uids: Set<String>) {
+        // Contacts taken from the other device keep its change time: the Google table gets them by their UUIDs, at its next sync.
+        if (SheetSync.isScriptUrl(sheetUrl)) lanPending.add(uids)
+        reload()
     }
 
-    fun closeLanSync() {
-        stopLanHost()
-        showLanSync = false
-        if (lanSync !is ru.r3xed.qsolog.data.LanSyncUi.Connecting) lanSync = ru.r3xed.qsolog.data.LanSyncUi.Idle
+    /** The first of the contacts a device asks to delete, by callsign. */
+    fun heldCalls(uids: Set<String>): String {
+        val calls = allQsos.filter { it.uid in uids }.map { it.call }
+        return calls.take(12).joinToString(" ") + if (calls.size > 12) " …" else ""
     }
 
-    private fun lanFinished(r: Result<ru.r3xed.qsolog.data.LanSync.Result>) {
-        lanHost = null
-        r.onSuccess { res ->
-            reload()
-            val cloud = SheetSync.isScriptUrl(sheetUrl)
-            // Contacts taken from the other device keep its change time: the table gets them by their UUIDs.
-            if (cloud) lanPending.add(res.touched)
-            val text = tr("Обмен с «%s» завершён: отправлено %s, получено %s, удалено %s.", res.peer.ifBlank { "?" }, res.sent, res.received, res.deleted) +
-                if (cloud) " " + tr("Изменения уходят в Google Таблицу.") else ""
-            lanSync = ru.r3xed.qsolog.data.LanSyncUi.Done(text)
-            say(text)
-            if (cloud && res.touched.isNotEmpty()) syncSheet()
-        }.onFailure { e ->
-            lanSync = ru.r3xed.qsolog.data.LanSyncUi.Failed(e.message ?: e.javaClass.simpleName)
-        }
+    /** The sync works while the app is on the screen: hidden, it closes its port. */
+    fun wifiStart() = wifi.start()
+    fun wifiStop() = wifi.stop()
+
+    private var wifiLock: android.net.wifi.WifiManager.MulticastLock? = null
+
+    /** Some phones drop the network's common packets (the signal «я здесь») unless an app holds this lock. */
+    private fun wifiLock(on: Boolean) {
+        if (on == (wifiLock != null)) return
+        if (on) wifiLock = runCatching {
+            (getApplication<Application>().applicationContext.getSystemService(android.content.Context.WIFI_SERVICE) as android.net.wifi.WifiManager)
+                .createMulticastLock("qsolog-sync").apply { setReferenceCounted(false); acquire() }
+        }.getOrNull() else { runCatching { wifiLock?.release() }; wifiLock = null }
+    }
+
+    /** The router's address: Android does not tell its hardware address. */
+    private fun netMark(n: ru.r3xed.qsolog.lan.LanNet): String {
+        val cm = getApplication<Application>().getSystemService(android.net.ConnectivityManager::class.java)
+        @Suppress("DEPRECATION")
+        return cm.allNetworks.mapNotNull { cm.getLinkProperties(it) }.firstOrNull { it.interfaceName == n.iface }
+            ?.routes?.firstOrNull { it.isDefaultRoute && it.gateway is java.net.Inet4Address }?.gateway?.hostAddress.orEmpty()
     }
 
     // ---------- table sync ----------

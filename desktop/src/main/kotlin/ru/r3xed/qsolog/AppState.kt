@@ -983,6 +983,7 @@ class AppState {
         scope.launch { restartCat() }
         scope.launch { restartDigi() }
         scope.launch { remote.restart() }
+        scope.launch { wifi.start() }
         scope.launch { restartCw() }
         scope.launch { launchStartApps() }
         checkUpdateAtStart()
@@ -1033,6 +1034,7 @@ class AppState {
             val f = logFilter
             qsos = list.filter { (mine == null || it.myCall.equals(mine, ignoreCase = true)) && (!f.active || f.matches(it)) }
             total = all.size
+            wifi.changed()
         }
     }
 
@@ -2415,7 +2417,7 @@ class AppState {
 
     // ---------- the log exchanged over Wi-Fi, without Google ----------
 
-    /** «Обмен по Wi-Fi» is open, and what it shows. */
+    /** «Синхронизация по Wi-Fi» is open. */
     var showLanSync by mutableStateOf(false)
 
     /** Dialogs a pane opens by itself (a date to jump to, the table's columns); see [ru.r3xed.qsolog.ui.DialogMark]. */
@@ -2428,67 +2430,41 @@ class AppState {
     val dialogOpen: Boolean
         get() = paneDialogs > 0 || showLanSync || showTransfer || showSelect || showKeys || showPalette || showRigPanel || showWhatsNew || historyAsk ||
             exportTarget != null || contestTarget != null || uploadTarget != null || eqslInbox != null || adifImport != null || logDeleteAsk != null || historyDeleteAsk != null
-    var lanSync by mutableStateOf<ru.r3xed.qsolog.data.LanSyncUi>(ru.r3xed.qsolog.data.LanSyncUi.Idle); private set
-    private var lanHost: ru.r3xed.qsolog.data.LanSyncHost? = null
+    /** What the sync's window shows (see [ru.r3xed.qsolog.lan.WifiSync]). */
+    var wifiState by mutableStateOf(ru.r3xed.qsolog.lan.WifiSyncState()); private set
     private val lanPending = ru.r3xed.qsolog.data.LanPending(java.io.File(AppDirs.data, "wifi-sync-pending.txt"))
-    private val lanDevice get() = "QSO-LOG · " + (System.getProperty("os.name") ?: "PC")
 
-    /** «Принять обмен»: waits for the other device, showing this one's address and a fresh code. */
-    fun startLanHost() {
-        stopLanHost()
-        val code = ru.r3xed.qsolog.data.LanSync.newCode()
-        val h = try {
-            ru.r3xed.qsolog.data.LanSyncHost(db, code, lanDevice, { r -> scope.launch { lanFinished(r) } })
-        } catch (e: Exception) {
-            lanSync = ru.r3xed.qsolog.data.LanSyncUi.Failed(e.message ?: e.javaClass.simpleName)
-            return
-        }
-        lanHost = h
-        lanSync = ru.r3xed.qsolog.data.LanSyncUi.Hosting(ru.r3xed.qsolog.digi.localAddresses(), h.port, code)
+    /** The address typed last time: the same device usually. */
+    var lanLastAddress by mutableStateOf("")
+
+    val wifi: ru.r3xed.qsolog.lan.WifiSync by lazy {
+        ru.r3xed.qsolog.lan.WifiSync(
+            file = java.io.File(AppDirs.data, "wifi-sync.json"), store = db, device = tr("Компьютер") + " · " + (if (IS_MAC) "macOS" else if (IS_WINDOWS) "Windows" else "Linux"),
+            networkMark = LanMark::of,
+            backup = { runCatching { writeBackup() } },
+            onChanged = { uids -> scope.launch { wifiChanged(uids) } },
+            onState = { scope.launch { wifiShown() } },
+        ).also { wifiState = it.state }
     }
 
-    fun stopLanHost() {
-        lanHost?.stop()
-        lanHost = null
-        if (lanSync is ru.r3xed.qsolog.data.LanSyncUi.Hosting) lanSync = ru.r3xed.qsolog.data.LanSyncUi.Idle
+    private fun wifiShown() {
+        val s = wifi.state
+        // Many deletions wait for an answer: said once, wherever the user is.
+        s.peers.firstOrNull { it.fingerprint in s.held && it.fingerprint !in wifiState.held }
+            ?.let { say(tr("«%s» просит удалить связей: %s. Ответьте в «Синхронизация по Wi-Fi»", it.name, s.held.getValue(it.fingerprint).size)) }
+        wifiState = s
     }
 
-    /** The address typed last time: the same computer usually. */
-    var lanLastAddress by mutableStateOf(""); private set
-
-    /** «Подключиться»: the other device waits at [address] with [code]. */
-    fun connectLan(address: String, code: String) {
-        if (lanSync is ru.r3xed.qsolog.data.LanSyncUi.Connecting) return
-        lanLastAddress = address.trim()
-        stopLanHost()
-        lanSync = ru.r3xed.qsolog.data.LanSyncUi.Connecting
-        scope.launch {
-            val r = runCatching { withContext(Dispatchers.IO) { ru.r3xed.qsolog.data.LanSync.connect(address, code.filter(Char::isDigit), db, lanDevice) } }
-            lanFinished(r)
-        }
+    private fun wifiChanged(uids: Set<String>) {
+        // Contacts taken from the other device keep its change time: the Google table gets them by their UUIDs, at its next sync.
+        if (SheetSync.isScriptUrl(sheetUrl)) lanPending.add(uids)
+        reload()
     }
 
-    fun closeLanSync() {
-        stopLanHost()
-        showLanSync = false
-        if (lanSync !is ru.r3xed.qsolog.data.LanSyncUi.Connecting) lanSync = ru.r3xed.qsolog.data.LanSyncUi.Idle
-    }
-
-    private fun lanFinished(r: Result<ru.r3xed.qsolog.data.LanSync.Result>) {
-        lanHost = null
-        r.onSuccess { res ->
-            reload()
-            val cloud = SheetSync.isScriptUrl(sheetUrl)
-            // Contacts taken from the other device keep its change time: the table gets them by their UUIDs.
-            if (cloud) lanPending.add(res.touched)
-            val text = tr("Обмен с «%s» завершён: отправлено %s, получено %s, удалено %s.", res.peer.ifBlank { "?" }, res.sent, res.received, res.deleted) +
-                if (cloud) " " + tr("Изменения уходят в Google Таблицу.") else ""
-            lanSync = ru.r3xed.qsolog.data.LanSyncUi.Done(text)
-            say(text)
-            if (cloud && res.touched.isNotEmpty()) syncSheet()
-        }.onFailure { e ->
-            lanSync = ru.r3xed.qsolog.data.LanSyncUi.Failed(e.message ?: e.javaClass.simpleName)
-        }
+    /** The first of the contacts a device asks to delete, by callsign. */
+    fun heldCalls(uids: Set<String>): String {
+        val calls = allQsos.filter { it.uid in uids }.map { it.call }
+        return calls.take(12).joinToString(" ") + if (calls.size > 12) " …" else ""
     }
 
     // ---------- table sync ----------
@@ -3173,6 +3149,7 @@ class AppState {
     }
 
     fun stopServer() {
+        wifi.stop()
         remote.stop()
         rigServer?.stop()
         rigServer = null
@@ -3951,10 +3928,7 @@ class AppState {
                 val name = withContext(Dispatchers.IO) {
                     val all = db.all()
                     if (auto && all.isEmpty()) return@withContext null
-                    val n = ru.r3xed.qsolog.data.Backups.fileName()
-                    File(backupDir, n).outputStream().use { ru.r3xed.qsolog.data.Adif.export(all, it, Charsets.UTF_8, program = "QSO-LOG", version = APP_VERSION) }
-                    ru.r3xed.qsolog.data.Backups.excess(backupDir.list()?.toList().orEmpty()).forEach { File(backupDir, it).delete() }
-                    n
+                    writeBackup(all)
                 } ?: return@launch
                 backupLast = System.currentTimeMillis()
                 prefs.putText("backup_last", backupLast.toString())
@@ -3964,6 +3938,13 @@ class AppState {
             }
             if (!auto) say(msg)
         }
+    }
+
+    private fun writeBackup(all: List<Qso> = db.all()): String {
+        val n = ru.r3xed.qsolog.data.Backups.fileName()
+        File(backupDir, n).outputStream().use { ru.r3xed.qsolog.data.Adif.export(all, it, Charsets.UTF_8, program = "QSO-LOG", version = APP_VERSION) }
+        ru.r3xed.qsolog.data.Backups.excess(backupDir.list()?.toList().orEmpty()).forEach { File(backupDir, it).delete() }
+        return n
     }
 
     fun checkBackup() {

@@ -3,48 +3,39 @@ package ru.r3xed.qsolog.data
 import ru.r3xed.qsolog.tr
 import java.io.DataInputStream
 import java.io.DataOutputStream
-import java.io.IOException
-import java.net.InetSocketAddress
-import java.net.ServerSocket
-import java.net.Socket
-import java.net.SocketTimeoutException
 import java.security.MessageDigest
-import java.security.SecureRandom
-import javax.crypto.Mac
-import javax.crypto.spec.SecretKeySpec
 
 /**
- * The log exchanged between two devices of one local network (Wi-Fi), without Google: one device waits ([LanSyncHost]),
- * shows its address and a one-time code; the other connects ([LanSync.connect]) with them. Afterwards both logs hold
- * the same contacts: the newer change of a contact wins (its UUID and change time, as in the table sync), a deletion
- * travels as a deletion, and the same contact logged on both under different UUIDs (one ADIF imported twice) becomes
- * one — the waiting device's UUID stays.
+ * The log exchanged between two paired devices of one local network, without Google (see [ru.r3xed.qsolog.lan.WifiSync]
+ * for who is let in). Afterwards both logs hold the same contacts: the newer change of a contact wins (its UUID and
+ * change time, as in the table sync), a deletion travels as a deletion, and the same contact logged on both under
+ * different UUIDs (one ADIF imported twice) becomes one — the answering device's UUID stays.
  *
- * Messages: a 4-byte length and UTF-8 JSON. The code itself never goes over the air: the waiting device sends a random
- * challenge and the other answers with HMAC-SHA256(code, challenge). The contacts travel as plain JSON — a home network.
+ * Messages: a 4-byte length and UTF-8 JSON, inside TLS. Only what differs is sent: the log is cut into [BUCKETS] parts by
+ * callsign, minute, band and mode, and the devices first compare the parts' digests.
  *
- *  1. host → {app, version, device, nonce}
- *  2. client → {app, version, device, proof}
- *  3. host → {ok} or {ok:false, error}
- *  4. client → {index: [[uid, updated, key]…], deleted: [[uid, at]…]}
- *  5. host → {remap: {clientUid: hostUid}, columns, rows: [row…] (for the client), deleted: [[uid, at]…], need: [uid…]}
- *  6. client → {columns, rows: [row…] (the needed ones)}
- *  7. host → {ok, sent, received}
+ *  1. caller → {app, version, do:"sync", device, port, give, take, digests, tombs}
+ *  2. answerer → {ok, device, give, take, buckets: [part…], tombs: [part…]} or {ok:false, error}
+ *  3. caller → {index: [[uid, updated, key]…], deleted: [[uid, at]…]} of those parts
+ *  4. answerer → {remap: {callerUid: answererUid}, columns, rows, deleted: [[uid, at]…], need: [uid…]}
+ *  5. caller → {columns, rows} (the needed ones)
+ *  6. answerer → {ok, sent, received}
  */
 object LanSync {
     const val DEFAULT_PORT = 7373
-    private const val VERSION = 1
-    private const val APP = "QSO-LOG"
+    const val VERSION = 2
+    const val APP = "QSO-LOG"
+    private const val BUCKETS = 256
 
-    /** A fresh six-digit code. */
-    fun newCode(): String = "%06d".format(SecureRandom().nextInt(1_000_000))
+    /** So many deletions at once are not applied before the user says so. */
+    const val MANY_DELETIONS = 20
 
     /** What makes two records the same contact when their UUIDs differ: callsign, minute, band, mode. */
     fun key(q: Qso) = q.call.uppercase() + "|" + q.timeUtc / 60_000 + "|" + q.band.lowercase() + "|" + q.mode.uppercase()
 
     data class Entry(val uid: String, val updated: Long, val key: String)
 
-    /** What the waiting device decided after seeing the other's index. */
+    /** What the answering device decided after seeing the other's index. */
     data class Plan(
         /** The other device's UUID → this one's (the same contact). */
         val remap: Map<String, String>,
@@ -58,7 +49,7 @@ object LanSync {
         val deleteHere: Map<String, Long>,
     )
 
-    /** The merge, as the waiting device ("host") works it out: pure, so it is tested without a network. */
+    /** The merge, as the answering device ("host") works it out: pure, so it is tested without a network. */
     fun plan(host: List<Entry>, hostDeleted: Map<String, Long>, client: List<Entry>, clientDeleted: Map<String, Long>): Plan {
         val hostByUid = host.associateBy { it.uid }
         val clientUids = client.map { it.uid }.toHashSet()
@@ -95,6 +86,9 @@ object LanSync {
         return Plan(remap, send, need, deleteThere, deleteHere)
     }
 
+    /** What this device lets the exchange do: [give] — its contacts go to the other, [take] — the other's come here. */
+    data class Access(val give: Boolean = true, val take: Boolean = true)
+
     /** What one exchange did on this device. */
     data class Result(
         val sent: Int,
@@ -102,80 +96,174 @@ object LanSync {
         val deleted: Int,
         /** UUIDs changed or deleted here by the exchange: the cloud sync sends them on (see [SheetSync.sync]). */
         val touched: Set<String>,
-        val peer: String,
+        /** Deletions the other device asks for, too many to apply without a question: UUID and when. */
+        val held: Map<String, Long> = emptyMap(),
+        /** The log's [Snapshot.digest] when the exchange was over. */
+        val digest: String = "",
     )
 
-    // ---------- the device that connects ----------
+    /** The log as the exchange sees it at one moment. */
+    class Snapshot(store: SyncStore) {
+        val byUid: Map<String, Qso> = store.changedSince(Long.MIN_VALUE).filter { it.uid.isNotBlank() }.associateBy { it.uid }
+        val deleted: Map<String, Long> = store.deletedSince(Long.MIN_VALUE).toMap()
+        private val parts: Map<Int, List<Entry>> = byUid.values.map { Entry(it.uid, it.updatedAt, key(it)) }.groupBy { part(it.key) }
+        private val tombParts: Map<Int, List<Map.Entry<String, Long>>> = deleted.entries.groupBy { part(it.key) }
 
-    /** Connects to [address] ("192.168.1.20" or "192.168.1.20:7373") and exchanges the logs. Blocking; throws with a message for the user. */
-    fun connect(address: String, code: String, store: SyncStore, device: String, timeoutMs: Int = 8000): Result {
-        val (host, port) = parseAddress(address)
-        val s = Socket()
-        try {
-            s.connect(InetSocketAddress(host, port), timeoutMs)
-        } catch (e: IOException) {
-            runCatching { s.close() }
-            throw SyncException(tr("Нет соединения с %s:%s — на другом устройстве открыт «Принять обмен»? Оба в одной сети Wi-Fi?", host, port))
+        val digests: List<String> = (0 until BUCKETS).map { i -> parts[i]?.let { l -> sum(l.map { it.uid + " " + it.updated + " " + it.key }) }.orEmpty() }
+        val tombs: List<String> = (0 until BUCKETS).map { i -> tombParts[i]?.let { l -> sum(l.map { it.key + " " + it.value }) }.orEmpty() }
+        val digest: String = sum(listOf(digests.joinToString(","), tombs.joinToString(",")))
+
+        fun entries(of: Set<Int>) = of.flatMap { parts[it].orEmpty() }
+        fun tombs(of: Set<Int>): Map<String, Long> = of.flatMap { tombParts[it].orEmpty() }.associate { it.key to it.value }
+
+        private fun part(s: String) = s.hashCode().mod(BUCKETS)
+        private fun sum(l: List<String>): String {
+            val d = MessageDigest.getInstance("SHA-256")
+            l.sorted().forEach { d.update(it.toByteArray(Charsets.UTF_8)); d.update(10) }
+            return d.digest().take(10).joinToString("") { "%02x".format(it) }
         }
-        s.use { sock ->
-            sock.soTimeout = 120_000
-            val inp = DataInputStream(sock.getInputStream().buffered())
-            val out = DataOutputStream(sock.getOutputStream().buffered())
-            val hello = read(inp)
-            if (hello["app"] != APP) throw SyncException(tr("По этому адресу не QSO-LOG"))
-            val peer = hello["device"]?.toString().orEmpty()
-            val nonce = hello["nonce"]?.toString().orEmpty()
-            write(out, mapOf("app" to APP, "version" to VERSION, "device" to device, "proof" to proof(code.trim(), nonce)))
-            val ok = read(inp)
-            if (ok["ok"] != true) throw SyncException(ok["error"]?.toString() ?: tr("Неверный код"))
-            val mine = store.changedSince(Long.MIN_VALUE).filter { it.uid.isNotBlank() }
-            val myDeleted = store.deletedSince(Long.MIN_VALUE)
-            write(out, mapOf(
-                "index" to mine.map { listOf(it.uid, it.updatedAt.toString(), key(it)) },
-                "deleted" to myDeleted.map { (u, at) -> listOf(u, at.toString()) },
-            ))
-            val plan = read(inp)
-            val touched = HashSet<String>()
-            // Same contacts under the other's UUIDs: take them over first, the rows below use them.
+    }
+
+    private fun differing(a: List<String>, b: List<String>) = (0 until BUCKETS).filter { a.getOrElse(it) { "" } != b.getOrElse(it) { "" } }.toSet()
+
+    // ---------- the device that calls ----------
+
+    /** The caller's half, over an open link to a paired device. [hello] adds the caller's own fields to the first message. */
+    fun call(inp: DataInputStream, out: DataOutputStream, store: SyncStore, access: Access, hello: Map<String, Any?> = emptyMap(), beforeApply: () -> Unit = {}): Result {
+        val mine = Snapshot(store)
+        write(out, mapOf("app" to APP, "version" to VERSION, "do" to "sync", "give" to access.give, "take" to access.take, "digests" to mine.digests, "tombs" to mine.tombs) + hello)
+        val ok = read(inp)
+        if (ok["ok"] != true) throw Refused(ok["error"]?.toString().orEmpty())
+        val give = access.give && ok["take"] == true
+        val take = access.take && ok["give"] == true
+        val parts = ints(ok["buckets"])
+        val tombs = ints(ok["tombs"])
+        if (parts.isEmpty() && tombs.isEmpty() || !give && !take) return Result(0, 0, 0, emptySet(), digest = mine.digest)
+        write(out, mapOf(
+            "index" to mine.entries(parts).map { listOf(it.uid, it.updated.toString(), it.key) },
+            "deleted" to mine.tombs(tombs).map { (u, at) -> listOf(u, at.toString()) },
+        ))
+        val plan = read(inp)
+        val touched = HashSet<String>()
+        var deleted = 0
+        var received = 0
+        var held = emptyMap<String, Long>()
+        if (take) {
             val remap = (plan["remap"] as? Map<*, *>).orEmpty().entries.associate { it.key.toString() to it.value.toString() }
-            for ((old, new) in remap) {
-                if (store.byUid(new) != null) store.deleteByUid(old) else store.changeUid(old, new)
-                touched += new
+            val gone = pairs(plan["deleted"]).toMap()
+            if (remap.isNotEmpty() || gone.isNotEmpty() || !(plan["rows"] as? List<*>).isNullOrEmpty()) beforeApply()
+            store.batch {
+                // Same contacts under the other's UUIDs: take them over first, the rows below use them.
+                for ((old, new) in remap) {
+                    if (store.byUid(old) == null) continue
+                    if (store.byUid(new) != null) store.deleteByUid(old) else store.changeUid(old, new)
+                    touched += new
+                }
+                val (n, h) = applyDeletions(store, gone, touched)
+                deleted = n; held = h
+                received = applyRows(store, plan["columns"], plan["rows"], touched)
             }
-            var deleted = 0
-            for ((uid, at) in pairs(plan["deleted"])) {
-                if (store.byUid(uid) != null) { store.deleteByUid(uid); deleted++ }
-                store.markDeleted(uid, at)
-                touched += uid
-            }
-            val received = applyRows(store, plan["columns"], plan["rows"], touched)
-            val need = (plan["need"] as? List<*>).orEmpty().map { it.toString() }
-            val rows = need.mapNotNull { store.byUid(it) }.map { SheetSync.toRow(it) }
-            write(out, mapOf("columns" to SheetSync.COLUMNS, "rows" to rows))
-            val done = read(inp)
-            if (done["ok"] != true) throw SyncException(done["error"]?.toString() ?: tr("Обмен не завершён"))
-            return Result(rows.size, received, deleted, touched, peer)
         }
+        val rows = if (!give) emptyList() else (plan["need"] as? List<*>).orEmpty().mapNotNull { store.byUid(it.toString()) }.map { SheetSync.toRow(it) }
+        write(out, mapOf("columns" to SheetSync.COLUMNS, "rows" to rows))
+        val done = read(inp)
+        if (done["ok"] != true) throw SyncException(tr("Обмен не завершён"))
+        return Result(rows.size, received, deleted, touched, held, Snapshot(store).digest)
+    }
+
+    // ---------- the device that answers ----------
+
+    /** The answerer's half: [first] is the caller's first message, already checked to be from a paired device. */
+    fun answer(first: Map<*, *>, inp: DataInputStream, out: DataOutputStream, store: SyncStore, access: Access, hello: Map<String, Any?> = emptyMap(), beforeApply: () -> Unit = {}): Result {
+        val mine = Snapshot(store)
+        val give = access.give && first["take"] == true
+        val take = access.take && first["give"] == true
+        val parts = differing(mine.digests, strings(first["digests"]))
+        val tombs = differing(mine.tombs, strings(first["tombs"]))
+        write(out, mapOf("ok" to true, "give" to access.give, "take" to access.take, "buckets" to parts.toList(), "tombs" to tombs.toList()) + hello)
+        if (parts.isEmpty() && tombs.isEmpty() || !give && !take) return Result(0, 0, 0, emptySet(), digest = mine.digest)
+        val idx = read(inp)
+        val client = (idx["index"] as? List<*>).orEmpty().mapNotNull { e ->
+            val l = e as? List<*> ?: return@mapNotNull null
+            Entry(l.getOrNull(0)?.toString() ?: return@mapNotNull null, l.getOrNull(1)?.toString()?.toDoubleOrNull()?.toLong() ?: 0L, l.getOrNull(2)?.toString().orEmpty())
+        }
+        // The parts of deletions that are equal on both sides were not sent: they are this device's own.
+        val clientDeleted = mine.tombs((0 until BUCKETS).toSet() - tombs) + pairs(idx["deleted"])
+        val plan = plan(mine.entries(parts), mine.deleted, client, clientDeleted)
+        val touched = HashSet<String>()
+        var deleted = 0
+        var held = emptyMap<String, Long>()
+        if (take && (plan.deleteHere.isNotEmpty() || plan.need.isNotEmpty())) beforeApply()
+        if (take) store.batch { val (n, h) = applyDeletions(store, plan.deleteHere, touched); deleted = n; held = h }
+        val rows = if (give) plan.send.mapNotNull { mine.byUid[it] }.map { SheetSync.toRow(it) } else emptyList()
+        // The caller renames its records only if it takes changes: otherwise it is asked by its own UUIDs.
+        val back = plan.remap.entries.associate { (theirs, ours) -> ours to theirs }
+        write(out, mapOf(
+            "remap" to if (give) plan.remap else emptyMap(),
+            "columns" to SheetSync.COLUMNS,
+            "rows" to rows,
+            "deleted" to if (give) plan.deleteThere.map { (u, at) -> listOf(u, at.toString()) } else emptyList(),
+            "need" to if (!take) emptyList() else plan.need.map { if (give) it else back[it] ?: it },
+        ))
+        val got = read(inp)
+        var received = 0
+        if (take) store.batch { received = applyRows(store, got["columns"], got["rows"], touched, plan.remap) }
+        write(out, mapOf("ok" to true, "sent" to rows.size, "received" to received))
+        return Result(rows.size, received, deleted, touched, held, Snapshot(store).digest)
+    }
+
+    // ---------- the user's answer about many deletions ----------
+
+    /** «Удалить и здесь»: what was not changed since is deleted. */
+    fun deleteHeld(store: SyncStore, held: Map<String, Long>): Set<String> {
+        val touched = HashSet<String>()
+        store.batch { deleteAll(store, held, touched) }
+        return touched
+    }
+
+    /** «Оставить мои»: a fresh change time beats the deletion, and the contacts come back on the other device. */
+    fun keepHeld(store: SyncStore, held: Map<String, Long>): Set<String> {
+        val now = System.currentTimeMillis()
+        store.batch { held.keys.forEach { uid -> store.byUid(uid)?.let { store.update(it.copy(updatedAt = now)) } } }
+        return held.keys
     }
 
     // ---------- shared pieces ----------
 
-    internal fun proof(code: String, nonce: String): String {
-        val mac = Mac.getInstance("HmacSHA256")
-        mac.init(SecretKeySpec(code.toByteArray(Charsets.UTF_8), "HmacSHA256"))
-        return mac.doFinal(nonce.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+    /** The other device said no: [reason] is "unknown", "busy", "closed", "version". */
+    class Refused(val reason: String) : Exception(reason)
+
+    private fun applyDeletions(store: SyncStore, gone: Map<String, Long>, touched: MutableSet<String>): Pair<Int, Map<String, Long>> {
+        val here = gone.filter { (uid, at) -> store.byUid(uid)?.let { it.updatedAt <= at } == true }
+        if (here.size >= MANY_DELETIONS) return 0 to here
+        return deleteAll(store, here, touched) to emptyMap()
     }
 
-    internal fun sameProof(a: String, b: String) = MessageDigest.isEqual(a.toByteArray(), b.toByteArray())
+    private fun deleteAll(store: SyncStore, gone: Map<String, Long>, touched: MutableSet<String>): Int {
+        var n = 0
+        for ((uid, at) in gone) {
+            // Changed here meanwhile: the change wins.
+            val q = store.byUid(uid) ?: continue
+            if (q.updatedAt > at) continue
+            store.deleteByUid(uid); n++
+            store.markDeleted(uid, at)
+            touched += uid
+        }
+        return n
+    }
 
     /** Rows of the other device into this log: new ones added, newer ones replace (the voice note stays). */
-    internal fun applyRows(store: SyncStore, columns: Any?, rows: Any?, touched: MutableSet<String>): Int {
+    private fun applyRows(store: SyncStore, columns: Any?, rows: Any?, touched: MutableSet<String>, remap: Map<String, String> = emptyMap()): Int {
         val cols = (columns as? List<*>)?.map { it.toString() }.orEmpty()
         var n = 0
         for (r in (rows as? List<*>).orEmpty()) {
             val v = r as? List<*> ?: continue
-            val (q, _) = SheetSync.fromRow(cols.indices.associate { i -> cols[i] to (v.getOrNull(i)?.toString() ?: "") }) ?: continue
+            val (row, gone) = SheetSync.fromRow(cols.indices.associate { i -> cols[i] to (v.getOrNull(i)?.toString() ?: "") }) ?: continue
+            if (gone) continue
+            val q = row.copy(uid = remap[row.uid] ?: row.uid)
             val local = store.byUid(q.uid)
+            // Edited here while the exchange went on: the edit stays and goes over next time.
+            if (local != null && local.updatedAt > q.updatedAt) continue
             if (local == null) store.insert(q) else store.update(q.copy(id = local.id, audio = local.audio, pendingLookup = false))
             touched += q.uid
             n++
@@ -183,7 +271,10 @@ object LanSync {
         return n
     }
 
-    internal fun pairs(v: Any?): List<Pair<String, Long>> = (v as? List<*>).orEmpty().mapNotNull { p ->
+    private fun strings(v: Any?) = (v as? List<*>).orEmpty().map { it.toString() }
+    private fun ints(v: Any?) = (v as? List<*>).orEmpty().mapNotNull { (it as? Number)?.toInt()?.takeIf { i -> i in 0 until BUCKETS } }.toSet()
+
+    private fun pairs(v: Any?): List<Pair<String, Long>> = (v as? List<*>).orEmpty().mapNotNull { p ->
         val l = p as? List<*> ?: return@mapNotNull null
         val uid = l.getOrNull(0)?.toString() ?: return@mapNotNull null
         val at = l.getOrNull(1)?.toString()?.toDoubleOrNull()?.toLong() ?: return@mapNotNull null
@@ -197,117 +288,18 @@ object LanSync {
         out.flush()
     }
 
-    internal fun read(inp: DataInputStream): Map<*, *> {
+    /** [limit]: a device not known yet may not make this one read more than a short message. */
+    internal fun read(inp: DataInputStream, limit: Int = 200_000_000): Map<*, *> {
         val n = inp.readInt()
-        if (n < 0 || n > 200_000_000) throw SyncException(tr("Другое устройство ответило непонятно"))
+        if (n < 0 || n > limit) throw SyncException(tr("Другое устройство ответило непонятно"))
         val b = ByteArray(n)
         inp.readFully(b)
-        return MiniJson.parse(b.toString(Charsets.UTF_8)) as? Map<*, *> ?: throw SyncException(tr("Другое устройство ответило непонятно"))
+        return runCatching { MiniJson.parse(b.toString(Charsets.UTF_8)) }.getOrNull() as? Map<*, *> ?: throw SyncException(tr("Другое устройство ответило непонятно"))
     }
 
     fun parseAddress(address: String): Pair<String, Int> {
         val a = address.trim()
         val i = a.lastIndexOf(':')
-        return if (i > 0 && a.indexOf(':') == i) a.substring(0, i).trim() to (a.substring(i + 1).trim().toIntOrNull() ?: DEFAULT_PORT) else a to DEFAULT_PORT
-    }
-
-    internal const val APP_NAME = APP
-    internal const val PROTOCOL = VERSION
-}
-
-/**
- * «Принять обмен»: waits for one device on [port] (the next free one if it is taken) for up to [waitMs]. One exchange,
- * then it stops; five wrong codes stop it too. [onDone] gets the result or the error; [stop] ends the wait.
- */
-class LanSyncHost(
-    private val store: SyncStore,
-    val code: String,
-    private val device: String,
-    private val onDone: (Result<LanSync.Result>) -> Unit,
-    port: Int = LanSync.DEFAULT_PORT,
-    private val waitMs: Int = 10 * 60_000,
-) {
-    private val server: ServerSocket = (0..9).firstNotNullOfOrNull { d ->
-        runCatching { ServerSocket().apply { reuseAddress = true; bind(InetSocketAddress(port + d)) } }.getOrNull()
-    } ?: ServerSocket(0)
-
-    /** The port it waits on. */
-    val port: Int get() = server.localPort
-
-    @Volatile private var stopped = false
-
-    private val thread = Thread({ run() }, "lan-sync").apply { isDaemon = true; start() }
-
-    fun stop() {
-        stopped = true
-        runCatching { server.close() }
-    }
-
-    private fun run() {
-        var wrong = 0
-        val until = System.currentTimeMillis() + waitMs
-        try {
-            while (!stopped) {
-                val left = until - System.currentTimeMillis()
-                if (left <= 0) throw SyncException(tr("Никто не подключился за 10 минут"))
-                server.soTimeout = left.toInt().coerceAtLeast(1)
-                val sock = try { server.accept() } catch (e: SocketTimeoutException) { continue }
-                val r = sock.use { serve(it) }
-                if (r != null) { finish(Result.success(r)); return }
-                if (++wrong >= 5) throw SyncException(tr("Пять раз введён неверный код: обмен остановлен"))
-            }
-        } catch (e: Exception) {
-            if (!stopped) finish(Result.failure(e))
-        }
-    }
-
-    private fun finish(r: Result<LanSync.Result>) {
-        stop()
-        onDone(r)
-    }
-
-    /** One connection: null when the code was wrong (the wait goes on). */
-    private fun serve(sock: Socket): LanSync.Result? {
-        sock.soTimeout = 120_000
-        val inp = DataInputStream(sock.getInputStream().buffered())
-        val out = DataOutputStream(sock.getOutputStream().buffered())
-        val nonce = ByteArray(16).also(SecureRandom()::nextBytes).joinToString("") { "%02x".format(it) }
-        LanSync.write(out, mapOf("app" to LanSync.APP_NAME, "version" to LanSync.PROTOCOL, "device" to device, "nonce" to nonce))
-        val hello = try { LanSync.read(inp) } catch (e: IOException) { return null }
-        val peer = hello["device"]?.toString().orEmpty()
-        if (hello["app"] != LanSync.APP_NAME || !LanSync.sameProof(hello["proof"]?.toString().orEmpty(), LanSync.proof(code, nonce))) {
-            runCatching { LanSync.write(out, mapOf("ok" to false, "error" to tr("Неверный код"))) }
-            return null
-        }
-        LanSync.write(out, mapOf("ok" to true))
-        val idx = LanSync.read(inp)
-        val client = (idx["index"] as? List<*>).orEmpty().mapNotNull { e ->
-            val l = e as? List<*> ?: return@mapNotNull null
-            LanSync.Entry(l.getOrNull(0)?.toString() ?: return@mapNotNull null, l.getOrNull(1)?.toString()?.toDoubleOrNull()?.toLong() ?: 0L, l.getOrNull(2)?.toString().orEmpty())
-        }
-        val clientDeleted = LanSync.pairs(idx["deleted"]).toMap()
-        val mine = store.changedSince(Long.MIN_VALUE).filter { it.uid.isNotBlank() }
-        val byUid = mine.associateBy { it.uid }
-        val myDeleted = store.deletedSince(Long.MIN_VALUE).toMap()
-        val plan = LanSync.plan(mine.map { LanSync.Entry(it.uid, it.updatedAt, LanSync.key(it)) }, myDeleted, client, clientDeleted)
-        val touched = HashSet<String>()
-        var deleted = 0
-        for ((uid, at) in plan.deleteHere) {
-            if (byUid[uid] != null) { store.deleteByUid(uid); deleted++ }
-            store.markDeleted(uid, at)
-            touched += uid
-        }
-        val rows = plan.send.mapNotNull { byUid[it] }.map { SheetSync.toRow(it) }
-        LanSync.write(out, mapOf(
-            "remap" to plan.remap,
-            "columns" to SheetSync.COLUMNS,
-            "rows" to rows,
-            "deleted" to plan.deleteThere.map { (u, at) -> listOf(u, at.toString()) },
-            "need" to plan.need.toList(),
-        ))
-        val got = LanSync.read(inp)
-        val received = LanSync.applyRows(store, got["columns"], got["rows"], touched)
-        LanSync.write(out, mapOf("ok" to true, "sent" to rows.size, "received" to received))
-        return LanSync.Result(rows.size, received, deleted, touched, peer)
+        return if (i > 0 && a.indexOf(':') == i) a.substring(0, i).trim() to (a.substring(i + 1).trim().toIntOrNull()?.takeIf { it in 1..65535 } ?: DEFAULT_PORT) else a to DEFAULT_PORT
     }
 }

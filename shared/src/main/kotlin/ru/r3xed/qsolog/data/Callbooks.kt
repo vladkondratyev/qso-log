@@ -331,7 +331,7 @@ suspend fun lookupAll(books: List<Pair<SearchSource, suspend () -> QrzInfo?>>): 
     val answers = books.map { (_, ask) ->
         async {
             try {
-                Result.success(ask())
+                Result.success(ask()?.withoutZeroPosition())
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -352,6 +352,12 @@ suspend fun lookupAll(books: List<Pair<SearchSource, suspend () -> QrzInfo?>>): 
     val photo = answers.firstNotNullOfOrNull { r -> r.getOrNull()?.photo?.ifBlank { null } }
     found?.let { f -> if (f.photo.isBlank() && photo != null) f.copy(photo = photo) else f }
         ?: if (notFound || books.isEmpty()) null else throw problem!!
+}
+
+/** A callbook's "0, 0" (the sea off Africa, locator JJ00aa) means "no coordinates": they go, and half a pair goes too. */
+fun QrzInfo.withoutZeroPosition(): QrzInfo {
+    val real = lat != null && lon != null && !(lat == 0.0 && lon == 0.0)
+    return copy(lat = lat.takeIf { real }, lon = lon.takeIf { real }, locator = if (locator.trim().equals("JJ00aa", ignoreCase = true)) "" else locator)
 }
 
 /** Has what the card needs most: the QTH and where the station is. */

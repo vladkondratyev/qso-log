@@ -250,6 +250,26 @@ class CatTest {
         assertEquals("S9", CatFormat.sMeter(s.sDb!!))
     }
 
+    /** JTDX follows the radio's transmit state: a lost answer to "TX;" must not end the asking. */
+    @Test
+    fun yaesuKeepsAskingTxAfterALostAnswer() {
+        var asked = 0
+        val radio = FakeRadio(::text) { c ->
+            when (c.toString(Charsets.US_ASCII)) {
+                "FA" -> "FA014074000;"
+                "MD0" -> "MD0C;"
+                "TX" -> when (++asked) { 1 -> "TX1;"; in 2..5 -> null; else -> "TX0;" }
+                else -> "?;"
+            }?.toByteArray()
+        }
+        val d = YaesuDriver("FT-891")
+        val io = CatIo(radio)
+        var s = d.poll(io, RigState())
+        assertEquals(true, s.tx)
+        repeat(4) { s = d.poll(io, s); assertEquals(true, s.tx) }
+        assertEquals(false, d.poll(io, s).tx)
+    }
+
     @Test
     fun yaesuFt817Binary() {
         val radio = FakeRadio(::whole) { c ->

@@ -64,7 +64,7 @@ fun main(args: Array<String>) {
             val radio = fakeRigctld()
             state.changeCat(state.catConfig.copy(enabled = true, rig = ru.r3xed.qsolog.cat.Rigs.RIGCTLD, link = ru.r3xed.qsolog.cat.CatLinkType.NETWORK, host = "127.0.0.1", port = radio.localPort))
             state.newQso(); delay(1500); state.setCall("R9DEMO"); state.setAdif("SUBMODE", "USB"); shot(state, "card", 1440, 900, 5000); state.closeEditor()
-            state.remote.toggle(true); delay(800)
+            state.remote.changeDevice(SoundSource("USB Audio CODEC", SoundKind.USB)); state.remote.toggle(true); delay(800)
             state.pane = Pane.Settings; state.openSettingsBlock(SettingsIndex.ALL.first { it.block == "Удалённая станция" }); shot(state, "remote", waitMs = 2500)
             state.remote.toggle(false)
             state.pane = Pane.Empty; state.showWhatsNew = true; shot(state, "whats-new")

@@ -1,10 +1,13 @@
 package ru.r3xed.qsolog.data
 
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.io.PipedInputStream
+import java.io.PipedOutputStream
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -14,11 +17,16 @@ class LanSyncTest {
     private fun q(call: String, min: Int, updated: Long, uid: String = "") =
         Qso(uid = uid, call = call, timeUtc = t0 + min * 60_000L, band = "20m", mode = "CW", createdAt = updated, updatedAt = updated)
 
-    private fun exchange(host: MemStore, client: MemStore, code: String = "123456", typed: String = code): Pair<LanSync.Result, LanSync.Result> {
-        val done = CompletableFuture<Result<LanSync.Result>>()
-        val h = LanSyncHost(host, code, "PC", { done.complete(it) }, port = 0)
-        val c = LanSync.connect("127.0.0.1:${h.port}", typed, client, "Phone")
-        return done.get(10, TimeUnit.SECONDS).getOrThrow() to c
+    /** The two halves over a pipe: what they say to each other, without the network. Answerer's result first. */
+    private fun exchange(host: SyncStore, client: SyncStore, hostMay: LanSync.Access = LanSync.Access(), clientMay: LanSync.Access = LanSync.Access()): Pair<LanSync.Result, LanSync.Result> {
+        val toHost = PipedInputStream(1 shl 20); val toClient = PipedInputStream(1 shl 20)
+        val hostOut = DataOutputStream(PipedOutputStream(toClient)); val clientOut = DataOutputStream(PipedOutputStream(toHost))
+        val h = CompletableFuture.supplyAsync {
+            val inp = DataInputStream(toHost)
+            LanSync.answer(LanSync.read(inp), inp, hostOut, host, hostMay)
+        }
+        val c = LanSync.call(DataInputStream(toClient), clientOut, client, clientMay)
+        return h.get(10, TimeUnit.SECONDS) to c
     }
 
     @Test
@@ -53,23 +61,75 @@ class LanSyncTest {
         // What changed on each side is handed to the cloud sync.
         assertTrue(shared.uid in h.touched && onlyPhone.uid in h.touched)
         assertTrue(onlyPc.uid in c.touched && gone.uid in c.touched)
-        assertEquals("Phone", h.peer)
-        assertEquals("PC", c.peer)
 
-        // A second exchange finds nothing to do.
+        // A second exchange finds nothing to do, and both say the same of their logs.
         val (h2, c2) = exchange(pc, phone)
         assertEquals(0, h2.sent + h2.received + c2.sent + c2.received)
+        assertEquals(h2.digest, c2.digest)
     }
 
+    /** In a big log one new contact moves one part of the index, and an edited callsign is still the same contact. */
     @Test
-    fun wrongCodeIsRefused() {
-        val done = CompletableFuture<Result<LanSync.Result>>()
-        val h = LanSyncHost(MemStore(), "111111", "PC", { done.complete(it) }, port = 0)
-        assertFailsWith<SyncException> { LanSync.connect("127.0.0.1:${h.port}", "222222", MemStore(), "Phone") }
-        // The host still waits for the right code.
-        val r = LanSync.connect("127.0.0.1:${h.port}", "111111", MemStore(), "Phone")
-        assertEquals(0, r.received)
-        assertTrue(done.get(5, TimeUnit.SECONDS).isSuccess)
+    fun onlyWhatDiffers() {
+        val pc = MemStore(); val phone = MemStore()
+        repeat(3000) { i -> val x = pc.add(q("R${i % 10}DEMO", i, t0)); phone.add(x.copy(id = 0)) }
+        val edited = phone.rows[7]
+        phone.edit(edited.copy(call = "R7DEMO/P"))
+        pc.add(q("RA9DEMO", 9999, t0))
+        val parts = (0 until 256).count { LanSync.Snapshot(pc).digests[it] != LanSync.Snapshot(phone).digests[it] }
+        assertTrue(parts <= 3, "$parts parts")
+        val (h, c) = exchange(pc, phone)
+        assertEquals(1 to 1, h.sent to h.received)
+        assertEquals(1 to 1, c.sent to c.received)
+        assertEquals("R7DEMO/P", pc.byUid(edited.uid)!!.call)
+        assertEquals(3001, pc.rows.size); assertEquals(3001, phone.rows.size)
+    }
+
+    /** «Только получать» and «только отправлять»: either side's word is enough. */
+    @Test
+    fun oneWay() {
+        fun logs(): Pair<MemStore, MemStore> {
+            val pc = MemStore(); val phone = MemStore()
+            pc.add(q("R2DEMO", 1, t0)); phone.add(q("R3DEMO", 2, t0))
+            pc.add(q("R4DEMO", 3, t0)); phone.add(q("R4DEMO", 3, t0 + 5).copy(name = "Ivan"))
+            return pc to phone
+        }
+        logs().let { (pc, phone) ->
+            exchange(pc, phone, hostMay = LanSync.Access(give = false))
+            assertEquals(listOf("R2DEMO", "R3DEMO", "R4DEMO"), pc.rows.map { it.call }.sorted())
+            // The newer twin came under the PC's own UUID: not a second contact.
+            assertEquals("Ivan", pc.rows.single { it.call == "R4DEMO" }.name)
+            assertEquals(listOf("R3DEMO", "R4DEMO"), phone.rows.map { it.call }.sorted())
+        }
+        logs().let { (pc, phone) ->
+            exchange(pc, phone, clientMay = LanSync.Access(give = false))
+            assertEquals(2, pc.rows.size)
+            assertEquals("", pc.rows.single { it.call == "R4DEMO" }.name)
+            assertEquals(3, phone.rows.size)
+        }
+        logs().let { (pc, phone) ->
+            exchange(pc, phone, hostMay = LanSync.Access(take = false), clientMay = LanSync.Access(take = false))
+            assertEquals(2 to 2, pc.rows.size to phone.rows.size)
+        }
+    }
+
+    /** A wiped log must not quietly wipe the other: many deletions wait for the user, whoever calls. */
+    @Test
+    fun manyDeletionsWait() {
+        for (wipedAnswers in listOf(true, false)) for (keep in listOf(true, false)) {
+            val wiped = MemStore(); val full = MemStore()
+            repeat(30) { i -> val x = wiped.add(q("R1DEMO", i, t0)); full.add(x.copy(id = 0)) }
+            wiped.rows.toList().forEach { wiped.remove(it) }
+            fun go() = if (wipedAnswers) exchange(wiped, full).second else exchange(full, wiped).first
+            val r = go()
+            assertEquals(30, r.held.size)
+            assertEquals(30, full.rows.size)
+            if (keep) LanSync.keepHeld(full, r.held) else LanSync.deleteHeld(full, r.held)
+            val again = go()
+            assertEquals(0, again.held.size)
+            assertEquals(if (keep) 30 else 0, full.rows.size)
+            assertEquals(if (keep) 30 else 0, wiped.rows.size)
+        }
     }
 
     /**

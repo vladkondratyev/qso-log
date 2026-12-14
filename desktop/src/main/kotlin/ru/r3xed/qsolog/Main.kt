@@ -573,7 +573,7 @@ fun androidx.compose.ui.window.FrameWindowScope.AppMenuBar(state: AppState, m: M
             if (sheet) {
                 Item(tr("Синхронизировать"), enabled = !state.sheetSyncing, onClick = state::syncSheet)
             }
-            if (full) Item(tr("Обмен по Wi-Fi…"), onClick = { state.showLanSync = true })
+            if (full) Item(tr("Синхронизация по Wi-Fi…"), onClick = { state.showLanSync = true })
             Separator()
             Item(tr("Настройки"), shortcut = menuShortcut(KeyAction.SETTINGS), onClick = { state.openSettings() })
         }
@@ -651,7 +651,7 @@ fun paletteCommands(state: AppState, files: Exports): List<PaletteCommand> {
         PaletteCommand(tr("Экспорт в ЕРМАК / Cabrillo…")) { state.openContestExport(selectedOnly = false) },
         PaletteCommand(tr("Онлайн-журналы: LoTW, eQSL, Club Log, QRZ.com, HAMLOG…"), k(KeyAction.ONLINE_LOGS)) { state.openUpload(selectedOnly = false) },
         PaletteCommand(tr("Подтверждения LoTW"), k(KeyAction.LOTW_SYNC), state::syncLotw),
-        PaletteCommand(tr("Обмен по Wi-Fi…")) { state.showLanSync = true },
+        PaletteCommand(tr("Синхронизация по Wi-Fi…")) { state.showLanSync = true },
         PaletteCommand(tr("Выбрать часть журнала…"), k(KeyAction.SELECT_PART)) { state.showSelect = true },
         PaletteCommand(tr("Печать QSL-наклеек"), "", state::printQslLabels),
         PaletteCommand(tr("Отметить: QSL отправлены"), "", state::markQslSent),

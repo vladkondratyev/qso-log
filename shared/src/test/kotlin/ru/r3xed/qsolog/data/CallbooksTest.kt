@@ -113,6 +113,16 @@ class CallbooksTest {
         assertEquals("qrzru", i.source)
     }
 
+    /** "0, 0" in a callbook is "not filled in", not a station off Africa; the next book's place is taken. */
+    @Test
+    fun zeroCoordinatesAreNoPosition() = runBlocking {
+        val zero = info("R0DEMO", city = "Omsk").copy(lat = 0.0, lon = 0.0)
+        assertNull(lookupAll(listOf(SearchSource.QRZ_RU to { zero }))!!.position)
+        val i = lookupAll(listOf(SearchSource.QRZ_RU to { zero }, SearchSource.QRZ_COM_XML to { info("R0DEMO", locator = "KO85ts") }))!!
+        assertEquals("KO85ts", i.locator)
+        assertNull(i.lat)
+    }
+
     @Test
     fun failedAndUnknownBooks() = runBlocking {
         val broken: suspend () -> QrzInfo? = { throw QrzException(0, "down") }

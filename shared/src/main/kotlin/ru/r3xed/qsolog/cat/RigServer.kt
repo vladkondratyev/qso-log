@@ -153,7 +153,9 @@ class RigServer(
                 OK
             }
             "t", "\\get_ptt" -> {
-                val on = setPtt?.takeIf { now - it.second < HOLD_MS }?.first ?: (s?.tx == true)
+                val on = setPtt?.takeIf { now - it.second < HOLD_MS }?.first
+                    // A radio that does not tell whether it transmits: what the program itself asked for.
+                    ?: s?.tx ?: (setPtt?.first == true)
                 if (on) "1\n" else "0\n"
             }
             "T", "\\set_ptt" -> {
