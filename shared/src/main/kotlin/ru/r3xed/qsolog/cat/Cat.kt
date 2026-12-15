@@ -364,6 +364,23 @@ object CatModes {
         else -> null
     }
 
+    /** How far the radio may be from the program's dial and still be "on" it: split operation moves it by a kHz or two. */
+    private const val SAME_DIAL_HZ = 5_000L
+
+    /**
+     * The radio's mode for the new card, as [toLog] takes it. WSJT-X, JTDX, MSHV or an SDR's own FT8 ([program], while it is
+     * [heard]) name the digital mode themselves: a radio in plain USB (many run FT8 so) does not turn their card into SSB.
+     * But a program only open in the background has no say once the radio has left it: the radio is on another frequency, or
+     * its mode was changed ([radioModeAt]) after the program's last word. Its heartbeats alone prove nothing.
+     */
+    fun forCard(radio: RigState, program: RigState?, heard: Boolean, radioModeAt: Long): String? {
+        val r = radio.radioMode ?: return null
+        val mode = program?.radioMode?.uppercase()?.takeIf { it in DIGITAL && it != "DIGI" } ?: return r
+        val away = radio.freqHz != null && program.freqHz != null && kotlin.math.abs(radio.freqHz - program.freqHz) > SAME_DIAL_HZ
+        if (!heard || away || radioModeAt > program.at) return r
+        return if (toLog(r, mode).let { it == "SSB" || it == mode }) mode else r
+    }
+
     /**
      * The log's mode for [radio], or null for one the log has no name for. Data modes (USB-D, PKTUSB, DATA-U) keep
      * a digital mode the card already has — FT8, FT4, PSK31, a radio cannot tell them apart — and else are FT8.

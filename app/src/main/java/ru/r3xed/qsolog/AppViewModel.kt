@@ -3633,6 +3633,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         // TCI has just answered: the cluster's spots go onto the SDR's panorama.
         if (!wasUp && catRig != null && catConfig.protocol == ru.r3xed.qsolog.cat.CatProtocol.TCI) tciAllSpots()
         catRig?.let { r ->
+            noteCatMode(r)
             rememberBand(r)
             applyRig(r)
         }
@@ -3737,18 +3738,22 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (catWrote != null) catWrote = CatWrote(f.freq, f.band, f.mode, f.rstSent)
     }
 
-    /**
-     * The radio's mode for the card. WSJT-X, JTDX or MSHV, while heard, name the digital mode themselves: a radio in plain
-     * USB (many run FT8 so) does not turn their FT8 card into SSB.
-     */
+    /** The mode CAT last told and when it was last seen to change: see [CatModes.forCard]. */
+    private var catModeSeen: String? = null
+    private var catModeAt = 0L
+
+    private fun noteCatMode(s: RigState) {
+        val m = s.radioMode ?: return
+        if (catModeSeen != null && m != catModeSeen) catModeAt = System.currentTimeMillis()
+        catModeSeen = m
+    }
+
+    /** The radio's mode for the card: its own, or the digital mode of the program working on it ([CatModes.forCard]). */
     private fun radioModeFor(s: RigState): String? {
-        val r = s.radioMode ?: return null
-        if (s !== catRig) return r
-        val d = digiRig ?: return r
-        val heard = (digiStatus as? DigiStatus.Listening)?.heardAt ?: 0
-        val program = d.radioMode?.uppercase()?.takeIf { it in CatModes.DIGITAL && it != "DIGI" && it in MODES }
-        val fresh = System.currentTimeMillis() - maxOf(d.at, heard) < 45_000
-        return if (program != null && fresh && CatModes.toLog(r, program).let { it == "SSB" || it == program }) program else r
+        if (s !== catRig) return s.radioMode
+        val d = digiRig?.takeIf { it.radioMode?.uppercase() in MODES }
+        val heard = maxOf(d?.at ?: 0, (digiStatus as? DigiStatus.Listening)?.heardAt ?: 0)
+        return CatModes.forCard(s, d, System.currentTimeMillis() - heard < 45_000, catModeAt)
     }
 
     /** The open new card takes the radio's frequency, band, mode and S-meter — the fields not changed by hand. */

@@ -30,13 +30,13 @@ The app is free and open source. The interface is in Russian and English.
 
 | System | Version | File |
 |---|---|---|
-| Android 8.0 or newer | 3.6 | [QSO-LOG-3.6.apk](../../releases/tag/android-v3.6) |
+| Android 8.0 or newer | 3.6.1 | [QSO-LOG-3.6.1.apk](../../releases/tag/v3.6.1) |
 | Wear OS watch (Galaxy Watch 4 and newer, Pixel Watch, TicWatch) | 3.6 | [QSO-LOG-3.6-watch.apk](../../releases/tag/watch-v3.6) |
-| macOS 11 or newer, Apple silicon (M1 and newer) | 3.6 | [QSO-LOG-3.6-macos-arm64.dmg](../../releases/tag/pc-v3.6) |
-| macOS 11 or newer, Intel | 3.6 | [QSO-LOG-3.6-macos-x64.dmg](../../releases/tag/pc-v3.6) |
-| Windows 10 and 11, 64-bit | 3.6 | [QSO-LOG-3.6-windows-x64.zip](../../releases/tag/pc-v3.6) |
-| Linux: Ubuntu 22.04+, Debian 12, Mint | 3.6 | [QSO-LOG-3.6-linux-amd64.deb](../../releases/tag/pc-v3.6) |
-| Raspberry Pi 3/4/5 and other ARM, 64-bit Linux | 3.6 | [QSO-LOG-3.6-linux-arm64.deb](../../releases/tag/pc-v3.6) |
+| macOS 11 or newer, Apple silicon (M1 and newer) | 3.6.1 | [QSO-LOG-3.6.1-macos-arm64.dmg](../../releases/tag/desktop-v3.6.1) |
+| macOS 11 or newer, Intel | 3.6.1 | [QSO-LOG-3.6.1-macos-x64.dmg](../../releases/tag/desktop-v3.6.1) |
+| Windows 10 and 11, 64-bit | 3.6.1 | [QSO-LOG-3.6.1-windows-x64.zip](../../releases/tag/desktop-v3.6.1) |
+| Linux: Ubuntu 22.04+, Debian 12, Mint | 3.6.1 | [QSO-LOG-3.6.1-linux-amd64.deb](../../releases/tag/desktop-v3.6.1) |
+| Raspberry Pi 3/4/5 and other ARM, 64-bit Linux | 3.6.1 | [QSO-LOG-3.6.1-linux-arm64.deb](../../releases/tag/desktop-v3.6.1) |
 
 How to install: [Android](#android) · [watch](#wear-os-watch) · [macOS](#macos) · [Windows](#windows) · [Linux](#linux).
 Nothing to install: [QSO-LOG Web](https://qso-log.ru/app/) is a light version in the browser (the log, country and distance, dupes, ADIF and CSV, statistics, CAT in Chrome and Edge); it works offline and installs to the home screen. The log stays in the browser only.
@@ -346,7 +346,8 @@ Settings → "Equipment and programs" → **“Digital modes — WSJT-X, JTDX, M
 - **Frequency and mode from JTDX** (since 2.2.0). Without CAT in QSO-LOG, while JTDX or WSJT-X controls the
   transceiver, the app takes the frequency and mode from their messages on the same UDP port: the card and the log
   show "JTDX 14 074.000 · FT8", and a new card follows it. Only JTDX can tune the transceiver then; to tune it from
-  QSO-LOG too, connect both programs to Hamlib rigctld (see [CAT](#cat--transceiver)).
+  QSO-LOG too, connect both programs to Hamlib rigctld (see [CAT](#cat--transceiver)). With CAT connected the program names the card's mode only while the transceiver is on its
+  frequency: once you leave FT8 for SSB, a new card opens in SSB (since 3.6.1).
 - **The card on a double click** (since 2.7.1). The switch "Open the QSO card when a station is picked": a double click
   on a callsign in WSJT-X or JTDX opens the new QSO card at once — name and QTH, map, distance, "Worked before". Another
   station picked — the callsign in the card changes. When OK is pressed in WSJT-X's "Log QSO" window, the time, reports
@@ -1025,7 +1026,7 @@ it at its next sync.
 In a new network the port stays closed until you say the network is yours. If a device is lost, press «Withdraw access» on
 the one you still have. The same window shows who has connected and who was refused, and has a «How it works» section.
 
-Both devices need version 3.6 from the files of 15.12.2026 or newer: the earlier Wi-Fi exchange (3.3–3.5 and the first 3.6 files) does
+Both devices need version 3.6.1 or newer: the earlier Wi-Fi exchange (3.3–3.5 and the first 3.6 files) does
 not connect to the new sync.
 
 ## Sync through a Google Sheet
@@ -1124,8 +1125,9 @@ the device model — no log, callsign or passwords; you send it yourself (a GitH
 
 All `*DEMO` callsigns in the screenshots are made up.
 
-**Custom theme (since 2.9.3).** "Interface → Theme → Custom": a light or dark base, five main colours and ten more under
-"More"; separately, a **contrast outline of the active input field** in any theme. **«Maximum contrast»** (next to the
+**Custom theme (since 2.9.3).** "Interface → Theme → Custom": a light or dark base, five main colours and eleven more under
+"More". Since 3.6.1 it also has the **S-meter colours**: the signal up to S9, over S9 and the pointer, and on a computer the face,
+figures and needle of the analog meter; the sample above them changes at once. Separately, a **contrast outline of the active input field** in any theme. **«Maximum contrast»** (next to the
 theme choice, on the phone and the computer): pure black on white or white on black, no grey captions, clear borders.
 
 The callsign in the card is always typed in Latin letters: letters of the Russian layout become the Latin ones on the
@@ -1184,7 +1186,7 @@ Install a new version over the old one; the log and settings are kept.
 
 ### Android
 
-Download `QSO-LOG-3.6.apk` from the [release page](../../releases/tag/android-v3.6) and open it on the phone; allow
+Download `QSO-LOG-3.6.1.apk` from the [release page](../../releases/tag/v3.6.1) and open it on the phone; allow
 installing from this source if Android asks.
 
 ### Wear OS watch
@@ -1212,13 +1214,13 @@ them the watch keeps the time, the conditions and the timer.
 
 ### macOS
 
-Download `QSO-LOG-3.6-macos-arm64.dmg` (Apple silicon) or `-macos-x64.dmg` (Intel) from the
-[release page](../../releases/tag/pc-v3.6), open it and drag QSO-LOG to Applications. The app is not signed by
+Download `QSO-LOG-3.6.1-macos-arm64.dmg` (Apple silicon) or `-macos-x64.dmg` (Intel) from the
+[release page](../../releases/tag/desktop-v3.6.1), open it and drag QSO-LOG to Applications. The app is not signed by
 Apple: on the first start go to System Settings → Privacy & Security and click "Open Anyway".
 
 ### Windows
 
-Download `QSO-LOG-3.6-windows-x64.zip` from the [release page](../../releases/tag/pc-v3.6), unpack the
+Download `QSO-LOG-3.6.1-windows-x64.zip` from the [release page](../../releases/tag/desktop-v3.6.1), unpack the
 whole archive and run `QSO-LOG.exe` (Java is included). If SmartScreen warns, click "More info" → "Run anyway".
 
 **Windows 7** is not officially supported. A user reports that the program starts and works on 64-bit Windows 7, but it
@@ -1226,14 +1228,14 @@ has not been tested there, so problems are possible.
 
 ### Linux
 
-Download `QSO-LOG-3.6-linux-amd64.deb` from the [release page](../../releases/tag/pc-v3.6) and install it:
+Download `QSO-LOG-3.6.1-linux-amd64.deb` from the [release page](../../releases/tag/desktop-v3.6.1) and install it:
 
 ```bash
-sudo apt install ./QSO-LOG-3.6-linux-amd64.deb
+sudo apt install ./QSO-LOG-3.6.1-linux-amd64.deb
 ```
 
 **Raspberry Pi** (since 3.4): a Pi 3, 4 or 5 with 64-bit Raspberry Pi OS (or another 64-bit ARM Linux). Download
-`QSO-LOG-3.6-linux-arm64.deb` and install it the same way: `sudo apt install ./QSO-LOG-3.6-linux-arm64.deb`.
+`QSO-LOG-3.6.1-linux-arm64.deb` and install it the same way: `sudo apt install ./QSO-LOG-3.6.1-linux-arm64.deb`.
 There is no 32-bit package: Compose's graphics library exists for 64-bit only.
 
 ### Terminal mode

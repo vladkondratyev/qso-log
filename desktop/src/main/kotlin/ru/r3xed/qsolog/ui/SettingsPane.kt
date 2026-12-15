@@ -329,7 +329,7 @@ fun SettingsPane(
                             }
                         }
                         Note(tr("«Как в системе» переключается вместе с тёмной темой системы (в macOS и Windows; в Linux — светлая)."))
-                        if (vm.themeMode == ThemeMode.CUSTOM) CustomThemeEditor(vm.customTheme, vm::changeCustomTheme)
+                        if (vm.themeMode == ThemeMode.CUSTOM) CustomThemeEditor(vm.customTheme, vm::changeCustomTheme, analog = { AnalogSMeter(METER_SAMPLE) })
                         ContrastSwitch(vm.highContrast, vm::changeHighContrast)
                         if (!vm.highContrast) FocusRingSwitch(vm.focusRing, vm::changeFocusRing)
                         SwitchRow(tr("Журнал таблицей"), vm.tableMode) { vm.toggleTableMode() }

@@ -20,8 +20,15 @@ data class CustomTheme(val dark: Boolean = false, val colors: Map<Role, Long> = 
             Role.HIGHLIGHT -> Role.HIGHLIGHT_TEXT
             else -> null
         }
-        return copy(colors = colors + (r to c) + listOfNotNull(ink?.let { it to readableOn(c) }))
+        // The meter's needle is drawn in the text's colour until it gets one of its own.
+        val needle = if (r == Role.TEXT && get(Role.METER_NEEDLE) == get(Role.TEXT)) Role.METER_NEEDLE else null
+        return copy(colors = colors + (r to c) + listOfNotNull(ink?.let { it to readableOn(c) }, needle?.let { it to c }))
     }
+
+    /** The meter's colours ([METER], [ANALOG]) back to the app's own. */
+    fun resetMeter(): CustomTheme = copy(
+        colors = colors + (METER + ANALOG).associateWith { (if (dark) DARK else LIGHT).getValue(it) } + (Role.METER_NEEDLE to get(Role.TEXT)),
+    )
 
     /** "background=FFFFFFFF;text=FF14202B;…" with "dark" first. */
     fun encode(): String = (listOf("dark=$dark") + Role.entries.map { "${it.key}=%08X".format(get(it)) }).joinToString(";")
@@ -43,10 +50,22 @@ data class CustomTheme(val dark: Boolean = false, val colors: Map<Role, Long> = 
         ERROR("error", "Ошибка, повтор"), // no-tr
         FOCUS("focus", "Контрастная обводка поля ввода"), // no-tr
         HAMLOG("hamlog", "Точка «выгружено в HAMLOG»"), // no-tr
+        METER_LOW("meterLow", "Сигнал до S9"), // no-tr
+        METER_HIGH("meterHigh", "Сигнал выше S9"), // no-tr
+        METER_NEEDLE("meterNeedle", "Указатель на шкале"), // no-tr
+        METER_FACE("meterFace", "Стрелочный: фон шкалы"), // no-tr
+        METER_INK("meterInk", "Стрелочный: цифры и стрелка"), // no-tr
     }
 
     companion object {
         val BASIC = listOf(Role.BACKGROUND, Role.TEXT, Role.ACCENT, Role.GROUP, Role.LINE)
+
+        /** The S-meter's own colours; [ANALOG] — of the meter with a needle (computer only). */
+        val METER = listOf(Role.METER_LOW, Role.METER_HIGH, Role.METER_NEEDLE)
+        val ANALOG = listOf(Role.METER_FACE, Role.METER_INK)
+        private val METER_COLORS: Map<Role, Long> = mapOf(
+            Role.METER_LOW to 0xFF2E9E57, Role.METER_HIGH to 0xFFD9473A, Role.METER_FACE to 0xFFF7EED2, Role.METER_INK to 0xFF2B2620,
+        )
 
         /** The app's light theme. */
         val LIGHT: Map<Role, Long> = mapOf(
@@ -54,8 +73,8 @@ data class CustomTheme(val dark: Boolean = false, val colors: Map<Role, Long> = 
             Role.LINE to 0xFFDCE2E9, Role.MUTED to 0xFF4A5A6D, Role.FIELD to 0xFFF1F4F7, Role.ON_ACCENT to 0xFFFFFFFF,
             Role.GROUP_TEXT to 0xFF06324D, Role.HIGHLIGHT to 0xFFFFF1C9, Role.HIGHLIGHT_LINE to 0xFFE0A800,
             Role.HIGHLIGHT_TEXT to 0xFF4A3700, Role.OK to 0xFF1E7B45, Role.ERROR to 0xFFB3261E, Role.FOCUS to 0xFFFF6D00,
-            Role.HAMLOG to 0xFF7B4FB0,
-        )
+            Role.HAMLOG to 0xFF7B4FB0, Role.METER_NEEDLE to 0xFF14202B,
+        ) + METER_COLORS
 
         /** The app's dark theme. */
         val DARK: Map<Role, Long> = mapOf(
@@ -63,8 +82,8 @@ data class CustomTheme(val dark: Boolean = false, val colors: Map<Role, Long> = 
             Role.LINE to 0xFF26323D, Role.MUTED to 0xFFA6B5C4, Role.FIELD to 0xFF1C2630, Role.ON_ACCENT to 0xFF06121B,
             Role.GROUP_TEXT to 0xFFD3E8F5, Role.HIGHLIGHT to 0xFF3A2F0B, Role.HIGHLIGHT_LINE to 0xFFE0A800,
             Role.HIGHLIGHT_TEXT to 0xFFFFE08A, Role.OK to 0xFF6BD49A, Role.ERROR to 0xFFFF8A80, Role.FOCUS to 0xFFFFC400,
-            Role.HAMLOG to 0xFFC39BEF,
-        )
+            Role.HAMLOG to 0xFFC39BEF, Role.METER_NEEDLE to 0xFFE8EEF4,
+        ) + METER_COLORS
 
         fun base(dark: Boolean) = CustomTheme(dark, if (dark) DARK else LIGHT)
 
@@ -73,7 +92,8 @@ data class CustomTheme(val dark: Boolean = false, val colors: Map<Role, Long> = 
             val m = s.split(';').mapNotNull { p -> p.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()
             val dark = m["dark"] == "true"
             val colors = Role.entries.associateWith { r -> m[r.key]?.toLongOrNull(16) ?: (if (dark) DARK else LIGHT).getValue(r) }
-            return CustomTheme(dark, colors)
+            // A theme saved before 3.6.1 has no meter colours: the needle was the text's colour.
+            return CustomTheme(dark, if (Role.METER_NEEDLE.key in m) colors else colors + (Role.METER_NEEDLE to colors.getValue(Role.TEXT)))
         }
 
         /** "#0A5C8A", "0a5c8a", "FF0A5C8A" → ARGB; null when it is not a colour. */

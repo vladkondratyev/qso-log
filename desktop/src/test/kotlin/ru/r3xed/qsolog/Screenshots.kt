@@ -348,7 +348,7 @@ private fun fakeWsjtxLogged(port: Int, call: String, grid: String, hz: Long, mod
 @Volatile internal var rigFreq: Long? = null
 /** The S-meter in dB over S9 (rigctld's STRENGTH); null — the usual S8. */
 @Volatile internal var rigStrength: Int? = null
-@Volatile private var rigMode: String? = null
+@Volatile internal var rigMode: String? = null
 /** The made-up transceiver transmits: the panel shows power, SWR and ALC. */
 @Volatile private var rigTx = false
 

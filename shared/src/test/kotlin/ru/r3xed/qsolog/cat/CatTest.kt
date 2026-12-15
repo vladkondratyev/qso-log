@@ -84,6 +84,24 @@ class CatTest {
         assertEquals("SSB", CatModes.toLog("USB", "FT8"))
     }
 
+    /** FT8 in an outside program, then SSB: the card follows the radio, not the program left open (forum, 15.12.2026). */
+    @Test
+    fun theCardLeavesFt8WithTheRadio() {
+        val ft8 = RigState(freqHz = 14_074_000, radioMode = "FT8", at = 1000)
+        fun mode(radio: String, hz: Long?, heard: Boolean = true, changedAt: Long = 0) = CatModes.forCard(RigState(hz, radio), ft8, heard, changedAt)
+        // At work in FT8, the radio in plain USB or in data; split moves the dial a little.
+        assertEquals("FT8", mode("USB", 14_074_000))
+        assertEquals("FT8", mode("DATA-U", 14_074_000))
+        assertEquals("FT8", mode("USB", 14_075_500))
+        assertEquals("FT8", mode("USB", null))
+        // The radio has gone to the phone part, or its mode was changed after the program's last word.
+        assertEquals("USB", mode("USB", 14_200_000))
+        assertEquals("USB", mode("USB", 14_074_000, changedAt = 2000))
+        assertEquals("CW", mode("CW", 14_074_000))
+        assertEquals("USB", mode("USB", 14_074_000, heard = false))
+        assertEquals("USB", CatModes.forCard(RigState(14_074_000, "USB"), null, true, 0))
+    }
+
     @Test
     fun icomAddressIsFoundWhenTheSetOneIsWrong() {
         // Set to the IC-705's A4, the radio is an IC-7300 at 94.

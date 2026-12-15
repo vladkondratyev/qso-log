@@ -17,4 +17,20 @@ class CustomThemeTest {
         assertEquals(0xFF14202B, CustomTheme.base(false).with(CustomTheme.Role.ACCENT, 0xFFFFE0B2)[CustomTheme.Role.ON_ACCENT])
         assertEquals(0xFFFFFFFF, CustomTheme.base(false).with(CustomTheme.Role.ACCENT, 0xFF1A237E)[CustomTheme.Role.ON_ACCENT])
     }
+
+    @Test
+    fun meterColours() {
+        val r = CustomTheme.Role.METER_LOW
+        val t = CustomTheme.base(false).with(r, 0xFF1E88E5)
+        assertEquals(0xFF1E88E5, CustomTheme.decode(t.encode())[r])
+        assertEquals(CustomTheme.base(false), t.resetMeter())
+        // The needle goes with the text until it has a colour of its own.
+        val n = CustomTheme.Role.METER_NEEDLE
+        val text = CustomTheme.base(false).with(CustomTheme.Role.TEXT, 0xFF880E4F)
+        assertEquals(0xFF880E4F, text[n])
+        assertEquals(0xFFFF6D00, text.with(n, 0xFFFF6D00).with(CustomTheme.Role.TEXT, 0xFF000000)[n])
+        // A theme of 3.6 and older: no meter colours, the needle was the text's.
+        val old = text.encode().split(';').filter { !it.startsWith("meter") }.joinToString(";")
+        assertEquals(text, CustomTheme.decode(old))
+    }
 }

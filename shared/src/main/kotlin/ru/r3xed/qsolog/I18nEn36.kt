@@ -229,4 +229,18 @@ internal val EN_3_6: Map<String, String> = mapOf(
     "Сохранить ADIF для RDA" to "Save ADIF for RDA",
     "Район × диапазон × вид" to "District × band × mode",
     "C — телеграф, P — голос, D — цифра; зелёным — подтверждено" to "C — telegraph, P — voice, D — digital; confirmed in green",
+    // 3.6.1
+    "Сигнал до S9" to "Signal up to S9",
+    "Сигнал выше S9" to "Signal over S9",
+    "Указатель на шкале" to "Pointer on the scale",
+    "Стрелочный: фон шкалы" to "Analog meter: face",
+    "Стрелочный: цифры и стрелка" to "Analog meter: figures and needle",
+    "Первые два цвета — и у мощности, КСВ и ALC на передаче." to "The first two colours are also those of power, SWR and ALC on transmit.",
+    "Вернуть обычные цвета S-метра" to "Back to the usual S-meter colours",
+    "Цвета S-метра: Настройки → Интерфейс → «Своя тема» → «S-метр». Свой цвет у сигнала до S9, выше S9 и у указателя; образец меняется сразу." to
+        "S-meter colours: Settings → Interface → theme “Custom” → “S-meter”. Your own colour for the signal up to S9, over S9 and for the pointer; the sample changes at once.",
+    "Цвета S-метра: Настройки → Интерфейс → «Своя тема» → «S-метр». Свой цвет у сигнала до S9, выше S9 и у указателя, а у стрелочного прибора — ещё фон шкалы, цифры и стрелка; образец меняется сразу." to
+        "S-meter colours: Settings → Interface → theme “Custom” → “S-meter”. Your own colour for the signal up to S9, over S9 and for the pointer, and for the analog meter's face, figures and needle; the sample changes at once.",
+    "Вид связи в новой карточке: после FT8 в WSJT-X, JTDX или SDR-программе карточка больше не остаётся в FT8, когда трансивер уже переведён на SSB." to
+        "Mode in a new card: after FT8 in WSJT-X, JTDX or an SDR program the card no longer stays in FT8 once the radio has been switched to SSB.",
 )

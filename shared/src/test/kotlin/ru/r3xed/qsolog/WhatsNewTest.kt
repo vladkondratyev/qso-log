@@ -26,14 +26,14 @@ class WhatsNewTest {
 
     @Test
     fun computerAndPhonePoints() {
-        // 3.6: FT8, the watch and the widget are the phone's; the blank of the table mode is the computer's.
+        // 3.6.1 first, then all of 3.6: FT8, the watch and the widget are the phone's; the blank of the table mode is the computer's.
         I18n.chosen = Lang.RU
         try {
-            assertTrue(WhatsNew.items(desktop = false).first().startsWith("FT8 и FT4"))
-            assertTrue(WhatsNew.items(desktop = true).first().startsWith("Удалённая станция"))
+            assertTrue(WhatsNew.items(desktop = false).any { it.startsWith("FT8 и FT4") })
+            assertTrue(WhatsNew.items(desktop = true).any { it.startsWith("Удалённая станция") })
             assertTrue(WhatsNew.items(desktop = true).any { "бланк" in it })
-            assertTrue(WhatsNew.items(desktop = true).none { "Wear OS" in it || "Виджет" in it || "FT8" in it })
-            assertTrue(listOf(true, false).all { d -> WhatsNew.items(d).any { "RDA" in it } })
+            assertTrue(WhatsNew.items(desktop = true).none { "Wear OS" in it || "Виджет" in it || "FT8 / FT4" in it })
+            assertTrue(listOf(true, false).all { d -> WhatsNew.items(d).any { "RDA" in it } && "S-метр" in WhatsNew.items(d).first() })
         } finally {
             I18n.chosen = Lang.SYSTEM
         }

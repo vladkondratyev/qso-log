@@ -48,8 +48,6 @@ import ru.r3xed.qsolog.tr
 
 // The same file is in the phone and the computer app: the meters and the band scale of the transceiver panel.
 
-private val METER_OK = Color(0xFF2E9E57)
-private val METER_HOT = Color(0xFFD9473A)
 private val NEEDLE = Color(0xFFD9473A)
 
 /** The colour of a part of a band on the scale. */
@@ -114,7 +112,7 @@ fun SMeterSlider(s: RigState, modifier: Modifier = Modifier) {
     val target = (if (tx) (s.powerPct ?: 0) / 100f else RigMeterScale.sPosition(s.sDb ?: 0)).coerceIn(0f, 1f)
     val needle = remember { Animatable(target) }
     LaunchedEffect(target) { needle.animateTo(target, tween(if (target > needle.value) 80 else 600, easing = LinearEasing)) }
-    val ink = MaterialTheme.colorScheme.onBackground
+    val ink = x.meterNeedle ?: MaterialTheme.colorScheme.onBackground
     val labels = if (tx) listOf(0f to "0", 0.25f to "25", 0.5f to "50", 0.75f to "75", 1f to "100%")
     else RigMeterScale.S_LABELS.map { (v, l) -> RigMeterScale.sPosition(v) to l }
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
@@ -126,10 +124,10 @@ fun SMeterSlider(s: RigState, modifier: Modifier = Modifier) {
                 val h = size.height * 0.56f
                 val hot = size.width * (if (tx) 1f else RigMeterScale.sPosition(54))
                 val at = size.width * needle.value
-                drawRect(METER_OK.copy(alpha = 0.28f), Offset(0f, top), Size(hot, h))
-                if (hot < size.width) drawRect(METER_HOT.copy(alpha = 0.28f), Offset(hot, top), Size(size.width - hot, h))
-                drawRect(METER_OK, Offset(0f, top), Size(minOf(at, hot), h))
-                if (at > hot) drawRect(METER_HOT, Offset(hot, top), Size(at - hot, h))
+                drawRect(x.meterLow.copy(alpha = 0.28f), Offset(0f, top), Size(hot, h))
+                if (hot < size.width) drawRect(x.meterHigh.copy(alpha = 0.28f), Offset(hot, top), Size(size.width - hot, h))
+                drawRect(x.meterLow, Offset(0f, top), Size(minOf(at, hot), h))
+                if (at > hot) drawRect(x.meterHigh, Offset(hot, top), Size(at - hot, h))
                 labels.forEach { (p, _) -> drawRect(x.muted, Offset((size.width * p - 0.5f).coerceIn(0f, size.width - 1f), 0f), Size(1f, top)) }
                 val w = 3.dp.toPx()
                 drawRoundRect(ink, Offset((at - w / 2).coerceIn(0f, size.width - w), 0f), Size(w, size.height), CornerRadius(w / 2))
@@ -138,7 +136,7 @@ fun SMeterSlider(s: RigState, modifier: Modifier = Modifier) {
     }
 }
 
-/** One meter: its name, a bar green up to [warnFrom] and red past it, the scale's labels, the reading in figures. */
+/** One meter: its name, a bar green up to [warnFrom] and red past it (or the colours of the user's theme), the scale's labels, the reading in figures. */
 @Composable
 private fun MeterBar(name: String, fraction: Float, value: String, warnFrom: Float, labels: List<Pair<Float, String>>) {
     val x = LocalExtra.current
@@ -151,8 +149,8 @@ private fun MeterBar(name: String, fraction: Float, value: String, warnFrom: Flo
                 drawRoundRect(x.line, size = size, cornerRadius = r)
                 val warnX = size.width * warnFrom.coerceAtMost(1f)
                 val fillX = size.width * f
-                drawRoundRect(METER_OK, size = Size(minOf(fillX, warnX), size.height), cornerRadius = r)
-                if (fillX > warnX) drawRect(METER_HOT, topLeft = Offset(warnX, 0f), size = Size(fillX - warnX, size.height))
+                drawRoundRect(x.meterLow, size = Size(minOf(fillX, warnX), size.height), cornerRadius = r)
+                if (fillX > warnX) drawRect(x.meterHigh, topLeft = Offset(warnX, 0f), size = Size(fillX - warnX, size.height))
                 labels.forEach { (p, _) -> drawRect(x.muted, topLeft = Offset(size.width * p - 0.5f, 0f), size = Size(1f, size.height * 0.35f)) }
             }
             ScaleLabels(labels)

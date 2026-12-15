@@ -46,10 +46,11 @@ import ru.r3xed.qsolog.tr
 
 /**
  * "Своя" theme: the light or dark base, the five main colours (background, text, accent, groups, outlines) and the
- * rest under "Дополнительно". A tap on a colour opens [ColorPickerDialog].
+ * rest under "Дополнительно"; the S-meter's colours with the meter itself as the sample. A tap on a colour opens
+ * [ColorPickerDialog]. [analog] — the meter with a needle, where the app has one: its colours are offered too.
  */
 @Composable
-fun CustomThemeEditor(theme: CustomTheme, onChange: (CustomTheme) -> Unit) {
+fun CustomThemeEditor(theme: CustomTheme, onChange: (CustomTheme) -> Unit, analog: (@Composable () -> Unit)? = null) {
     var more by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf<CustomTheme.Role?>(null) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -69,13 +70,24 @@ fun CustomThemeEditor(theme: CustomTheme, onChange: (CustomTheme) -> Unit) {
         }
         Text(tr("Другая основа сбрасывает цвета к этой теме."), style = MaterialTheme.typography.bodySmall, color = LocalExtra.current.muted)
         CustomTheme.BASIC.forEach { r -> ColorLine(r, theme[r]) { picking = r } }
-        TextButton(onClick = { more = !more }) { Text(if (more) tr("Скрыть дополнительные цвета") else tr("Дополнительно: ещё %s цветов", CustomTheme.Role.entries.size - CustomTheme.BASIC.size)) }
-        if (more) CustomTheme.Role.entries.filter { it !in CustomTheme.BASIC }.forEach { r -> ColorLine(r, theme[r]) { picking = r } }
+        val meter = CustomTheme.METER + (if (analog != null) CustomTheme.ANALOG else emptyList())
+        Text(tr("S-метр"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 6.dp))
+        SMeterSlider(METER_SAMPLE, Modifier.fillMaxWidth().padding(vertical = 4.dp))
+        analog?.invoke()
+        meter.forEach { r -> ColorLine(r, theme[r]) { picking = r } }
+        Text(tr("Первые два цвета — и у мощности, КСВ и ALC на передаче."), style = MaterialTheme.typography.bodySmall, color = LocalExtra.current.muted)
+        if (theme != theme.resetMeter()) TextButton(onClick = { onChange(theme.resetMeter()) }) { Text(tr("Вернуть обычные цвета S-метра")) }
+        val rest = CustomTheme.Role.entries - (CustomTheme.BASIC + CustomTheme.METER + CustomTheme.ANALOG).toSet()
+        TextButton(onClick = { more = !more }) { Text(if (more) tr("Скрыть дополнительные цвета") else tr("Дополнительно: ещё %s цветов", rest.size)) }
+        if (more) rest.forEach { r -> ColorLine(r, theme[r]) { picking = r } }
     }
     picking?.let { r ->
         ColorPickerDialog(tr(r.ru), theme[r], onPick = { onChange(theme.with(r, it)); picking = null }, onDismiss = { picking = null })
     }
 }
+
+/** S9+20: both colours of the scale are seen. */
+internal val METER_SAMPLE = ru.r3xed.qsolog.cat.RigState(sDb = 74)
 
 @Composable
 private fun ColorLine(r: CustomTheme.Role, argb: Long, onClick: () -> Unit) {

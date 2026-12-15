@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
@@ -30,10 +31,6 @@ import ru.r3xed.qsolog.cat.RigState
 import kotlin.math.cos
 import kotlin.math.sin
 
-private val FACE_TOP = Color(0xFFF7EED2)
-private val FACE_BOTTOM = Color(0xFFE6D6A6)
-private val INK = Color(0xFF2B2620)
-private val RED = Color(0xFFC62828)
 private val BEZEL = Color(0xFF2A2724)
 
 /**
@@ -43,6 +40,12 @@ private val BEZEL = Color(0xFF2A2724)
  */
 @Composable
 fun AnalogSMeter(s: RigState, modifier: Modifier = Modifier) {
+    // The colours of the user's theme; the app's own face is cream, a little darker below, its red deeper than the bars'.
+    val x = LocalExtra.current
+    val face = x.meterFace
+    val faceBottom = if (face == Color(0xFFF7EED2)) Color(0xFFE6D6A6) else lerp(face, Color.Black, 0.1f)
+    val ink = x.meterInk
+    val red = if (x.meterHigh == Color(0xFFD9473A)) Color(0xFFC62828) else x.meterHigh
     val tx = s.tx == true
     val target = if (tx) ((s.powerPct ?: 0) / 100f) else s.sDb?.let { RigMeterScale.sPosition(it) } ?: 0f
     val needle = remember { Animatable(0f) }
@@ -61,7 +64,7 @@ fun AnalogSMeter(s: RigState, modifier: Modifier = Modifier) {
         val pad = 6.dp.toPx()
         val faceH = h - 30.dp.toPx()
         drawRoundRect(
-            Brush.verticalGradient(listOf(FACE_TOP, FACE_BOTTOM), startY = pad, endY = faceH),
+            Brush.verticalGradient(listOf(face, faceBottom), startY = pad, endY = faceH),
             topLeft = Offset(pad, pad), size = androidx.compose.ui.geometry.Size(w - 2 * pad, faceH - pad),
             cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx()),
         )
@@ -80,29 +83,29 @@ fun AnalogSMeter(s: RigState, modifier: Modifier = Modifier) {
         fun at(p: Float, radius: Float) = Offset(pivot.x + (radius * cos(angle(p))).toFloat(), pivot.y + (radius * sin(angle(p))).toFloat())
         val s9 = RigMeterScale.sPosition(54)
         // The S arc: black to S9, red past it; the power arc inside.
-        arc(pivot, r, angle(0f), angle(s9), INK, 2.dp.toPx())
-        arc(pivot, r, angle(s9), angle(1f), RED, 5.dp.toPx())
+        arc(pivot, r, angle(0f), angle(s9), ink, 2.dp.toPx())
+        arc(pivot, r, angle(s9), angle(1f), red, 5.dp.toPx())
         val inner = r - innerGap
-        arc(pivot, inner, angle(0f), angle(1f), INK.copy(alpha = 0.6f), 1.5f.dp.toPx())
-        val big = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = INK)
+        arc(pivot, inner, angle(0f), angle(1f), ink.copy(alpha = 0.6f), 1.5f.dp.toPx())
+        val big = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.Bold, color = ink)
         // S1…S9 every S-unit (6 dB), labels on the odd ones; +10…+60 every 10 dB.
         for (u in 1..9) {
             val p = RigMeterScale.sPosition(u * 6)
             val long = u % 2 == 1
-            drawLine(INK, at(p, r), at(p, r + (if (long) 9 else 5).dp.toPx()), 2.dp.toPx())
+            drawLine(ink, at(p, r), at(p, r + (if (long) 9 else 5).dp.toPx()), 2.dp.toPx())
             if (long) label(measurer, u.toString(), at(p, r + 18.dp.toPx()), big)
         }
         for (db in listOf(10, 20, 30, 40, 50, 60)) {
             val p = RigMeterScale.sPosition(54 + db)
             val long = db % 20 == 0
-            drawLine(RED, at(p, r), at(p, r + (if (long) 9 else 5).dp.toPx()), 2.dp.toPx())
-            if (long) label(measurer, "+$db", at(p, r + 18.dp.toPx()), big.copy(color = RED))
+            drawLine(red, at(p, r), at(p, r + (if (long) 9 else 5).dp.toPx()), 2.dp.toPx())
+            if (long) label(measurer, "+$db", at(p, r + 18.dp.toPx()), big.copy(color = red))
         }
         label(measurer, "S", at(-0.06f, r + 4.dp.toPx()), big.copy(fontSize = 15.sp))
-        val small = TextStyle(fontSize = 10.sp, color = INK.copy(alpha = 0.75f))
+        val small = TextStyle(fontSize = 10.sp, color = ink.copy(alpha = 0.75f))
         for (pct in listOf(0, 25, 50, 75, 100)) {
             val p = pct / 100f
-            drawLine(INK.copy(alpha = 0.6f), at(p, inner), at(p, inner - 5.dp.toPx()), 1.5f.dp.toPx())
+            drawLine(ink.copy(alpha = 0.6f), at(p, inner), at(p, inner - 5.dp.toPx()), 1.5f.dp.toPx())
             label(measurer, pct.toString(), at(p, inner - 13.dp.toPx()), small)
         }
         label(measurer, "PWR %", at(0.5f, inner - 32.dp.toPx()), small)
@@ -111,7 +114,7 @@ fun AnalogSMeter(s: RigState, modifier: Modifier = Modifier) {
         val tip = at(v, r + 6.dp.toPx())
         val base = at(v, r * 0.18f)
         drawLine(Color.Black.copy(alpha = 0.18f), base + Offset(3f, 3f), tip + Offset(3f, 3f), 2.5f.dp.toPx(), StrokeCap.Round)
-        drawLine(if (tx) RED else INK, base, tip, 2.dp.toPx(), StrokeCap.Round)
+        drawLine(if (tx) red else ink, base, tip, 2.dp.toPx(), StrokeCap.Round)
         // The bezel's lower strip covers the pivot and carries the reading.
         drawRect(BEZEL, topLeft = Offset(0f, faceH), size = androidx.compose.ui.geometry.Size(w, h - faceH))
         val text = measurer.measure(reading, TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color(0xFFF2E3B3), fontFamily = Mono))

@@ -38,6 +38,9 @@ data class Extra(
     val muted: Color, val field: Color, val line: Color,
     /** The stripe at the left of a log row uploaded to HAMLOG.online. */
     val hamlog: Color = Color(0xFF7B4FB0),
+    /** The meters: up to S9, past it, the needle on the scale (null — the text's colour); the analog meter's face and ink. */
+    val meterLow: Color = Color(0xFF2E9E57), val meterHigh: Color = Color(0xFFD9473A), val meterNeedle: Color? = null,
+    val meterFace: Color = Color(0xFFF7EED2), val meterInk: Color = Color(0xFF2B2620),
 )
 
 val LocalExtra = staticCompositionLocalOf {
@@ -152,6 +155,8 @@ private fun customScheme(t: ru.r3xed.qsolog.data.CustomTheme): Pair<androidx.com
         ok = ok, okBg = ok.copy(alpha = 0.16f).compositeOver(bg),
         muted = muted, field = field, line = line,
         hamlog = c(ThemeRole.HAMLOG),
+        meterLow = c(ThemeRole.METER_LOW), meterHigh = c(ThemeRole.METER_HIGH), meterNeedle = c(ThemeRole.METER_NEEDLE),
+        meterFace = c(ThemeRole.METER_FACE), meterInk = c(ThemeRole.METER_INK),
     )
     return scheme to extra
 }
