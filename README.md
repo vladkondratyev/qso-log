@@ -35,7 +35,8 @@ QSO-LOG — аппаратный журнал радиолюбителя. Раб
 | macOS 11 и новее, процессор Intel | 3.6.1 | [QSO-LOG-3.6.1-macos-x64.dmg](../../releases/tag/desktop-v3.6.1) |
 | Windows 10 и 11, 64 бит | 3.6.1 | [QSO-LOG-3.6.1-windows-x64.zip](../../releases/tag/desktop-v3.6.1) |
 | Linux: Ubuntu 22.04+, Debian 12, Mint | 3.6.1 | [QSO-LOG-3.6.1-linux-amd64.deb](../../releases/tag/desktop-v3.6.1) |
-| Raspberry Pi 3/4/5 и другие ARM, 64-битный Linux | 3.6.1 | [QSO-LOG-3.6.1-linux-arm64.deb](../../releases/tag/desktop-v3.6.1) |
+| Linux: ALT Linux, Fedora, openSUSE | 3.6.1 | [QSO-LOG-3.6.1-linux-amd64.rpm](../../releases/tag/desktop-v3.6.1) |
+| Raspberry Pi 3/4/5 и другие ARM, 64-битный Linux | 3.6.1 | [QSO-LOG-3.6.1-linux-arm64.deb](../../releases/tag/desktop-v3.6.1), [QSO-LOG-3.6.1-linux-arm64.rpm](../../releases/tag/desktop-v3.6.1) |
 
 Как установить: [Android](#android) · [часы](#часы-wear-os) · [macOS](#macos) · [Windows](#windows) · [Linux](#linux).
 Без установки: [QSO-LOG Web](https://qso-log.ru/app/) — облегчённая версия в браузере (журнал, страна и расстояние, повторы, ADIF и CSV, статистика, CAT в Chrome и Edge); работает без интернета и ставится на главный экран. Журнал хранится только в браузере.
@@ -1546,6 +1547,8 @@ adb install -r QSO-LOG-3.6-watch.apk
 
 ### Linux
 
+**Ubuntu, Debian, Mint — пакет DEB**
+
 1. Скачайте `QSO-LOG-3.6.1-linux-amd64.deb` со [страницы релиза](../../releases/tag/desktop-v3.6.1).
 2. Установите двойным щелчком или из терминала:
    ```bash
@@ -1555,8 +1558,26 @@ adb install -r QSO-LOG-3.6-watch.apk
 
 Удалить: `sudo apt remove qso-log`. Журнал в домашней папке при этом останется.
 
+**ALT Linux, Fedora, openSUSE — пакет RPM**
+
+Скачайте `QSO-LOG-3.6.1-linux-amd64.rpm` с той же страницы и установите из терминала в папке с файлом:
+
+```bash
+su -                                                        # ALT Linux: права администратора
+apt-get update
+apt-get install /полный/путь/QSO-LOG-3.6.1-linux-amd64.rpm
+
+sudo dnf install ./QSO-LOG-3.6.1-linux-amd64.rpm            # Fedora
+sudo zypper install --allow-unsigned-rpm ./QSO-LOG-3.6.1-linux-amd64.rpm   # openSUSE
+```
+
+Удалить: в ALT Linux — `apt-get remove qso-log` от администратора, в Fedora — `sudo dnf remove qso-log`, в openSUSE — `sudo zypper remove qso-log`. Журнал останется.
+
+Кнопка «Обновить» в программе скачивает пакет того же вида, из которого она установлена: DEB или RPM.
+
 **Raspberry Pi** (с 3.4): Pi 3, 4 или 5 с 64-битной Raspberry Pi OS (или другой 64-битный Linux на ARM). Скачайте
 `QSO-LOG-3.6.1-linux-arm64.deb` и установите так же: `sudo apt install ./QSO-LOG-3.6.1-linux-arm64.deb`.
+Для ALT Linux и Fedora на ARM есть `QSO-LOG-3.6.1-linux-arm64.rpm`.
 Для 32-битной системы пакета нет: графическая библиотека Compose бывает только 64-битной.
 
 ### Работа в терминале
@@ -1643,7 +1664,7 @@ SHEET_SYNC_URL=https://script.google.com/macros/s/…/exec ./gradlew :shared:tes
 # DMG для Intel: тот же Gradle с Temurin 17 x64 под Rosetta
 JAVA_HOME=/путь/к/temurin-17-x64/Contents/Home arch -x86_64 ./gradlew --no-daemon :desktop:packageReleaseDmg
 ./desktop/windows/build-windows.sh     # ZIP для Windows (собирается на Mac)
-./desktop/linux/build-linux.sh         # DEB для Linux (собирается на Mac в Docker)
+./desktop/linux/build-linux.sh         # DEB и RPM для Linux (собираются на Mac в Docker)
 ```
 
 ## Лицензия

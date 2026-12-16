@@ -1,12 +1,13 @@
 #!/bin/bash
-# Builds the Ubuntu/Debian package of QSO-LOG on macOS:
-#   ./build-linux.sh          → dist/QSO-LOG-<version>-linux-amd64.deb  (PCs)
-#   ./build-linux.sh arm64    → dist/QSO-LOG-<version>-linux-arm64.deb  (Raspberry Pi 3/4/5 with 64-bit Raspberry Pi OS)
+# Builds the Linux packages of QSO-LOG on macOS, .deb (Ubuntu, Debian, Mint) and .rpm (ALT Linux, Fedora, openSUSE):
+#   ./build-linux.sh          → dist/QSO-LOG-<version>-linux-amd64.deb and .rpm  (PCs)
+#   ./build-linux.sh arm64    → dist/QSO-LOG-<version>-linux-arm64.deb and .rpm  (Raspberry Pi 3/4/5 with a 64-bit system)
 #   →  /opt/qso-log, menu entry "QSO-LOG", bundled Java
 #
 # jpackage makes .deb files only on Linux, so the package is assembled in a Docker container of that architecture:
 #   1. the app jar with Linux graphics libraries (Gradle on the Mac, -Ptarget=linux or linux-arm64);
-#   2. jpackage --type deb from Temurin 17 inside eclipse-temurin:17-jdk (Ubuntu), which also trims the Java runtime.
+#   2. jpackage --type deb from Temurin 17 inside eclipse-temurin:17-jdk (Ubuntu), which also trims the Java runtime;
+#   3. the .rpm from the same file tree, see qso-log.spec.
 #
 # Needs: Docker Desktop running; on Apple Silicon the amd64 image runs through emulation (a few minutes), arm64 natively.
 # There is no 32-bit ARM package: Compose's graphics library exists for 64-bit ARM only.
@@ -14,8 +15,8 @@ set -euo pipefail
 
 ARCH="${1:-amd64}"
 case "$ARCH" in
-    amd64) TARGET=linux; SKIKO=linux-x64 ;;
-    arm64) TARGET=linux-arm64; SKIKO=linux-arm64 ;;
+    amd64) TARGET=linux; SKIKO=linux-x64; RPM_ARCH=x86_64 ;;
+    arm64) TARGET=linux-arm64; SKIKO=linux-arm64; RPM_ARCH=aarch64 ;;
     *) echo "Архитектура: amd64 или arm64" >&2; exit 1 ;;
 esac
 
@@ -27,9 +28,9 @@ OUT="$ROOT/desktop/build/linux-$ARCH"
 
 docker info > /dev/null 2>&1 || { echo "Docker не запущен" >&2; exit 1; }
 rm -rf "$OUT"
-mkdir -p "$OUT/input" "$OUT/deb" "$ROOT/dist"
+mkdir -p "$OUT/input" "$OUT/deb" "$OUT/rpm" "$ROOT/dist"
 
-echo "1/3 Сборка jar для Linux $ARCH"
+echo "1/4 Сборка jar для Linux $ARCH"
 (cd "$ROOT" && JAVA_HOME="$MAC_JDK" ./gradlew -q :desktop:packageReleaseUberJarForCurrentOS -Ptarget=$TARGET)
 # The Compose task names the jar after the host OS; its contents are for Linux.
 cp "$ROOT/desktop/build/compose/jars/QSO-LOG-macos-arm64-$VERSION-release.jar" "$OUT/input/qsolog.jar"
@@ -38,7 +39,7 @@ zip -q -d "$OUT/input/qsolog.jar" 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.D
 unzip -l "$OUT/input/qsolog.jar" | grep "libskiko-$SKIKO.so" > /dev/null || { echo "В jar нет графической библиотеки Linux" >&2; exit 1; }
 cp "$ROOT/desktop/icons/icon.png" "$OUT/icon.png"
 
-echo "2/3 Пакет .deb (jpackage в Docker)"
+echo "2/4 Пакет .deb (jpackage в Docker)"
 # Under x86 emulation GNU tar cannot stat files (statx), so dpkg-deb, the last step of jpackage, fails there.
 # jpackage still leaves the finished package tree in --temp; dpkg-deb then runs in a native container,
 # it does not care which architecture the package is for.
@@ -77,7 +78,25 @@ docker run --rm -v "$OUT:/work" -w /work debian:stable-slim bash -c "
     dpkg-deb --root-owner-group -Zxz -b jp/images deb/qso-log.deb
 "
 
-echo "3/3 Готово"
-DEB="$ROOT/dist/QSO-LOG-$VERSION-linux-$ARCH.deb"
-cp "$OUT/deb/qso-log.deb" "$DEB"
-ls -la "$DEB"
+echo "3/4 Пакет .rpm"
+# Debian 12 has rpm 4.18: rpm 6 writes a package format that ALT's rpm 4.13 does not read.
+cp "$HERE/qso-log.spec" "$OUT/qso-log.spec"
+docker run --rm -v "$OUT:/work" -w /work debian:bookworm bash -c "
+    set -e
+    apt-get update -qq && apt-get install -y -qq rpm > /dev/null 2>&1
+    mkdir /tree && cp -r jp/images/opt jp/images/usr /tree/
+    mkdir -p /tree/usr/share/applications
+    mv /tree/opt/qso-log/lib/qso-log-QSO-LOG.desktop /tree/usr/share/applications/
+    # Tells the program which file to offer as an update (DesktopUpdates.kt).
+    printf 'java-options=-Dqsolog.package=rpm\n' >> /tree/opt/qso-log/lib/app/QSO-LOG.cfg
+    chmod -R u=rwX,go=rX /tree
+    rpmbuild -bb --quiet --target $RPM_ARCH-linux --define 'appversion $VERSION' --define 'tree /tree' \\
+        --define '_rpmdir /work/rpm' --define '_rpmfilename qso-log.rpm' qso-log.spec
+    rpm -qp --qf '%{name} %{version}-%{release} %{arch}\n' rpm/qso-log.rpm
+"
+
+echo "4/4 Готово"
+for EXT in deb rpm; do
+    cp "$OUT/$EXT/qso-log.$EXT" "$ROOT/dist/QSO-LOG-$VERSION-linux-$ARCH.$EXT"
+    ls -la "$ROOT/dist/QSO-LOG-$VERSION-linux-$ARCH.$EXT"
+done

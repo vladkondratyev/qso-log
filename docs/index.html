@@ -81,7 +81,8 @@ footer{padding:28px 0 48px;color:var(--muted);font-size:.95rem;border-top:1px so
         <a id="dl-mac-arm" href="https://github.com/vladkondratyev/qso-log/releases"><b>macOS · Apple Silicon</b><span>M1+ · DMG</span></a>
         <a id="dl-mac-x64" href="https://github.com/vladkondratyev/qso-log/releases"><b>macOS · Intel</b><span>Ventura+ · DMG</span></a>
         <a id="dl-win" href="https://github.com/vladkondratyev/qso-log/releases"><b>Windows 10/11</b><span>x64 · ZIP</span></a>
-        <a id="dl-linux" href="https://github.com/vladkondratyev/qso-log/releases"><b>Linux</b><span>Ubuntu / Debian · DEB</span></a>
+        <a id="dl-linux" href="https://github.com/vladkondratyev/qso-log/releases"><b>Linux · DEB</b><span>Ubuntu / Debian / Mint</span></a>
+        <a id="dl-linux-rpm" href="https://github.com/vladkondratyev/qso-log/releases"><b>Linux · RPM</b><span>ALT Linux / Fedora / openSUSE</span></a>
       </div>
       <p style="color:var(--muted);font-size:.95rem;margin-top:12px" id="versions"></p>
       <p style="color:var(--muted);font-size:.95rem;margin-top:6px"><span lang="ru">Новое: FT8 на телефоне, удалённая станция, автоматическая синхронизация по Wi-Fi, свои цвета S-метра и приложение для <a href="https://github.com/vladkondratyev/qso-log/releases/tag/watch-v3.6">часов</a>.</span><span lang="en">New: FT8 on the phone, the remote station, automatic Wi-Fi sync, your own S-meter colours and a <a href="https://github.com/vladkondratyev/qso-log/releases/tag/watch-v3.6">watch</a> app.</span></p>
@@ -195,6 +196,7 @@ document.querySelectorAll('.lang a').forEach(function (a) {
         document.getElementById('dl-mac-x64').href = asset(desktop, '-macos-x64.dmg');
         document.getElementById('dl-win').href = asset(desktop, '-windows-x64.zip');
         document.getElementById('dl-linux').href = asset(desktop, '-linux-amd64.deb');
+        document.getElementById('dl-linux-rpm').href = asset(desktop, '-linux-amd64.rpm');
         found.desktop = desktop.tag_name.replace(/^desktop-v/, '');
       }
       showVersions();

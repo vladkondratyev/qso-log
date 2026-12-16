@@ -692,7 +692,7 @@ fun UpdateDialog(vm: AppState) {
                 }
             },
             confirmButton = {
-                // The file for this system (DMG, ZIP or DEB) downloads in the browser; install it over the current version.
+                // The file for this system (DMG, ZIP, DEB or RPM) downloads in the browser; install it over the current version.
                 Button(onClick = { openUrl(r.downloadUrl); vm.dismissUpdate() }) { Text(tr("Обновить")) }
             },
             dismissButton = { TextButton(onClick = vm::dismissUpdate) { Text(tr("Позже")) } },

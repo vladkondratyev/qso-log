@@ -36,7 +36,8 @@ The app is free and open source. The interface is in Russian and English.
 | macOS 11 or newer, Intel | 3.6.1 | [QSO-LOG-3.6.1-macos-x64.dmg](../../releases/tag/desktop-v3.6.1) |
 | Windows 10 and 11, 64-bit | 3.6.1 | [QSO-LOG-3.6.1-windows-x64.zip](../../releases/tag/desktop-v3.6.1) |
 | Linux: Ubuntu 22.04+, Debian 12, Mint | 3.6.1 | [QSO-LOG-3.6.1-linux-amd64.deb](../../releases/tag/desktop-v3.6.1) |
-| Raspberry Pi 3/4/5 and other ARM, 64-bit Linux | 3.6.1 | [QSO-LOG-3.6.1-linux-arm64.deb](../../releases/tag/desktop-v3.6.1) |
+| Linux: ALT Linux, Fedora, openSUSE | 3.6.1 | [QSO-LOG-3.6.1-linux-amd64.rpm](../../releases/tag/desktop-v3.6.1) |
+| Raspberry Pi 3/4/5 and other ARM, 64-bit Linux | 3.6.1 | [QSO-LOG-3.6.1-linux-arm64.deb](../../releases/tag/desktop-v3.6.1), [QSO-LOG-3.6.1-linux-arm64.rpm](../../releases/tag/desktop-v3.6.1) |
 
 How to install: [Android](#android) · [watch](#wear-os-watch) · [macOS](#macos) · [Windows](#windows) · [Linux](#linux).
 Nothing to install: [QSO-LOG Web](https://qso-log.ru/app/) is a light version in the browser (the log, country and distance, dupes, ADIF and CSV, statistics, CAT in Chrome and Edge); it works offline and installs to the home screen. The log stays in the browser only.
@@ -1228,14 +1229,25 @@ has not been tested there, so problems are possible.
 
 ### Linux
 
-Download `QSO-LOG-3.6.1-linux-amd64.deb` from the [release page](../../releases/tag/desktop-v3.6.1) and install it:
+**Ubuntu, Debian, Mint (DEB).** Download `QSO-LOG-3.6.1-linux-amd64.deb` from the [release page](../../releases/tag/desktop-v3.6.1) and install it:
 
 ```bash
 sudo apt install ./QSO-LOG-3.6.1-linux-amd64.deb
 ```
 
+**ALT Linux, Fedora, openSUSE (RPM).** Download `QSO-LOG-3.6.1-linux-amd64.rpm` from the same page:
+
+```bash
+apt-get update && apt-get install /full/path/QSO-LOG-3.6.1-linux-amd64.rpm   # ALT Linux, as root
+sudo dnf install ./QSO-LOG-3.6.1-linux-amd64.rpm                             # Fedora
+sudo zypper install --allow-unsigned-rpm ./QSO-LOG-3.6.1-linux-amd64.rpm      # openSUSE
+```
+
+The Update button in the program downloads the same kind of package it was installed from, DEB or RPM.
+
 **Raspberry Pi** (since 3.4): a Pi 3, 4 or 5 with 64-bit Raspberry Pi OS (or another 64-bit ARM Linux). Download
 `QSO-LOG-3.6.1-linux-arm64.deb` and install it the same way: `sudo apt install ./QSO-LOG-3.6.1-linux-arm64.deb`.
+For ALT Linux and Fedora on ARM there is `QSO-LOG-3.6.1-linux-arm64.rpm`.
 There is no 32-bit package: Compose's graphics library exists for 64-bit only.
 
 ### Terminal mode
@@ -1309,7 +1321,7 @@ Android, jSerialComm on the computer; Android uses Jetpack Compose, the desktop 
 ./gradlew :desktop:run                 # run the desktop version
 ./gradlew :desktop:packageReleaseDmg   # DMG for your Mac
 ./desktop/windows/build-windows.sh     # Windows ZIP (built on a Mac)
-./desktop/linux/build-linux.sh         # Linux DEB (built on a Mac with Docker)
+./desktop/linux/build-linux.sh         # Linux DEB and RPM (built on a Mac with Docker)
 ```
 
 ## License

@@ -43,7 +43,9 @@ object DesktopUpdates {
         IS_MAC -> "QSO-LOG-$version-macos-" + (if (System.getProperty("os.arch") == "aarch64") "arm64" else "x64") + ".dmg"
         IS_WINDOWS -> "QSO-LOG-$version-windows-x64.zip"
         // Raspberry Pi and other 64-bit ARM Linux computers (3.4 and newer have their own package).
-        else -> "QSO-LOG-$version-linux-" + (if (System.getProperty("os.arch") == "aarch64") "arm64" else "amd64") + ".deb"
+        else -> "QSO-LOG-$version-linux-" + (if (System.getProperty("os.arch") == "aarch64") "arm64" else "amd64") +
+            // The RPM package (ALT Linux, Fedora) says so in its launcher settings, see desktop/linux/build-linux.sh.
+            (if (System.getProperty("qsolog.package") == "rpm") ".rpm" else ".deb")
     }
 
     /** True when [candidate] ("1.3.0") is newer than [current] ("1.2.0"). Missing parts count as 0. */
