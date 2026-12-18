@@ -30,14 +30,14 @@ The app is free and open source. The interface is in Russian and English.
 
 | System | Version | File |
 |---|---|---|
-| Android 8.0 or newer | 3.6.1 | [QSO-LOG-3.6.1.apk](../../releases/tag/v3.6.1) |
-| Wear OS watch (Galaxy Watch 4 and newer, Pixel Watch, TicWatch) | 3.6 | [QSO-LOG-3.6-watch.apk](../../releases/tag/watch-v3.6) |
-| macOS 11 or newer, Apple silicon (M1 and newer) | 3.6.1 | [QSO-LOG-3.6.1-macos-arm64.dmg](../../releases/tag/desktop-v3.6.1) |
-| macOS 11 or newer, Intel | 3.6.1 | [QSO-LOG-3.6.1-macos-x64.dmg](../../releases/tag/desktop-v3.6.1) |
-| Windows 10 and 11, 64-bit | 3.6.1 | [QSO-LOG-3.6.1-windows-x64.zip](../../releases/tag/desktop-v3.6.1) |
-| Linux: Ubuntu 22.04+, Debian 12, Mint | 3.6.1 | [QSO-LOG-3.6.1-linux-amd64.deb](../../releases/tag/desktop-v3.6.1) |
-| Linux: ALT Linux, Fedora, openSUSE | 3.6.1 | [QSO-LOG-3.6.1-linux-amd64.rpm](../../releases/tag/desktop-v3.6.1) |
-| Raspberry Pi 3/4/5 and other ARM, 64-bit Linux | 3.6.1 | [QSO-LOG-3.6.1-linux-arm64.deb](../../releases/tag/desktop-v3.6.1), [QSO-LOG-3.6.1-linux-arm64.rpm](../../releases/tag/desktop-v3.6.1) |
+| Android 8.0 or newer | 3.7 | [QSO-LOG-3.7.apk](../../releases/tag/v3.7) |
+| Wear OS watch (Galaxy Watch 4 and newer, Pixel Watch, TicWatch) | 3.7 | [QSO-LOG-3.7-watch.apk](../../releases/tag/watch-v3.7) |
+| macOS 11 or newer, Apple silicon (M1 and newer) | 3.7 | [QSO-LOG-3.7-macos-arm64.dmg](../../releases/tag/desktop-v3.7) |
+| macOS 11 or newer, Intel | 3.7 | [QSO-LOG-3.7-macos-x64.dmg](../../releases/tag/desktop-v3.7) |
+| Windows 10 and 11, 64-bit | 3.7 | [installer](../../releases/tag/desktop-v3.7) `-setup.exe` or [QSO-LOG-3.7-windows-x64.zip](../../releases/tag/desktop-v3.7) |
+| Linux: Ubuntu 22.04+, Debian 12, Mint | 3.7 | [QSO-LOG-3.7-linux-amd64.deb](../../releases/tag/desktop-v3.7) |
+| Linux: ALT Linux, Fedora, openSUSE | 3.7 | [QSO-LOG-3.7-linux-amd64.rpm](../../releases/tag/desktop-v3.7) |
+| Raspberry Pi 3/4/5 and other ARM, 64-bit Linux | 3.7 | [QSO-LOG-3.7-linux-arm64.deb](../../releases/tag/desktop-v3.7), [QSO-LOG-3.7-linux-arm64.rpm](../../releases/tag/desktop-v3.7) |
 
 How to install: [Android](#android) · [watch](#wear-os-watch) · [macOS](#macos) · [Windows](#windows) · [Linux](#linux).
 Nothing to install: [QSO-LOG Web](https://qso-log.ru/app/) is a light version in the browser (the log, country and distance, dupes, ADIF and CSV, statistics, CAT in Chrome and Edge); it works offline and installs to the home screen. The log stays in the browser only.
@@ -382,6 +382,26 @@ dummy load and switch on the transceiver's time-out timer (TOT).
 <img src="docs/screenshots/95-ft8.png" width="200" alt="FT8 on the phone: the waterfall and the stations marked against the log">
 </p>
 
+## FT8 and FT4 on the computer
+
+Since 3.7: menu Transceiver → **“Receive FT8 / FT4”**. A waterfall, the stations of every period marked against the log (new
+country, region, band, mode or already worked), a button that opens a contact card. The sound comes from the same input as
+the “Remote station”. With CAT on, the band buttons set the FT8 or FT4 frequency. The section **only receives**: it cannot
+switch the transmitter on. Works on Windows, macOS and Linux, the Raspberry Pi included; without a window — `qso-log-cli ft8`.
+
+**Read about the risks.** The program shows this list before the first start and does not receive until you accept it.
+
+- A speaker output, mixed-up pins, a voltage between the cases and RF from the antenna can damage the sound card, the USB
+  port, the computer or the transceiver. Take the sound from USB or a line output and connect with the power off.
+- Some transceivers and cables start transmitting when a program opens the COM port (RTS and DTR) or when VOX is on. Connect
+  for the first time at low power into a dummy load and set the transceiver's time-out timer.
+- If the transceiver's sound card is the system's output, computer sounds may go on the air.
+- WSJT-X, JTDX and SDR programs use the same port and sound card and disturb each other when run together.
+- The decoder misses some stations and now and then gets a callsign wrong; the computer's clock must be right.
+- The feature is new and comes “as is”, with no warranty: the station's owner answers for the connection and the operation.
+
+<img src="docs/screenshots/desktop-60-ft8.png" width="440" alt="FT8 on the computer: the waterfall and stations marked against the log">
+
 ## Remote station
 
 Since 3.6. The transceiver is wired to the computer at home, and you listen to it and tune it from the phone. Receive only
@@ -427,7 +447,8 @@ the 3.5 mm headset jack, which is made for the weak signal of a microphone.
 
 - UTC time, SFI, A and K, conditions by band by day and night, today's QSOs;
 - the last spot the phone's DX cluster alerted about;
-- the transceiver: frequency, mode, S-meter and buttons for the next band (while QSO-LOG is open on the phone);
+- the transceiver: frequency, mode, S-meter (while QSO-LOG is open on the phone). Since 3.7 the watch controls it too: the crown
+  or bezel changes the frequency by the chosen step, − and + the frequency or the band, a tap on the mode switches it;
 - the “Say the callsign” timer: the watch vibrates every 5, 10 or 30 minutes.
 
 There is a tile too. The time, the conditions and the timer work without the phone.
@@ -910,7 +931,8 @@ card (F7 on a keyboard). Play the note with ▶ next to the callsign; share or d
 
 Distance and bearing are counted from your QTH locator. The card shows the great-circle path; "Map" opens it full
 screen. On an expedition you can change the locator in the QSO itself. "QSO map" in the ⋮ menu shows all stations you
-worked on OpenStreetMap; a tap on a point opens the last QSO with that station.
+worked on OpenStreetMap; a tap on a point opens the last QSO with that station. The
+**“Contacts”** button (since 3.7) hides and shows them, its arrow opens a filter by band, mode and period.
 
 <p>
 <img src="docs/screenshots/03-card-map.png" width="200" alt="Distance, bearing and path">
@@ -953,8 +975,8 @@ them. The mark with date and time shows in the QSO card; take it off and the QSO
 
 - **QRZ.com Logbook** needs the logbook's API key: qrz.com → My Logbook → Settings → "API Access Key" (logbook API
   access comes with a QRZ.com subscription). Duplicates count as "already there".
-- **Club Log** needs the account's e-mail and password and an application key, which Club Log gives on request
-  (Help Desk → "Request an API key"). The callsign comes from "My station".
+- **Club Log** needs a personal key (since 3.7): create it in your account's settings at clublog.org and paste it in. It
+  begins with `cl_`. The e-mail, password and old application key are no longer needed. The callsign comes from "My station".
 - **eQSL** needs the eQSL login (callsign) and password, and the QTH Nickname if the callsign has several profiles.
   Duplicates count as "already there".
 - **HAMLOG** (since 2.9.4) — the cloud log and awards of [hamlog.online](https://hamlog.online). No passwords: Settings →
@@ -1187,7 +1209,7 @@ Install a new version over the old one; the log and settings are kept.
 
 ### Android
 
-Download `QSO-LOG-3.6.1.apk` from the [release page](../../releases/tag/v3.6.1) and open it on the phone; allow
+Download `QSO-LOG-3.7.apk` from the [release page](../../releases/tag/v3.7) and open it on the phone; allow
 installing from this source if Android asks.
 
 ### Wear OS watch
@@ -1196,7 +1218,7 @@ Any Wear OS watch will do: Galaxy Watch 4 and newer, Pixel Watch, TicWatch and o
 Watch will not. The app is not in Google Play; the file is installed over Wi-Fi. The easiest way is from the phone:
 
 1. Install a free watch installer on the phone, such as **Wear Installer 2** (or **Bugjaeger**).
-2. Download `QSO-LOG-3.6-watch.apk` to the phone from the [release page](../../releases/tag/watch-v3.6).
+2. Download `QSO-LOG-3.7-watch.apk` to the phone from the [release page](../../releases/tag/watch-v3.7).
 3. On the watch: Settings → About → Software, tap “Build number” seven times to get “Developer options”. Switch on
    “ADB debugging” and “Wireless debugging” there. The watch and the phone are in the same Wi-Fi network.
 4. Press “Pair new device”: the watch shows an address and a code. Enter them in the installer, choose the file, install.
@@ -1207,7 +1229,7 @@ From a computer it takes three commands (with [platform-tools](https://developer
 ```
 adb pair ADDRESS:PAIRING_PORT       # asks for the code on the watch
 adb connect ADDRESS:PORT            # the port on the “Wireless debugging” screen, a different one
-adb install -r QSO-LOG-3.6-watch.apk
+adb install -r QSO-LOG-3.7-watch.apk
 ```
 
 The phone needs QSO-LOG 3.6. The spot, the transceiver and the number of QSOs come from it through Google services; without
@@ -1215,39 +1237,40 @@ them the watch keeps the time, the conditions and the timer.
 
 ### macOS
 
-Download `QSO-LOG-3.6.1-macos-arm64.dmg` (Apple silicon) or `-macos-x64.dmg` (Intel) from the
-[release page](../../releases/tag/desktop-v3.6.1), open it and drag QSO-LOG to Applications. The app is not signed by
+Download `QSO-LOG-3.7-macos-arm64.dmg` (Apple silicon) or `-macos-x64.dmg` (Intel) from the
+[release page](../../releases/tag/desktop-v3.7), open it and drag QSO-LOG to Applications. The app is not signed by
 Apple: on the first start go to System Settings → Privacy & Security and click "Open Anyway".
 
 ### Windows
 
-Download `QSO-LOG-3.6.1-windows-x64.zip` from the [release page](../../releases/tag/desktop-v3.6.1), unpack the
-whole archive and run `QSO-LOG.exe` (Java is included). If SmartScreen warns, click "More info" → "Run anyway".
+Download `QSO-LOG-3.7-windows-x64.zip` from the [release page](../../releases/tag/desktop-v3.7), unpack the
+whole archive and run `QSO-LOG.exe` (Java is included). Or take the installer, `QSO-LOG-3.7-windows-x64-setup.exe` (since
+3.7): no administrator rights, a Start menu entry, updates over the previous version; the log always stays. If SmartScreen warns, click "More info" → "Run anyway".
 
 **Windows 7** is not officially supported. A user reports that the program starts and works on 64-bit Windows 7, but it
 has not been tested there, so problems are possible.
 
 ### Linux
 
-**Ubuntu, Debian, Mint (DEB).** Download `QSO-LOG-3.6.1-linux-amd64.deb` from the [release page](../../releases/tag/desktop-v3.6.1) and install it:
+**Ubuntu, Debian, Mint (DEB).** Download `QSO-LOG-3.7-linux-amd64.deb` from the [release page](../../releases/tag/desktop-v3.7) and install it:
 
 ```bash
-sudo apt install ./QSO-LOG-3.6.1-linux-amd64.deb
+sudo apt install ./QSO-LOG-3.7-linux-amd64.deb
 ```
 
-**ALT Linux, Fedora, openSUSE (RPM).** Download `QSO-LOG-3.6.1-linux-amd64.rpm` from the same page:
+**ALT Linux, Fedora, openSUSE (RPM).** Download `QSO-LOG-3.7-linux-amd64.rpm` from the same page:
 
 ```bash
-apt-get update && apt-get install /full/path/QSO-LOG-3.6.1-linux-amd64.rpm   # ALT Linux, as root
-sudo dnf install ./QSO-LOG-3.6.1-linux-amd64.rpm                             # Fedora
-sudo zypper install --allow-unsigned-rpm ./QSO-LOG-3.6.1-linux-amd64.rpm      # openSUSE
+apt-get update && apt-get install /full/path/QSO-LOG-3.7-linux-amd64.rpm   # ALT Linux, as root
+sudo dnf install ./QSO-LOG-3.7-linux-amd64.rpm                             # Fedora
+sudo zypper install --allow-unsigned-rpm ./QSO-LOG-3.7-linux-amd64.rpm      # openSUSE
 ```
 
 The Update button in the program downloads the same kind of package it was installed from, DEB or RPM.
 
 **Raspberry Pi** (since 3.4): a Pi 3, 4 or 5 with 64-bit Raspberry Pi OS (or another 64-bit ARM Linux). Download
-`QSO-LOG-3.6.1-linux-arm64.deb` and install it the same way: `sudo apt install ./QSO-LOG-3.6.1-linux-arm64.deb`.
-For ALT Linux and Fedora on ARM there is `QSO-LOG-3.6.1-linux-arm64.rpm`.
+`QSO-LOG-3.7-linux-arm64.deb` and install it the same way: `sudo apt install ./QSO-LOG-3.7-linux-arm64.deb`.
+For ALT Linux and Fedora on ARM there is `QSO-LOG-3.7-linux-arm64.rpm`.
 There is no 32-bit package: Compose's graphics library exists for 64-bit only.
 
 ### Terminal mode
@@ -1267,7 +1290,15 @@ qso-log-cli import old.adi              # ADIF or CSV, repeats skipped
 qso-log-cli export new.adi --new        # only those not exported yet, marked
 qso-log-cli stats ; qso-log-cli backup ; qso-log-cli rig
 qso-log-cli daemon                      # until Ctrl+C: CAT, rigctld for JTDX/WSJT-X, the SDR bridge over TCI, cluster spots
+qso-log-cli ft8                         # receive FT8 from the sound input, --ft4 for FT4
+qso-log-cli tui                         # the log, card, cluster and transceiver right in the terminal
 ```
+
+**`qso-log-cli tui`** (since 3.7) is the log on the whole terminal: the same table, the QSO card with callbook lookup, DX
+cluster spots, the transceiver and statistics, with the window's keys where the terminal passes them (F1 lists them). An
+80×24 terminal is enough; it works over SSH too.
+
+![qso-log-cli tui: the log and the QSO card in a terminal](docs/screenshots/desktop-61-tui.png)
 
 Exit codes: 0 — done, 1 — failed, 2 — a wrong command line.
 
@@ -1293,11 +1324,15 @@ GitHub when checking for updates, and your Google Sheet (script.google.com) when
 
 - FT8/FT4 transmit from the phone has not been tried on real transceivers. Receiving was tried on recordings of the band:
   it finds about 80% of what WSJT-X finds.
+- FT8/FT4 receiving on the computer was tried on an artificial signal in noise on macOS, Linux and Windows, not on a live
+  transceiver.
+- Uploading to Club Log the new way was tried against an imitation of the server, not the real one.
 - The “Remote station” was tried with an imitation of a transceiver, not a live one.
 - The watch app was tried on the Wear OS emulator; the link between a real watch and the phone has not been tried yet.
 - The Android app is installed by hand; it is not on Google Play.
 - The macOS and Windows builds are not signed, so the system warns on the first start.
-- The Windows build is made on a Mac and has not been tested on real Windows yet. Please report problems in
+- The Windows build is made on a Mac; installing, starting and FT8 receiving were tried on GitHub's Windows Server, not on
+  home computers. Please report problems in
   [issues](../../issues) — in English or Russian.
 - On Linux "system" theme is always light; switch to dark by hand.
 - On the phone, QSOs from WSJT-X are taken only while QSO-LOG is running: Android may stop an app left in the

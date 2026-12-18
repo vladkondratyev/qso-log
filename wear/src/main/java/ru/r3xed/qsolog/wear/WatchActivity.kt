@@ -5,6 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +30,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.rotary.onRotaryScrollEvent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -49,6 +53,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import ru.r3xed.qsolog.cat.CatFormat
+import ru.r3xed.qsolog.cat.WatchTune
 import ru.r3xed.qsolog.data.Air
 import ru.r3xed.qsolog.tr
 import java.time.Instant
@@ -160,16 +165,73 @@ private fun RadioPage(shown: Boolean) {
         Text(if (near) tr("Откройте QSO-LOG на телефоне и включите CAT.") else tr("Телефон не на связи."), fontSize = 13.sp, color = MUTED, textAlign = TextAlign.Center)
         return
     }
-    Text(CatFormat.khz(hz), fontSize = 24.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = if (r[3] == "true") Color(0xFFFF6B5E) else Color.White)
-    Text(listOfNotNull(r[1].ifBlank { null }, r[2].toIntOrNull()?.let(CatFormat::sMeter)).joinToString(" · "), fontSize = 15.sp, color = MUTED)
-    Spacer(Modifier.height(8.dp))
-    fun band(d: String) { scope.launch(Dispatchers.IO) { Store.ask(c, "/band", d); delay(400); Store.ask(c, "/rig") } }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Button(onClick = { band("-") }, Modifier.size(46.dp), colors = ButtonDefaults.secondaryButtonColors()) { Text("−", fontSize = 22.sp) }
-        Text(tr("диапазон"), fontSize = 12.sp, color = MUTED)
-        Button(onClick = { band("+") }, Modifier.size(46.dp), colors = ButtonDefaults.secondaryButtonColors()) { Text("+", fontSize = 22.sp) }
+    val tx = r[3] == "true"
+    // Turned here: shown at once and sent as a whole frequency, so a lost message is made good by the next one.
+    var target by remember { mutableStateOf<Long?>(null) }
+    var step by remember { mutableStateOf(prefs(c).getInt("step", 100)) }
+    // What − and + change; the wheel is always the frequency.
+    var buttonsTune by remember { mutableStateOf(prefs(c).getBoolean("buttons_tune", false)) }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val click = with(androidx.compose.ui.platform.LocalDensity.current) { 24.dp.toPx() }
+    val turned = remember { floatArrayOf(0f) }
+    val latest = androidx.compose.runtime.rememberUpdatedState(hz)
+    LaunchedEffect(shown) { if (shown) runCatching { focus.requestFocus() } }
+    LaunchedEffect(Unit) {
+        var sent: Long? = null
+        var rest = 0
+        while (isActive) {
+            val t = target
+            if (t != null && t != sent) { sent = t; rest = 0; withContext(Dispatchers.IO) { Store.ask(c, "/tune", "$t") } }
+            // The radio's own frequency comes back once the wheel has rested.
+            else if (t != null && ++rest > 15) { target = null; sent = null; rest = 0 }
+            delay(120)
+        }
+    }
+    fun tune(clicks: Int) {
+        if (tx || clicks == 0) return
+        target = WatchTune.turn(target ?: latest.value, step, clicks)
+        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+    }
+    fun tell(path: String, d: String) { scope.launch(Dispatchers.IO) { Store.ask(c, path, d); delay(400); Store.ask(c, "/rig") } }
+    Column(
+        Modifier.onRotaryScrollEvent { e ->
+            turned[0] += e.verticalScrollPixels
+            val n = (turned[0] / click).toInt()
+            turned[0] -= n * click
+            tune(n)
+            true
+        }.focusRequester(focus).focusable(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(CatFormat.khz(target ?: hz), fontSize = 24.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Monospace, color = if (tx) Color(0xFFFF6B5E) else Color.White)
+        Text(if (tx) "TX" else r[2].toIntOrNull()?.let(CatFormat::sMeter) ?: " ", fontSize = 13.sp, color = MUTED)
+        Spacer(Modifier.height(4.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Pill(r[1].ifBlank { "—" }) { if (!tx) tell("/mode", WatchTune.nextMode(r[1])) }
+            Pill(if (step < 1000) tr("%s Гц", step) else tr("%s кГц", step / 1000)) {
+                step = WatchTune.STEPS[(WatchTune.STEPS.indexOf(step) + 1) % WatchTune.STEPS.size]
+                prefs(c).edit().putInt("step", step).apply()
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            fun press(by: Int) { if (buttonsTune) tune(by) else if (!tx) tell("/band", if (by < 0) "-" else "+") }
+            Button(onClick = { press(-1) }, Modifier.size(42.dp), colors = ButtonDefaults.secondaryButtonColors()) { Text("−", fontSize = 22.sp) }
+            Pill(if (buttonsTune) tr("частота") else tr("диапазон")) { buttonsTune = !buttonsTune; prefs(c).edit().putBoolean("buttons_tune", buttonsTune).apply() }
+            Button(onClick = { press(1) }, Modifier.size(42.dp), colors = ButtonDefaults.secondaryButtonColors()) { Text("+", fontSize = 22.sp) }
+        }
     }
 }
+
+private fun prefs(c: android.content.Context) = c.getSharedPreferences("radio", android.content.Context.MODE_PRIVATE)
+
+/** A small button with a word; a tap goes to its next value. */
+@Composable
+private fun Pill(t: String, onClick: () -> Unit) = Text(
+    t, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = ACCENT, maxLines = 1,
+    modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).background(Color(0xFF1C2833)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
+)
 
 @Composable
 private fun TimerPage(now: Long) {

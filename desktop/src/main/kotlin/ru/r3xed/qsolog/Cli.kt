@@ -77,6 +77,8 @@ object Cli {
                 "backup" -> backup(rest)
                 "rig" -> rig()
                 "daemon" -> daemon(rest)
+                "tui" -> tui(rest)
+                "ft8" -> ft8(rest)
                 else -> throw Usage(tr("Нет такой команды: %s", cmd))
             }
             rest.checkUsed()
@@ -126,7 +128,7 @@ object Cli {
         }
 
         private companion object {
-            val FLAGS = setOf("new", "no-lookup", "all", "rig", "lan", "cluster", "bridge", "csv", "tsv")
+            val FLAGS = setOf("new", "no-lookup", "all", "rig", "lan", "cluster", "bridge", "csv", "tsv", "ft4")
             val KNOWN = setOf("last", "call", "band", "mode", "freq", "rst", "rcvd", "name", "qth", "locator", "comment", "time")
         }
     }
@@ -136,6 +138,8 @@ object Cli {
         QSO-LOG $APP_VERSION — ${tr("работа в терминале")}
         ${tr("Тот же журнал и настройки, что у окна программы; настройки меняются в окне.")}
 
+          tui                             ${tr("журнал на весь терминал: таблица, карточка, кластер, трансивер")}
+          ft8 [${tr("файл")}.wav] [--ft4]         ${tr("приём FT8 со звукового входа или из записи")}
           list [--last N] [--call UA3DEMO] [--band 20m] [--mode CW] [--csv|--tsv] ${tr("связи, новые внизу")}
           find CALL                       ${tr("связи с позывным: были ли на этом диапазоне и виде")}
           add CALL [--band 20m] [--mode SSB] [--freq 14.195] [--rst 59] [--rcvd 59]
@@ -274,14 +278,15 @@ object Cli {
         if (dupe) err.println(tr("Внимание: повтор — %s уже есть на %s %s в эти 10 минут", call, band, logMode))
     }
 
-    private fun import(a: Args) {
-        val f = File(a.word(0, tr("файл")))
+    private fun import(a: Args) = out.println(importFile(File(a.word(0, tr("файл")))))
+
+    private fun importFile(f: File): String {
         if (!f.isFile) throw Usage(tr("Нет файла %s", f.path))
         val my = Settings().load().myPosition
         val (rows, bad) = if (f.extension.equals("csv", true)) Csv.import(f.inputStream()).let { it.rows to it.skipped }
         else Adif.import(f.readBytes()).let { it.rows to it.skipped }
         val added = db().insertAll(rows.map { it.copy(audio = "").withDistance(my) })
-        out.println(tr("Импортировано: %s, повторов пропущено: %s, записей с ошибками: %s", added, rows.size - added, bad))
+        return tr("Импортировано: %s, повторов пропущено: %s, записей с ошибками: %s", added, rows.size - added, bad)
     }
 
     private fun export(a: Args) {
@@ -297,23 +302,26 @@ object Cli {
         out.println(tr("Сохранено связей: %s → %s", rows.size, f.absolutePath))
     }
 
-    private fun backup(a: Args) {
-        val f = a.words.getOrNull(0)?.let(::File)
+    private fun backup(a: Args) = out.println(backupFile(a.words.getOrNull(0)?.let(::File)))
+
+    private fun backupFile(to: File?): String {
+        val f = to
             ?: File(AppDirs.data, "backups").apply { mkdirs() }.resolve("qsolog-" + DateTimeFormatter.ofPattern("yyyyMMdd-HHmm").withZone(ZoneOffset.UTC).format(Instant.now()) + ".adi")
         val rows = db().all().sortedBy { it.timeUtc }
         f.outputStream().use { Adif.export(rows, it, Charsets.UTF_8, version = APP_VERSION) }
-        out.println(tr("Копия: %s связей → %s", rows.size, f.absolutePath))
+        return tr("Копия: %s связей → %s", rows.size, f.absolutePath)
     }
 
-    private fun stats() {
-        val rows = db().all()
-        out.println(tr("Связей: %s", rows.size))
-        if (rows.isEmpty()) return
-        out.println(tr("Позывных: %s", rows.map { it.call.uppercase() }.distinct().size))
-        out.println(tr("Стран (DXCC): %s", rows.mapNotNull { Cty.lookup(it.call)?.entity?.name }.distinct().size))
-        out.println(tr("Первая: %s, последняя: %s", TIME.format(Instant.ofEpochMilli(rows.minOf { it.timeUtc })), TIME.format(Instant.ofEpochMilli(rows.maxOf { it.timeUtc }))))
-        out.println(tr("Диапазоны: %s", rows.groupingBy { it.band.ifBlank { "?" } }.eachCount().entries.sortedByDescending { it.value }.joinToString("  ") { "${it.key} ${it.value}" }))
-        out.println(tr("Виды: %s", rows.groupingBy { it.mode.ifBlank { "?" } }.eachCount().entries.sortedByDescending { it.value }.joinToString("  ") { "${it.key} ${it.value}" }))
+    private fun stats() = statLines(db().all()).forEach { out.println(it) }
+
+    private fun statLines(rows: List<Qso>): List<String> = buildList {
+        add(tr("Связей: %s", rows.size))
+        if (rows.isEmpty()) return@buildList
+        add(tr("Позывных: %s", rows.map { it.call.uppercase() }.distinct().size))
+        add(tr("Стран (DXCC): %s", rows.mapNotNull { Cty.lookup(it.call)?.entity?.name }.distinct().size))
+        add(tr("Первая: %s, последняя: %s", TIME.format(Instant.ofEpochMilli(rows.minOf { it.timeUtc })), TIME.format(Instant.ofEpochMilli(rows.maxOf { it.timeUtc }))))
+        add(tr("Диапазоны: %s", rows.groupingBy { it.band.ifBlank { "?" } }.eachCount().entries.sortedByDescending { it.value }.joinToString("  ") { "${it.key} ${it.value}" }))
+        add(tr("Виды: %s", rows.groupingBy { it.mode.ifBlank { "?" } }.eachCount().entries.sortedByDescending { it.value }.joinToString("  ") { "${it.key} ${it.value}" }))
     }
 
     // ---------- the radio ----------
@@ -343,6 +351,148 @@ object Cli {
         val r = readRig(Settings().cat) ?: throw Exception(tr("Трансивер не ответил"))
         out.println(rigText(r))
     }
+
+    /** Receiving FT8: from a recording that begins with a turn, or — without a file — from the input chosen in the window, until Ctrl+C. */
+    private fun ft8(a: Args) {
+        val ft4 = a.flag("ft4")
+        a.checkUsed()
+        ru.r3xed.qsolog.ft8.Ft8Native.problem?.let { throw Exception(it) }
+        fun show(d: ru.r3xed.qsolog.ft8.Ft8Decode, time: String) =
+            out.println("%s %s %5.1f %5d  %s".format(java.util.Locale.ROOT, time, ru.r3xed.qsolog.ft8.Ft8.report(d.snr), d.dtMs / 1000.0, d.hz, d.text))
+        a.words.getOrNull(0)?.let { name ->
+            javax.sound.sampled.AudioSystem.getAudioInputStream(file(name)).use { s ->
+                val f = s.format
+                if (f.sampleSizeInBits != 16 || f.isBigEndian) throw Exception(tr("Нужна запись WAV, 16 бит"))
+                val b = s.readAllBytes()
+                val mono = ru.r3xed.qsolog.remote.Pcm.toMono(b, b.size, f.channels)
+                val x = if (f.sampleRate.toInt() == 12_000) mono else ru.r3xed.qsolog.remote.Resampler(f.sampleRate.toInt(), 12_000).push(mono)
+                val n = (ru.r3xed.qsolog.ft8.Ft8.slotMs(ft4) * 12).toInt()
+                (x.indices step n).forEach { i ->
+                    ru.r3xed.qsolog.ft8.Ft8Native.decode(0, x.copyOfRange(i, minOf(x.size, i + n)), ft4).forEach { show(it, "%6.1f".format(java.util.Locale.ROOT, i / 12_000.0)) }
+                }
+            }
+            return
+        }
+        val prefs = Settings()
+        if (prefs.text(ru.r3xed.qsolog.ft8.Ft8Risks.KEY) != ru.r3xed.qsolog.ft8.Ft8Risks.VERSION) {
+            out.println(ru.r3xed.qsolog.ft8.Ft8Risks.intro + "\n")
+            ru.r3xed.qsolog.ft8.Ft8Risks.items.forEach { (t, what) -> out.println("* $t. $what\n") }
+            out.print(tr("Риски понятны, подключаю оборудование под свою ответственность") + " (yes/no): ")
+            out.flush()
+            if (readlnOrNull()?.trim()?.lowercase() !in setOf("y", "yes", "да")) return
+            prefs.putText(ru.r3xed.qsolog.ft8.Ft8Risks.KEY, ru.r3xed.qsolog.ft8.Ft8Risks.VERSION)
+        }
+        val device = prefs.text("remote_input").ifBlank { throw Exception(tr("Выберите звуковой вход в окне программы: Трансивер → Приём FT8 / FT4")) }
+        val clock = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneOffset.UTC)
+        val slots = ru.r3xed.qsolog.ft8.Ft8Slots(ft4, System::currentTimeMillis) { slot, d -> d.forEach { show(it, clock.format(Instant.ofEpochMilli(slot))) } }
+        out.println(tr("Слушаю вход «%s». Ctrl+C — выход.", device))
+        SoundInput(device, slots::push) { e -> if (e.isNotEmpty()) err.println(tr("Нет звука: %s", e)) }.start()
+        CountDownLatch(1).await()
+    }
+
+    private fun markText(m: DxMark) = when (m) {
+        DxMark.NEW_COUNTRY -> tr("НОВАЯ СТРАНА")
+        DxMark.NEW_REGION -> tr("новая область")
+        DxMark.NEW_RDA -> tr("новый RDA")
+        DxMark.NEW_BAND -> tr("новый диапазон")
+        DxMark.NEW_MODE -> tr("новый вид")
+        DxMark.WORKED -> "✓"
+        DxMark.NONE -> ""
+    }
+
+    /** The log on the whole terminal, see [Tui]; CAT and the cluster work as set in the window. */
+    private fun tui(a: Args) {
+        a.checkUsed()
+        val prefs = Settings()
+        val station = prefs.load()
+        ru.r3xed.qsolog.keys.KeyMap.custom = ru.r3xed.qsolog.keys.KeyMap.decode(prefs.keymap)
+        val d = db()
+        val rigNow = java.util.concurrent.atomic.AtomicReference<RigState?>(null)
+        val clusterNow = java.util.concurrent.atomic.AtomicReference("")
+        val spotList = java.util.concurrent.atomic.AtomicReference<List<TuiSpot>>(emptyList())
+        val index = java.util.concurrent.atomic.AtomicReference(DxLogIndex(emptyList()))
+        // The terminal first: without one nothing must be started.
+        val term = Terminal.open()
+        val stops = mutableListOf<() -> Unit>({ term.close() })
+        val bye = Thread { stops.forEach { runCatching { it() } } }
+        Runtime.getRuntime().addShutdownHook(bye)
+        try {
+            var cat: CatSession? = null
+            val c = prefs.cat
+            if (c.enabled) {
+                cat = CatSession(c, { CatDesktop.open(c) }, { st -> rigNow.set((st as? CatStatus.Connected)?.takeIf { !it.silent }?.state) }).also { it.start() }
+                stops += { cat.stop() }
+            }
+            val dx = prefs.dxCluster
+            val login = dx.login.ifBlank { station.myCall }.trim().uppercase()
+            if (login.isNotBlank()) {
+                val client = DxClusterGroup(login, onStatus = { st ->
+                    clusterNow.set(when (st) {
+                        is DxStatus.Connected -> tr("подключён к %s", st.server)
+                        is DxStatus.Connecting -> tr("подключаюсь к %s…", st.server)
+                        is DxStatus.Failed -> st.message
+                        DxStatus.Off -> ""
+                    })
+                }, onSpot = { s ->
+                    val spot = TuiSpot(s.timeUtc, s.call, s.khz, s.mode, Cty.lookup(s.call)?.entity?.name.orEmpty(), markText(index.get().mark(s)), s.comment.trim())
+                    spotList.updateAndGet { l -> (listOf(spot) + l.filterNot { it.call == s.call && Math.round(it.khz) == Math.round(s.khz) }).take(300) }
+                })
+                client.start(dx)
+                stops += { client.stop() }
+            }
+            val screen = Tui(object : TuiData {
+                override val myCall = station.myCall.uppercase()
+                override val columns = ru.r3xed.qsolog.ui.TableColumn.decode(prefs.tableColumns)
+                override val lastBand get() = prefs.lastBand.ifBlank { "20m" }
+                override val lastMode get() = prefs.lastMode.ifBlank { "SSB" }
+                override fun log() = d.all().also { index.set(DxLogIndex(it)) }
+                override fun save(q: Qso) {
+                    var n = q
+                    if (n.id == 0L) n = n.copy(power = station.power, myCall = station.myCall.uppercase(), myLocator = station.myLocator)
+                    if (n.country.isBlank()) Cty.lookup(n.call)?.let { n = n.copy(country = it.entity.name) }
+                    // A new locator is a new place; the old coordinates belong to the old one.
+                    val old = if (n.id == 0L) null else d.get(n.id)
+                    if (n.locator.isNotBlank() && !n.locator.equals(old?.locator.orEmpty(), true)) Geo.locatorToLatLon(n.locator)?.let { n = n.copy(lat = it.lat, lon = it.lon) }
+                    d.save(n.withDistance(station.myPosition).copy(updatedAt = System.currentTimeMillis()))
+                    if (n.id == 0L) { prefs.lastBand = n.band; prefs.lastMode = n.mode }
+                }
+                override fun delete(id: Long) = d.delete(id)
+                override fun rig() = rigNow.get()
+                override fun spots() = spotList.get()
+                override fun cluster() = clusterNow.get()
+                override fun lookup(call: String, done: (Triple<String, String, String>?) -> Unit) {
+                    Thread({
+                        val i = runCatching { runBlocking { ask(call, station) } }.getOrNull()
+                        done(i?.let { Triple(it.nameFor(prefs.nameOnly), it.city, it.locator.ifBlank { it.position?.let { p -> Geo.latLonToLocator(p) }.orEmpty() }) })
+                    }, "tui-lookup").apply { isDaemon = true; start() }
+                }
+                override fun tune(hz: Long) { cat?.send(CatCommand.Freq(hz)) }
+                override fun mode(mode: String) { ru.r3xed.qsolog.cat.CatModes.toRadio(mode, rigNow.get()?.freqHz)?.let { cat?.send(CatCommand.Mode(it)) } }
+                override fun stats() = statLines(d.all())
+                override fun import(path: String) = importFile(file(path))
+                override fun export(path: String) = file(path).let { f ->
+                    if (f.exists()) throw Exception(tr("Файл уже есть: %s", f.path))
+                    val rows = d.all().sortedBy { it.timeUtc }
+                    f.outputStream().use { o -> if (f.extension.equals("csv", true)) Csv.export(rows, o) else Adif.export(rows, o, Charsets.UTF_8, version = APP_VERSION) }
+                    tr("Сохранено связей: %s → %s", rows.size, f.absolutePath)
+                }
+                override fun backup() = backupFile(null)
+            })
+            while (!screen.done && !term.gone) {
+                val (w, h) = term.size()
+                term.draw(screen.render(w, h), w to h)
+                // Keys that came together (a held arrow, a pasted call) go in one by one before the next drawing.
+                var k = term.key(250)
+                while (k != null) { screen.key(k); k = if (screen.done) null else term.key(0) }
+            }
+        } finally {
+            bye.run()
+            runCatching { Runtime.getRuntime().removeShutdownHook(bye) }
+        }
+    }
+
+    /** A path as typed: "~" is the home folder, as a shell would have it. */
+    private fun file(path: String) = File(if (path == "~" || path.startsWith("~/")) System.getProperty("user.home") + path.drop(1) else path)
 
     /**
      * Until Ctrl+C: the transceiver on CAT (its frequency printed as it changes), the rigctld server for JTDX/WSJT-X
@@ -424,15 +574,7 @@ object Cli {
                     val before = seen.put(key, now)
                     if (before != null && now - before < 120_000L) return@DxClusterGroup
                     if (seen.size > 5000) seen.entries.removeIf { now - it.value > 120_000L }
-                    val mark = when (index.mark(s)) {
-                        DxMark.NEW_COUNTRY -> tr("НОВАЯ СТРАНА")
-                        DxMark.NEW_REGION -> tr("новая область")
-                        DxMark.NEW_RDA -> tr("новый RDA")
-                        DxMark.NEW_BAND -> tr("новый диапазон")
-                        DxMark.NEW_MODE -> tr("новый вид")
-                        DxMark.WORKED -> "✓"
-                        DxMark.NONE -> ""
-                    }
+                    val mark = markText(index.mark(s))
                     val entity = Cty.lookup(s.call)?.entity?.name.orEmpty()
                     val tail = listOf(mark, s.comment.trim(), "<${s.spotter}>").filter { it.isNotBlank() }.joinToString("  ")
                     out.println("${stamp()} DX ${String.format(java.util.Locale.ROOT, "%9.1f", s.khz)}  ${s.call.padEnd(11)} ${s.mode.padEnd(4)} ${entity.take(20).padEnd(20)} $tail")

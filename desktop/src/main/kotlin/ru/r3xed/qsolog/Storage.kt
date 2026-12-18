@@ -530,9 +530,12 @@ class Settings {
     )
 
     fun saveOnline(c: ru.r3xed.qsolog.data.OnlineConfig) {
+        val old = ru.r3xed.qsolog.data.OnlineConfig.OLD_KEYS
         c.publicMap().forEach { (k, v) -> props.setProperty(k, v.trim()) }
+        old.forEach(props::remove)
         file.outputStream().use { props.store(it, "QSO Log") }
         c.secretMap().forEach { (k, v) -> savePassword(v.trim(), account = k, key = k) }
+        keyring?.let { ring -> old.forEach { k -> runCatching { ring.deletePassword(SERVICE, k) } } }
     }
 
     private var cachedPassword: String? = null

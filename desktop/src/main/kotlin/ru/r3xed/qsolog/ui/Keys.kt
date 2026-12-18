@@ -79,7 +79,7 @@ private val AWT_NAMES = mapOf(
 
 /** The key pressed as a [Chord]: Ctrl, or ⌘ on the Mac, is the chord's Ctrl. Null for a modifier alone. */
 fun KeyEvent.chord(): Chord? = awtKeyName(key.nativeKeyCode)?.let {
-    Chord(it, ctrl = if (IS_MAC) isMetaPressed else isCtrlPressed, alt = isAltPressed, shift = isShiftPressed)
+    Chord(it, ctrl = if (IS_MAC) isMetaPressed else isCtrlPressed, alt = isAltPressed, shift = isShiftPressed, control = IS_MAC && isCtrlPressed)
 }
 
 /** [a]'s first key as a menu shortcut, when the menu can show it. */
@@ -91,7 +91,7 @@ fun menuShortcut(a: KeyAction): KeyShortcut? {
         c.key.startsWith("F") && c.key.drop(1).toIntOrNull() in 1..12 -> AwtKey.VK_F1 + c.key.drop(1).toInt() - 1
         else -> return null
     }
-    return KeyShortcut(Key(code), ctrl = c.ctrl && !IS_MAC, meta = c.ctrl && IS_MAC, alt = c.alt, shift = c.shift)
+    return KeyShortcut(Key(code), ctrl = c.ctrl && !IS_MAC || c.control, meta = c.ctrl && IS_MAC, alt = c.alt, shift = c.shift)
 }
 
 /** The keys by screen, then the callsign commands: on the first tab of the reference (F1 shows them in a dialog). */

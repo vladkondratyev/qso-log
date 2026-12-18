@@ -96,7 +96,7 @@ private val MENU_ACTIONS = setOf(
     KeyAction.NEW_QSO, KeyAction.MAP, KeyAction.HISTORY, KeyAction.SETTINGS,
     KeyAction.DX_CLUSTER, KeyAction.PROPAGATION, KeyAction.AWARDS, KeyAction.REFERENCE, KeyAction.ONLINE_LOGS, KeyAction.LOTW_SYNC,
     KeyAction.IMPORT_ADIF, KeyAction.SELECT_PART, KeyAction.BACKUP, KeyAction.LOG_VIEW, KeyAction.NEXT_STATION,
-)
+) + if (IS_MAC) setOf(KeyAction.FULL_SCREEN) else emptySet()
 
 /**
  * The menu bar shows [a]'s item: always in the full interface; in "Простой интерфейс" only the everyday ones and those
@@ -172,6 +172,7 @@ fun main(args: Array<String>) {
         System.setProperty("apple.laf.useScreenMenuBar", "true")
         System.setProperty("apple.awt.application.name", "QSO-LOG")
     }
+    StartupArchive.prepare()
     application {
         val state = remember { AppState() }
         var mainMenu by remember { mutableStateOf<MenuActions?>(null) }
@@ -239,6 +240,7 @@ fun main(args: Array<String>) {
             }
             // The card in CW with the key line on: F1–F8 send the messages, on top of the card's own keys.
             if (inCard && state.cwKey(c)) true
+            else if (hit(KeyAction.FULL_SCREEN)) { FullScreen.toggleActive(state); true }
             else if (hit(KeyAction.NEW_QSO)) { state.addQso(); true }
             else if (hit(KeyAction.EXPORT_ADIF)) { state.openExport(ExportFormat.ADIF, selectedOnly = false); true }
             else if (hit(KeyAction.EDIT_LAST)) { state.editLast(); true }
@@ -513,6 +515,8 @@ fun androidx.compose.ui.window.FrameWindowScope.AppMenuBar(state: AppState, m: M
                     CheckboxItem(sc.label, checked = state.uiScale == sc, onCheckedChange = { state.changeUiScale(sc) })
                 }
             }
+            // Windows, Linux: the window's own key handler does F11, Swing's menu shortcut for it does not work there.
+            Item(tr("Полный экран") + (if (IS_MAC) "" else KeyMap.label(KeyAction.FULL_SCREEN, false).ifEmpty { null }?.let { " ($it)" }.orEmpty()), shortcut = if (IS_MAC) menuShortcut(KeyAction.FULL_SCREEN) else null, onClick = { FullScreen.toggle(state, window) })
             Separator()
             CheckboxItem(tr("Журнал таблицей"), checked = state.tableMode, shortcut = menuShortcut(KeyAction.LOG_VIEW), onCheckedChange = { state.toggleTableMode() })
             CheckboxItem(tr("Компактный журнал"), checked = state.compactLog, onCheckedChange = { state.toggleCompactLog() })
@@ -555,6 +559,7 @@ fun androidx.compose.ui.window.FrameWindowScope.AppMenuBar(state: AppState, m: M
         }
         Menu(tr("Трансивер")) {
             if (full || state.catConfig.enabled || state.rig != null) Item(tr("Пульт трансивера"), enabled = state.catConfig.enabled || state.rig != null, onClick = { state.showRigPanel = true })
+            if (full) Item(tr("Приём FT8 / FT4"), onClick = state::openFt8)
             Item(tr("CAT и программы…"), onClick = { state.openSettings(page = ru.r3xed.qsolog.SettingsPage.HARDWARE) })
             if (menuShows(state, KeyAction.NEXT_STATION)) {
                 Separator()
@@ -584,6 +589,8 @@ fun androidx.compose.ui.window.FrameWindowScope.AppMenuBar(state: AppState, m: M
             Item(tr("Сообщить о проблеме"), onClick = {
                 runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(ProblemReport.url(APP_VERSION, System.getProperty("os.name") + " " + System.getProperty("os.version"), System.getProperty("os.arch")))) }
             })
+            Separator()
+            Item(Donate.title + "…", onClick = { state.showDonate = true })
         }
     }
 }
@@ -638,6 +645,7 @@ fun paletteCommands(state: AppState, files: Exports): List<PaletteCommand> {
         PaletteCommand(tr("Карта QSO"), k(KeyAction.MAP), state::openMap),
         PaletteCommand(tr("DX-кластер"), k(KeyAction.DX_CLUSTER), state::openDxCluster),
         PaletteCommand(tr("Бендмап"), "", state::openBandmap),
+        PaletteCommand(tr("Приём FT8 / FT4"), "", state::openFt8),
         PaletteCommand(tr("История поиска"), k(KeyAction.HISTORY), state::openHistory),
         PaletteCommand(tr("Справка и калькуляторы"), k(KeyAction.REFERENCE), state::openReference),
         PaletteCommand(tr("Настройки"), k(KeyAction.SETTINGS)) { state.openSettings() },
@@ -659,12 +667,14 @@ fun paletteCommands(state: AppState, files: Exports): List<PaletteCommand> {
         PaletteCommand(tr("Открыть папку копий"), "", state::openBackupFolder),
         PaletteCommand(tr("Компактный журнал"), "", state::toggleCompactLog),
         PaletteCommand(tr("Журнал таблицей"), k(KeyAction.LOG_VIEW), state::toggleTableMode),
+        PaletteCommand(tr("Полный экран"), k(KeyAction.FULL_SCREEN)) { FullScreen.toggleActive(state) },
         PaletteCommand(tr("Крупнее"), "$m+") { state.zoomIn() },
         PaletteCommand(tr("Мельче"), "$m−") { state.zoomOut() },
         PaletteCommand(tr("Обычный размер (100%)"), "${m}0") { state.zoomReset() },
         PaletteCommand("CONTEST MODE", k(KeyAction.CONTEST_MODE), state::toggleContestMode),
         PaletteCommand(tr("Горячие клавиши"), k(KeyAction.KEYS_HELP)) { state.showKeys = true },
         PaletteCommand(tr("Что нового")) { state.showWhatsNew = true },
+        PaletteCommand(Donate.title) { state.showDonate = true },
     ) + state.savedFilters.map { f -> PaletteCommand(tr("Фильтр: %s", f.name)) { state.applySavedFilter(f) } } +
         (state.activation?.let { listOf(PaletteCommand(tr("Завершить активацию %s", it.title)) { state.stopActivation(export = true) }) } ?: emptyList())
 }
@@ -749,6 +759,7 @@ fun App(state: AppState, files: Exports) {
                         Pane.Reference -> ReferencePane(onClose = state::closeReference, myPosition = state.settings.myPosition)
                         Pane.Awards -> ru.r3xed.qsolog.ui.AwardsPane(state)
                         Pane.Propagation -> ru.r3xed.qsolog.ui.PropagationPane(state)
+                        Pane.Ft8 -> ru.r3xed.qsolog.ui.Ft8Pane(state)
                     }
                 }
             }
@@ -821,6 +832,7 @@ fun App(state: AppState, files: Exports) {
             if (!state.showWhatsNew) ru.r3xed.qsolog.ui.UpdateDialog(state)
             state.adifImport?.let { (name, bytes) -> ru.r3xed.qsolog.ui.AdifImportDialog(name, bytes, onImport = { state.importAdif(bytes, it) }, onDismiss = { state.adifImport = null }) }
             // Not over the first-start setup: it waits until the log.
+            if (state.showDonate) ru.r3xed.qsolog.ui.DonateDialog { state.showDonate = false }
             if (state.showWhatsNew && state.pane != Pane.Welcome) ru.r3xed.qsolog.ui.WhatsNewDialog(APP_VERSION, desktop = true, onClose = state::closeWhatsNew)
             if (state.historyAsk) HistoryOnDialog(onConfirm = { state.changeHistoryOn(true) }, onDismiss = { state.historyAsk = false })
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp).widthIn(max = 640.dp))

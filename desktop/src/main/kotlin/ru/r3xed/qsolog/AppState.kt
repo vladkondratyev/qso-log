@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import ru.r3xed.qsolog.cat.CatConfig
 import ru.r3xed.qsolog.cat.CatFormat
@@ -100,6 +101,8 @@ import java.time.ZoneOffset
 
 enum class Pane {
     Empty, Edit, Settings, Map, Welcome, Reference,
+    /** FT8 and FT4 from the transceiver's sound. */
+    Ft8,
     /** The simplified contact card of the contest mode. */
     Contest,
     /** Charts of the log: bands, modes, days, stations… */
@@ -334,7 +337,7 @@ class AppState {
 
     fun changeStationFilter(call: String?) {
         stationFilter = call
-        reload()
+        filterLog()
     }
 
     private fun saveStations(list: List<MyStation>) {
@@ -464,6 +467,8 @@ class AppState {
     var qsos by mutableStateOf<List<Qso>>(emptyList()); private set
     /** The whole log regardless of the search, for the map. */
     var allQsos by mutableStateOf<List<Qso>>(emptyList()); private set
+    /** One reading of the log at a time (declared here: the constructor below already reads it). */
+    private val readLock = Mutex()
 
     /** The districts of the award RDA in the log; counted when the card first needs them, again after the log changes. */
     val rdaWorked: Set<String> by androidx.compose.runtime.derivedStateOf { ru.r3xed.qsolog.data.Rda.worked(allQsos) }
@@ -965,6 +970,7 @@ class AppState {
 
     /** "Что нового" is open: once after an update (not on the first install), or from the settings. */
     var showWhatsNew by mutableStateOf(false)
+    var showDonate by mutableStateOf(false)
 
     fun closeWhatsNew() {
         showWhatsNew = false
@@ -1022,37 +1028,49 @@ class AppState {
 
     // ---------- log ----------
 
-    fun reload() {
+    private var filterJob: Job? = null
+
+    /**
+     * The log after it changed: [changed] — the contacts saved or deleted, only they are read; null — the whole log.
+     * One reading after another, so a longer one cannot bring back what a later one has changed.
+     */
+    fun reload(changed: Collection<Long>? = null) {
         scope.launch {
-            val (all, list) = withContext(Dispatchers.IO) {
-                val all = db.all()
-                all to QsoDb.search(all, query)
+            readLock.withLock {
+                val ids = changed?.toSet()
+                if (ids == null) showLog { withContext(Dispatchers.IO) { db.all() } }
+                else withContext(Dispatchers.IO) { ids.mapNotNull(db::get) }.let { rows -> showLog { ru.r3xed.qsolog.data.mergeLog(allQsos, ids, rows) } }
+                total = allQsos.size
+                wifi.changed()
             }
-            allQsos = all
-            // "Станция": only the contacts made under that callsign of mine.
-            val mine = stationFilter?.takeIf { stationCalls.size > 1 }
-            val f = logFilter
-            qsos = list.filter { (mine == null || it.myCall.equals(mine, ignoreCase = true)) && (!f.active || f.matches(it)) }
-            total = all.size
-            wifi.changed()
         }
     }
 
-    private var filterJob: Job? = null
-
-    /** The search over the log already read: the database is not read again at every letter, an older search gives way. */
+    /** The search and the filters over the log already read: the database is not read at every letter, an older search gives way. */
     private fun filterLog() {
         filterJob?.cancel()
-        filterJob = scope.launch {
-            val all = allQsos
+        filterJob = scope.launch { showLog { allQsos } }
+    }
+
+    /** [read] as the log, and what the search, the station and the filter leave of it, worked out off the main thread. */
+    private suspend fun showLog(read: suspend () -> List<Qso>) {
+        val was = allQsos
+        val all = read()
+        while (true) {
             val q = query
+            // "Станция": only the contacts made under that callsign of mine.
             val mine = stationFilter?.takeIf { stationCalls.size > 1 }
             val f = logFilter
             val found = withContext(Dispatchers.Default) {
-                QsoDb.search(all, q).filter { (mine == null || it.myCall.equals(mine, ignoreCase = true)) && (!f.active || f.matches(it)) }
+                ru.r3xed.qsolog.data.searchQsos(all, q).filter { (mine == null || it.myCall.equals(mine, ignoreCase = true)) && (!f.active || f.matches(it)) }
             }
-            // The log was read anew meanwhile: that reading has filtered it by the same query.
-            if (allQsos === all) qsos = found
+            // Something was typed or chosen meanwhile: the new log is shown by the new search, not the old one.
+            if (q != query || f != logFilter || mine != stationFilter?.takeIf { stationCalls.size > 1 }) continue
+            // A search over a log read anew (or with a row deleted) meanwhile: that reading shows it by the same search.
+            if (all === was && allQsos !== was) return
+            allQsos = all
+            qsos = found
+            return
         }
     }
 
@@ -1110,7 +1128,7 @@ class AppState {
         rememberSearch(requireNew = false)
         loadHistory(call)
         query = ""
-        reload()
+        filterLog()
     }
 
     fun delete(qso: Qso) {
@@ -1121,7 +1139,7 @@ class AppState {
         scope.launch {
             withContext(Dispatchers.IO) { db.delete(qso.id) }
             if ((pane == Pane.Edit || pane == Pane.Contest) && form.id == qso.id) pane = editReturn
-            reload()
+            reload(listOf(qso.id))
             val t = utc(qso.timeUtc)
             // Date and time say which contact went: the log may hold several with the same callsign.
             val left = allQsos.count { it.call == qso.call }
@@ -1154,8 +1172,8 @@ class AppState {
     private fun restore(qso: Qso) {
         scope.launch {
             // A fresh change time: a deletion already sent to the table must not win over the undo.
-            withContext(Dispatchers.IO) { db.save(qso.copy(id = 0, updatedAt = System.currentTimeMillis())) }
-            reload()
+            val id = withContext(Dispatchers.IO) { db.save(qso.copy(id = 0, updatedAt = System.currentTimeMillis())) }
+            reload(listOf(id))
         }
     }
 
@@ -1495,7 +1513,7 @@ class AppState {
         cardFromLog = true
         loadHistory(last.call)
         query = ""
-        reload()
+        filterLog()
         // Without an account there is nothing to update: the card keeps what the log had.
         if (hasQrzAccount) lookupJob = scope.launch { runLookup(last.call) }
     }
@@ -1970,7 +1988,7 @@ class AppState {
         saveJob = scope.launch {
             lastSavedId = withContext(Dispatchers.IO) { db.save(finalQso) }
             lastSavedId?.let { keepPhoto(it, savedPhotoUrl, f.call) }
-            reload()
+            reload(listOfNotNull(lastSavedId))
             val note = if (finalQso.pendingLookup) tr(". Данные QRZ.ru не получены: обновите их кнопкой ⟳ в логе") else ""
             if (f.isNew) { newSavedId = lastSavedId; newSavedTick++; queueHamlog(listOfNotNull(lastSavedId?.takeIf { !ru.r3xed.qsolog.data.Swl.isSwl(finalQso) })) }
             if (!quiet) say((if (f.isNew) tr("Связь с %s записана", f.call) else tr("Изменения сохранены")) + note)
@@ -2075,7 +2093,7 @@ class AppState {
         allQsos = allQsos.filter { it.id !in ids }
         scope.launch {
             withContext(Dispatchers.IO) { db.deleteMany(ids) }
-            reload()
+            reload(ids)
             _messages.send(Message(tr("Удалено связей: %s", list.size)) { restoreMany(list) })
         }
     }
@@ -2428,7 +2446,7 @@ class AppState {
      * behind it. Backspace in the address of "Обмен по Wi-Fi" asked to delete the picked contacts (GitHub #18).
      */
     val dialogOpen: Boolean
-        get() = paneDialogs > 0 || showLanSync || showTransfer || showSelect || showKeys || showPalette || showRigPanel || showWhatsNew || historyAsk ||
+        get() = paneDialogs > 0 || showLanSync || showTransfer || showSelect || showKeys || showPalette || showRigPanel || showWhatsNew || showDonate || historyAsk ||
             exportTarget != null || contestTarget != null || uploadTarget != null || eqslInbox != null || adifImport != null || logDeleteAsk != null || historyDeleteAsk != null
     /** What the sync's window shows (see [ru.r3xed.qsolog.lan.WifiSync]). */
     var wifiState by mutableStateOf(ru.r3xed.qsolog.lan.WifiSyncState()); private set
@@ -3142,6 +3160,34 @@ class AppState {
     }
 
     val remote = RemoteDesktop(this, prefs)
+
+    /** "FT8 / FT4": receiving on the computer itself, see [ru.r3xed.qsolog.ft8.Ft8Desktop]. */
+    val ft8 by lazy { ru.r3xed.qsolog.ft8.Ft8Desktop(this, prefs) }
+
+    fun openFt8() { outsideCard { pane = Pane.Ft8 } }
+
+    internal fun ft8Mark(d: ru.r3xed.qsolog.ft8.Ft8Decode, ft4: Boolean): ru.r3xed.qsolog.data.DxMark {
+        if (d.msg.from.isEmpty()) return ru.r3xed.qsolog.data.DxMark.NONE
+        val idx = dxAlertIndex?.takeIf { it.first === allQsos }?.second ?: ru.r3xed.qsolog.data.DxLogIndex(allQsos).also { dxAlertIndex = allQsos to it }
+        val khz = (catRig?.freqHz ?: return ru.r3xed.qsolog.data.DxMark.NONE) / 1000.0
+        return idx.mark(ru.r3xed.qsolog.data.DxSpot(call = d.msg.from, khz = khz, spotter = "", comment = if (ft4) "FT4" else "FT8", timeUtc = d.slotMs))
+    }
+
+    fun ft8Bands(ft4: Boolean): List<Pair<String, Long>> =
+        ru.r3xed.qsolog.data.BANDS.filter { it in enabledBands }.mapNotNull { b -> BandPlan.freq(b, if (ft4) "FT4" else "FT8")?.let { b to it } }
+
+    fun ft8Tune(hz: Long, ft4: Boolean) { rigTune(hz); CatModes.toRadio(if (ft4) "FT4" else "FT8", hz)?.let(::rigSend) }
+
+    /** A station of the list into a new card; closing it leads back to the list. */
+    fun ft8Card(d: ru.r3xed.qsolog.ft8.Ft8Decode, ft4: Boolean) {
+        val mode = if (ft4) "FT4" else "FT8"
+        newQso()
+        editReturn = Pane.Ft8
+        catRig?.freqHz?.let { setFreq(ru.r3xed.qsolog.cat.CatFormat.mhz(it)) }
+        if (form.mode != mode) form = withMode(form, mode)
+        form = form.copy(rstSent = ru.r3xed.qsolog.ft8.Ft8.report(d.snr))
+        setCall(d.msg.from)
+    }
 
     /** A phone of the remote station tunes the radio: the frequency and the mode, nothing else. */
     internal fun remoteCommand(c: ru.r3xed.qsolog.cat.CatCommand) {
@@ -3877,7 +3923,7 @@ class AppState {
 
     fun changeLogFilter(f: ru.r3xed.qsolog.data.LogFilter) {
         logFilter = f.copy(name = "", query = "", station = null)
-        reload()
+        filterLog()
     }
 
     /** "Мои фильтры": the search, the station and the filter saved under a name. */
@@ -3895,7 +3941,7 @@ class AppState {
         logFilter = f.copy(name = "", query = "", station = null)
         stationFilter = f.station?.takeIf { it in stationCalls }
         query = f.query
-        reload()
+        filterLog()
     }
 
     fun deleteSavedFilter(name: String) {
@@ -4062,6 +4108,10 @@ class AppState {
     var mapSpots by mutableStateOf(prefs.text("map_spots", "true") == "true"); private set
     var mapGreyLine by mutableStateOf(prefs.text("map_grey", "true") == "true"); private set
 
+    /** "Связи" over the QSO map: the log's callsigns on it, and which of them. */
+    var mapFilter by mutableStateOf(ru.r3xed.qsolog.data.MapFilter.decode(prefs.text("map_filter"))); private set
+
+    fun changeMapFilter(f: ru.r3xed.qsolog.data.MapFilter) { mapFilter = f; prefs.putText("map_filter", f.encode()) }
     fun changeMapSpots(on: Boolean) { mapSpots = on; prefs.putText("map_spots", on.toString()) }
     fun changeMapGreyLine(on: Boolean) { mapGreyLine = on; prefs.putText("map_grey", on.toString()) }
 
@@ -4154,7 +4204,7 @@ class AppState {
         scope.launch {
             val r = when (log) {
                 ru.r3xed.qsolog.data.OnlineLog.QRZCOM -> ru.r3xed.qsolog.data.OnlineLogs.uploadQrzCom(c.qrzcomKey, list, USER_AGENT)
-                ru.r3xed.qsolog.data.OnlineLog.CLUBLOG -> ru.r3xed.qsolog.data.OnlineLogs.uploadClubLog(c.clublogEmail, c.clublogPassword, call, c.clublogAppKey, list, USER_AGENT)
+                ru.r3xed.qsolog.data.OnlineLog.CLUBLOG -> ru.r3xed.qsolog.data.ClubLog(c.clublogToken, call, USER_AGENT).upload(list)
                 ru.r3xed.qsolog.data.OnlineLog.EQSL -> ru.r3xed.qsolog.data.OnlineLogs.uploadEqsl(c.eqslUser, c.eqslPassword, c.eqslNickname, list, USER_AGENT)
                 ru.r3xed.qsolog.data.OnlineLog.HAMLOG -> hamlog.upload(list, call)
                 ru.r3xed.qsolog.data.OnlineLog.LOTW -> lotwCert?.let { cert ->
@@ -4666,7 +4716,7 @@ class AppState {
             closeEditor()
         }
         if (added.isEmpty()) return
-        reload()
+        reload(added.map { it.id })
         queueHamlog(added.filter { !ru.r3xed.qsolog.data.Swl.isSwl(it) }.map { it.id })
         // The log shows the new contact, as after saving a card (a new day's group would start above the view).
         newSavedId = added.maxByOrNull { it.timeUtc }?.id
@@ -4675,7 +4725,7 @@ class AppState {
         if (hasQrzAccount) added.filter { it.pendingLookup }.forEach { q ->
             refreshing = refreshing + q.id
             try { fillFromQrz(q) } finally { refreshing = refreshing - q.id }
-            reload()
+            reload(listOf(q.id))
         }
     }
 

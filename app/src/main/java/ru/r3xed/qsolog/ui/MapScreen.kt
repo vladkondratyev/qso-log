@@ -2,12 +2,10 @@ package ru.r3xed.qsolog.ui
 
 import ru.r3xed.qsolog.tr
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
-import android.graphics.drawable.BitmapDrawable
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -39,26 +37,21 @@ import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
-import org.osmdroid.views.overlay.Marker
 import ru.r3xed.qsolog.AppViewModel
 import ru.r3xed.qsolog.MAP_LAYER_SOURCE
 import ru.r3xed.qsolog.Screen
-import ru.r3xed.qsolog.data.Qso
-
-/** One point per callsign: the most recent contact and how many there were. */
-private class Station(val latest: Qso, val count: Int)
+import ru.r3xed.qsolog.data.MapFilter
+import ru.r3xed.qsolog.data.MapStation
 
 /** Map of every station in the log. Tapping a point opens the latest contact with that callsign. */
 @Composable
 fun MapScreen(vm: AppViewModel) {
     BackHandler { vm.screen = Screen.Log }
     val x = LocalExtra.current
-    val stations = remember(vm.allQsos) {
-        vm.allQsos.filter { it.lat != null && it.lon != null }
-            .groupBy { it.call }
-            .map { (_, list) -> Station(list.maxBy { it.timeUtc }, list.size) }
-    }
-    val withoutPosition = remember(vm.allQsos) { vm.allQsos.filter { it.lat == null || it.lon == null }.map { it.call }.distinct().size }
+    val filter = vm.mapFilter
+    val contacts = remember(vm.allQsos, filter) { filter.contacts(vm.allQsos) }
+    val stations = remember(contacts) { MapFilter.stations(contacts) }
+    val withoutPosition = remember(contacts) { contacts.filter { it.lat == null || it.lon == null }.map { it.call }.distinct().size }
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -68,7 +61,7 @@ fun MapScreen(vm: AppViewModel) {
             Column(Modifier.weight(1f)) {
                 Text(tr("Карта QSO"), style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    tr("позывных на карте: %s", stations.size) + if (withoutPosition > 0) tr(" · без координат: %s", withoutPosition) else "",
+                    (if (filter.on) tr("позывных на карте: %s", stations.size) else tr("связи скрыты")) + if (withoutPosition > 0) tr(" · без координат: %s", withoutPosition) else "",
                     style = MaterialTheme.typography.bodyMedium, color = x.muted,
                 )
             }
@@ -77,6 +70,7 @@ fun MapScreen(vm: AppViewModel) {
         // Conditions as layers too: MUF of the ionosondes, D-RAP absorption, the aurora, who heard my callsign.
         androidx.compose.runtime.LaunchedEffect(vm.mapLayers) { if (vm.mapLayers.isNotEmpty()) vm.refreshPropagation(vm.mapLayers.map { MAP_LAYER_SOURCE.getValue(it) }.toSet()) }
         Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp, vertical = 2.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            MapContactsChip(filter, stations.size, vm.allQsos, vm::changeMapFilter)
             androidx.compose.material3.FilterChip(selected = vm.mapSpots, onClick = { vm.changeMapSpots(!vm.mapSpots) }, label = { Text(tr("Споты кластера") + if (vm.mapSpots) " · ${vm.dxSpots.size}" else "") })
             androidx.compose.material3.FilterChip(selected = vm.mapGreyLine, onClick = { vm.changeMapGreyLine(!vm.mapGreyLine) }, label = { Text(tr("Серая зона")) })
             listOf("heard" to tr("Меня слышат"), "muf" to "MUF", "drap" to tr("Поглощение"), "aurora" to tr("Сияние")).forEach { (k, t) ->
@@ -88,7 +82,7 @@ fun MapScreen(vm: AppViewModel) {
             style = MaterialTheme.typography.bodyMedium, color = x.muted, modifier = Modifier.padding(horizontal = 16.dp),
         )
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (stations.isEmpty() && !(vm.mapSpots && vm.dxSpots.isNotEmpty()) && vm.mapLayers.isEmpty()) {
+            if (filter.on && !filter.active && stations.isEmpty() && !(vm.mapSpots && vm.dxSpots.isNotEmpty()) && vm.mapLayers.isEmpty()) {
                 Text(
                     tr("В логе пока нет связей с известным QTH. Точки появятся, когда QRZ.ru вернёт координаты абонента или вы впишете его локатор."),
                     style = MaterialTheme.typography.bodyLarge, color = x.muted,
@@ -102,7 +96,7 @@ fun MapScreen(vm: AppViewModel) {
 }
 
 @Composable
-private fun StationsMap(vm: AppViewModel, stations: List<Station>) {
+private fun StationsMap(vm: AppViewModel, stations: List<MapStation>) {
     val context = LocalContext.current
     // Map tiles stay light in the dark theme too, so labels keep dark fills with white text.
     val accent = 0xFF0A5C8A.toInt()
@@ -140,6 +134,25 @@ private fun StationsMap(vm: AppViewModel, stations: List<Station>) {
     val layers = vm.mapLayers
     val prop = vm.prop
     val me = vm.settings.myPosition
+    val myCall = vm.settings.myCall
+    // The log's contacts first: the MUF and the spots are drawn over them, my station on top of all.
+    val labels = remember(stations, spots, layers, prop, me, myCall) {
+        buildList {
+            stations.forEach { st -> add(MapLabel(GeoPoint(st.latest.lat!!, st.latest.lon!!), st.label, accent) { vm.edit(st.latest, from = Screen.Map) }) }
+            // MUF of the ionosondes: a label with the value, coloured by it.
+            if ("muf" in layers) prop.ionosondes.filter { it.confidence >= 25 }.forEach { io ->
+                add(MapLabel(GeoPoint(io.point.lat, io.point.lon), "%.0f".format(io.mufMhz) + " " + tr("МГц"), mufColor(io.mufMhz)))
+            }
+            // Spots: one per callsign (the newest), at the centre of its country, in the colour of the "new" marks.
+            spots.distinctBy { it.call }.forEach { s ->
+                val e = ru.r3xed.qsolog.data.Cty.lookup(s.call)?.entity ?: return@forEach
+                add(MapLabel(GeoPoint(e.lat, e.lon), s.call + " " + (s.band ?: ""), 0xFFB07000.toInt()) { vm.openDxCluster() })
+            }
+            me?.let { add(MapLabel(GeoPoint(it.lat, it.lon), myCall.ifBlank { tr("Я") }, dark, home = true)) }
+        }
+    }
+    // The view is placed once: new spots must not take the map away from where it was moved to.
+    val placed = remember { booleanArrayOf(false) }
     AndroidView(factory = { map }, modifier = Modifier.fillMaxSize().clipToBounds(), update = { v ->
         v.overlays.clear()
         // Grid layers (D-RAP absorption, aurora) and the paths to whoever heard my callsign, drawn in one overlay.
@@ -174,10 +187,6 @@ private fun StationsMap(vm: AppViewModel, stations: List<Station>) {
                 }
             }
         })
-        // MUF of the ionosondes: a label with the value, coloured by it.
-        if ("muf" in layers) prop.ionosondes.filter { it.confidence >= 25 }.forEach { io ->
-            v.overlays.add(labelMarker(v, GeoPoint(io.point.lat, io.point.lon), "%.0f".format(io.mufMhz) + " " + tr("МГц"), mufColor(io.mufMhz)) { true })
-        }
         if (grey) v.overlays.add(org.osmdroid.views.overlay.Polygon(v).apply {
             points = ru.r3xed.qsolog.data.Sun.night(tick).map { GeoPoint(it.lat.coerceIn(-85.0, 85.0), it.lon) }
             fillPaint.color = 0x55101820
@@ -186,40 +195,33 @@ private fun StationsMap(vm: AppViewModel, stations: List<Station>) {
             setOnClickListener { _, _, _ -> false }
             infoWindow = null
         })
-        // Spots: one per callsign (the newest), at the centre of its country, in the colour of the "new" marks.
-        spots.distinctBy { it.call }.forEach { s ->
-            val e = ru.r3xed.qsolog.data.Cty.lookup(s.call)?.entity ?: return@forEach
-            val label = s.call + " " + (s.band ?: "")
-            v.overlays.add(labelMarker(v, GeoPoint(e.lat, e.lon), label, 0xFFB07000.toInt()) { vm.openDxCluster(); true })
-        }
-        val points = mutableListOf<GeoPoint>()
-        stations.forEach { st ->
-            val q = st.latest
-            val p = GeoPoint(q.lat!!, q.lon!!)
-            points += p
-            val label = if (st.count > 1) "${q.call} ×${st.count}" else q.call
-            v.overlays.add(labelMarker(v, p, label, accent) { vm.edit(q, from = Screen.Map); true })
-        }
-        // My station last, so it is drawn on top of the stations around it.
-        vm.settings.myPosition?.let { me ->
-            val p = GeoPoint(me.lat, me.lon)
-            points += p
-            v.overlays.add(labelMarker(v, p, vm.settings.myCall.ifBlank { tr("Я") }, dark, home = true) { true })
-        }
-        val saved = vm.mapPosition
-        if (saved != null) {
-            v.controller.setZoom(saved.third)
-            v.controller.setCenter(GeoPoint(saved.first, saved.second))
-        } else if (points.size == 1) {
-            v.controller.setZoom(6.0)
-            v.controller.setCenter(points[0])
-        } else {
-            val box = BoundingBox.fromGeoPointsSafe(points).increaseByScale(1.3f)
-            v.addOnFirstLayoutListener { _, _, _, _, _ -> v.zoomToBoundingBox(box, false) }
-            if (v.width > 0) v.zoomToBoundingBox(box, false)
+        v.overlays.add(LabelsOverlay(v.context, labels))
+        if (!placed[0]) {
+            placed[0] = true
+            val saved = vm.mapPosition
+            if (saved != null) {
+                v.controller.setZoom(saved.third)
+                v.controller.setCenter(GeoPoint(saved.first, saved.second))
+            } else fitPoints(v, stations.map { GeoPoint(it.latest.lat!!, it.latest.lon!!) } + listOfNotNull(me?.let { GeoPoint(it.lat, it.lon) }))
         }
         v.invalidate()
     })
+}
+
+/**
+ * Shows all of [points]; with none, the whole world. BoundingBox.fromGeoPoints gives ±1.8e308 for an empty list, and
+ * osmdroid then brings the longitude back by 360° at a time for ever: the app froze and Android closed it (3.6.1).
+ */
+private fun fitPoints(v: MapView, points: List<GeoPoint>) {
+    when (points.size) {
+        0 -> { v.controller.setZoom(v.minZoomLevel); v.controller.setCenter(GeoPoint(25.0, 15.0)) }
+        1 -> { v.controller.setZoom(6.0); v.controller.setCenter(points[0]) }
+        else -> {
+            val box = BoundingBox.fromGeoPointsSafe(points).increaseByScale(1.3f)
+            if (v.width > 0) v.zoomToBoundingBox(box, false)
+            else v.addOnFirstLayoutListener { _, _, _, _, _ -> v.zoomToBoundingBox(box, false) }
+        }
+    }
 }
 
 /** A point of [PointsMap]: a label, its colour (starred entries stand out) and what a tap does. */
@@ -257,77 +259,102 @@ fun PointsMap(points: List<MapPoint>, me: ru.r3xed.qsolog.data.LatLon?, myCall: 
     }
     AndroidView(factory = { map }, modifier = modifier.clipToBounds(), update = { v ->
         v.overlays.clear()
-        val geo = mutableListOf<GeoPoint>()
         // Starred last, so they are drawn above the others.
-        points.sortedBy { it.starred }.forEach { pt ->
-            val p = GeoPoint(pt.pos.lat, pt.pos.lon)
-            geo += p
-            v.overlays.add(labelMarker(v, p, if (pt.starred) "★ ${pt.label}" else pt.label, if (pt.starred) star else accent) { pt.onClick(); true })
-        }
-        me?.let {
-            val p = GeoPoint(it.lat, it.lon)
-            geo += p
-            v.overlays.add(labelMarker(v, p, myCall.ifBlank { tr("Я") }, dark, home = true) { true })
-        }
-        if (geo.size == 1) {
-            v.controller.setZoom(6.0)
-            v.controller.setCenter(geo[0])
-        } else if (geo.size > 1) {
-            val box = BoundingBox.fromGeoPointsSafe(geo).increaseByScale(1.3f)
-            v.addOnFirstLayoutListener { _, _, _, _, _ -> v.zoomToBoundingBox(box, false) }
-            if (v.width > 0) v.zoomToBoundingBox(box, false)
-        }
+        val labels = points.sortedBy { it.starred }.map { pt ->
+            MapLabel(GeoPoint(pt.pos.lat, pt.pos.lon), if (pt.starred) "★ ${pt.label}" else pt.label, if (pt.starred) star else accent) { pt.onClick() }
+        } + listOfNotNull(me?.let { MapLabel(GeoPoint(it.lat, it.lon), myCall.ifBlank { tr("Я") }, dark, home = true) })
+        v.overlays.add(LabelsOverlay(v.context, labels))
+        fitPoints(v, labels.map { it.at })
         v.invalidate()
     })
 }
 
-private fun labelMarker(map: MapView, p: GeoPoint, label: String, color: Int, home: Boolean = false, onClick: () -> Boolean) =
-    Marker(map).apply {
-        position = p
-        title = label
-        val (drawable, dotY) = labelIcon(map.context, label, color, home)
-        icon = drawable
-        // Anchor on the dot, not on the label, so the point is exactly on the QTH.
-        setAnchor(Marker.ANCHOR_CENTER, dotY)
-        setOnMarkerClickListener { _, _ -> onClick() }
-        setInfoWindow(null)
-    }
+/** A callsign (or a value) at a point of the map; [home]: my own station, a larger target (rings). */
+private class MapLabel(val at: GeoPoint, val text: String, val color: Int, val home: Boolean = false, val onClick: (() -> Unit)? = null)
 
 /**
- * Callsign in a rounded label above a dot, drawn large enough to read outdoors.
- * [home]: my own station, drawn as a larger target (rings) so it stands out from the stations worked.
- * Returns the icon and the dot's vertical position as a fraction of the icon height.
+ * All the labels in one layer, drawn straight on the map and only where it is seen: a picture per callsign took
+ * megabytes for a big log and was made anew with every spot. With more than [CROWD] in sight, a label that would lie
+ * on another one is left out (its dot stays); zooming in brings it back.
  */
-private fun labelIcon(context: Context, text: String, color: Int, home: Boolean = false): Pair<BitmapDrawable, Float> {
-    val d = context.resources.displayMetrics.density
-    val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        this.color = android.graphics.Color.WHITE
+private class LabelsOverlay(context: Context, private val labels: List<MapLabel>) : org.osmdroid.views.overlay.Overlay() {
+    private val d = context.resources.displayMetrics.density
+    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
         textSize = 16 * d
         typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
     }
-    val padH = 8 * d
-    val padV = 5 * d
-    val textW = textPaint.measureText(text)
-    val fm = textPaint.fontMetrics
-    val labelH = (fm.descent - fm.ascent) + 2 * padV
-    val gap = 4 * d
-    val dotR = (if (home) 11 else 7) * d
-    val w = (textW + 2 * padH).coerceAtLeast(2 * dotR + 4 * d)
-    val h = labelH + gap + 2 * dotR + 2 * d
-    val bmp = Bitmap.createBitmap(w.toInt() + 2, h.toInt() + 2, Bitmap.Config.ARGB_8888)
-    val c = Canvas(bmp)
-    val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
-    val white = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = android.graphics.Color.WHITE }
-    c.drawRoundRect(RectF(1f, 1f, w, labelH), 8 * d, 8 * d, fill)
-    c.drawText(text, 1f + (w - textW) / 2, 1f + padV - fm.ascent, textPaint)
-    val cy = labelH + gap + dotR
-    c.drawCircle(w / 2 + 1f, cy, dotR + 2 * d, white)
-    c.drawCircle(w / 2 + 1f, cy, dotR, fill)
-    if (home) {
-        c.drawCircle(w / 2 + 1f, cy, dotR * 0.62f, white)
-        c.drawCircle(w / 2 + 1f, cy, dotR * 0.34f, fill)
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val white = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
+    private val ascent = text.fontMetrics.ascent
+    private val boxH = text.fontMetrics.descent - ascent + 10 * d
+    private val widths = FloatArray(labels.size) { -1f }
+    private val pt = android.graphics.Point()
+
+    private fun dot(l: MapLabel) = (if (l.home) 11 else 7) * d
+    private fun width(i: Int): Float { if (widths[i] < 0) widths[i] = text.measureText(labels[i].text) + 16 * d; return widths[i] }
+
+    /** The label's box above its dot, whose centre is at [x], [y]. */
+    private fun box(i: Int, x: Float, y: Float): RectF {
+        val w = width(i); val bottom = y - dot(labels[i]) - 4 * d
+        return RectF(x - w / 2, bottom - boxH, x + w / 2, bottom)
     }
-    return BitmapDrawable(context.resources, bmp) to cy / bmp.height
+
+    override fun draw(c: Canvas, map: MapView, shadow: Boolean) {
+        if (shadow) return
+        val pj = map.projection
+        val view = pj.intrinsicScreenRect
+        val seen = ArrayList<Triple<Int, Float, Float>>()
+        val margin = 120 * d
+        labels.forEachIndexed { i, l ->
+            pj.toPixels(l.at, pt)
+            if (pt.x > view.left - margin && pt.x < view.right + margin && pt.y > view.top - margin && pt.y < view.bottom + margin) seen += Triple(i, pt.x.toFloat(), pt.y.toFloat())
+        }
+        val crowded = seen.size > CROWD
+        // From the last (the most important) to the first, taking places on a grid of the label's own height.
+        val taken = HashSet<Long>()
+        val shown = if (!crowded) null else BooleanArray(labels.size).also { out ->
+            for (k in seen.indices.reversed()) {
+                val (i, x, y) = seen[k]
+                val b = box(i, x, y)
+                val cells = buildList {
+                    for (gx in Math.floorDiv(b.left.toInt(), boxH.toInt())..Math.floorDiv(b.right.toInt(), boxH.toInt()))
+                        for (gy in Math.floorDiv(b.top.toInt(), boxH.toInt())..Math.floorDiv(b.bottom.toInt(), boxH.toInt())) add(gx.toLong() shl 32 or (gy.toLong() and 0xffffffffL))
+                }
+                if (labels[i].home || cells.none { it in taken }) { out[i] = true; taken += cells }
+            }
+        }
+        seen.forEach { (i, x, y) ->
+            val l = labels[i]
+            val r = dot(l)
+            fill.color = l.color
+            c.drawCircle(x, y, r + 2 * d, white)
+            c.drawCircle(x, y, r, fill)
+            if (l.home) { c.drawCircle(x, y, r * 0.62f, white); c.drawCircle(x, y, r * 0.34f, fill) }
+            if (shown == null || shown[i]) {
+                val b = box(i, x, y)
+                c.drawRoundRect(b, 8 * d, 8 * d, fill)
+                c.drawText(l.text, b.left + 8 * d, b.top + 5 * d - ascent, text)
+            }
+        }
+    }
+
+    /** A tap on a dot or its label; the topmost wins. */
+    override fun onSingleTapConfirmed(e: android.view.MotionEvent, map: MapView): Boolean {
+        val pj = map.projection
+        // Where the finger is, in the pixels the labels are drawn in (the map may be turned or being zoomed).
+        val at = pj.unrotateAndScalePoint(e.x.toInt(), e.y.toInt(), null)
+        for (i in labels.indices.reversed()) {
+            val l = labels[i]
+            val click = l.onClick ?: continue
+            pj.toPixels(l.at, pt)
+            val x = pt.x.toFloat(); val y = pt.y.toFloat()
+            if (kotlin.math.hypot(at.x - x, at.y - y) <= 18 * d || box(i, x, y).contains(at.x.toFloat(), at.y.toFloat())) { click(); return true }
+        }
+        return false
+    }
+
+    private companion object { const val CROWD = 150 }
 }
 
 

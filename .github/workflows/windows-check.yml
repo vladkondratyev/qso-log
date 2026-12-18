@@ -1,0 +1,98 @@
+# The Windows files of a release (a draft too), tried on a real Windows before they are published: the installer, the
+# program's window, the terminal, FT8, an update over the running program, the removal. By hand, or by a push to windows-check.
+name: windows-check
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { description: "Release tag", default: "desktop-v3.7" }
+  push:
+    branches: [windows-check]
+permissions:
+  contents: write   # a draft release is visible only to those who may write
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults: { run: { shell: pwsh } }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag || 'desktop-v3.7' }}
+      DIR: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          gh release download $env:TAG --pattern '*windows-x64*' --dir dl
+          Get-ChildItem dl | Format-Table Name, Length
+          New-Item -ItemType Directory shots | Out-Null
+          @'
+          param($name)
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $i = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $i.Save("$PWD\shots\$name.png")
+          '@ | Set-Content shot.ps1
+      - name: Install
+        run: |
+          $setup = (Get-Item dl\*setup.exe).FullName
+          $p = Start-Process $setup '/S' -Wait -PassThru
+          if ($p.ExitCode) { throw "setup: $($p.ExitCode)" }
+          $d = "$env:LOCALAPPDATA\Programs\QSO-LOG"
+          foreach ($f in 'QSO-LOG.exe', 'qso-log-cli.bat', 'app\qsolog.jar', 'app\startup-classes.txt', 'runtime\bin\java.exe', 'Uninstall.exe') { if (!(Test-Path "$d\$f")) { throw "no $f" } }
+          if (!(Test-Path "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\QSO-LOG.lnk")) { throw 'no Start menu entry' }
+          Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\QSO-LOG' | Format-List DisplayName, DisplayVersion, EstimatedSize, UninstallString
+          "QSODIR=$d" >> $env:GITHUB_ENV
+      - name: Terminal
+        run: |
+          $c = "$env:QSODIR\qso-log-cli.bat"
+          & $c version; if ($LASTEXITCODE) { throw 'version' }
+          & $c add R3DEMO --band 40m --mode CW --no-lookup; if ($LASTEXITCODE) { throw 'add' }
+          & $c list
+          if (Test-Path ft8-check.wav) {
+            $o = & $c ft8 ft8-check.wav; $o
+            if (!($o -match 'CQ DL1DEM JO62')) { throw 'FT8: nothing decoded' }
+          }
+      - name: Window, twice (the second start has the class archive)
+        run: |
+          $exe = "$env:QSODIR\QSO-LOG.exe"
+          function Wait-Window { $t = Get-Date; while (((Get-Date) - $t).TotalSeconds -lt 60) { $w = Get-Process | Where-Object { $_.MainWindowTitle -like '*QSO-LOG*' }; if ($w) { return "$([int]((Get-Date) - $t).TotalMilliseconds) ms, $($w[0].MainWindowTitle)" }; Start-Sleep -Milliseconds 50 }; throw 'no window' }
+          Start-Process $exe; "first: $(Wait-Window)"
+          Start-Sleep 12; ./shot.ps1 window
+          $setup = (Get-Item dl\*setup.exe).FullName
+          $p = Start-Process $setup '/S' -Wait -PassThru; "setup over the running program: exit $($p.ExitCode) (2 expected)"
+          if ($p.ExitCode -ne 2) { throw 'the installer did not notice the running program' }
+          $t = Get-Date; while (!(Test-Path "$env:QSODIR\app\qsolog.jsa") -and ((Get-Date) - $t).TotalSeconds -lt 60) { Start-Sleep 1 }
+          Get-ChildItem "$env:QSODIR\app" | Format-Table Name, Length
+          if (!(Test-Path "$env:QSODIR\app\qsolog.jsa")) { throw 'no class archive' }
+          Get-Process java*, QSO* -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$env:QSODIR*" } | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 3
+          Start-Process $exe; "second: $(Wait-Window)"
+          Start-Sleep 5; Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.SendKeys]::SendWait('{F11}'); Start-Sleep 3; ./shot.ps1 fullscreen
+          [System.Windows.Forms.SendKeys]::SendWait('{F11}'); Start-Sleep 3; ./shot.ps1 window2
+          Get-Process java*, QSO* -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$env:QSODIR*" } | ForEach-Object { "$($_.Name) $([int]($_.WorkingSet64 / 1MB)) MB"; $_ } | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 3
+          Push-Location $env:QSODIR; & runtime\bin\java.exe -Xshare:on '-XX:SharedArchiveFile=app\qsolog.jsa' -cp app\qsolog.jar ru.r3xed.qsolog.MainKt --cli version; $e = $LASTEXITCODE; Pop-Location
+          if ($e) { throw 'Java refuses the class archive' }
+      - name: Terminal interface
+        run: |
+          $p = Start-Process conhost.exe "cmd /c mode con cols=110 lines=32 & `"$env:QSODIR\qso-log-cli.bat`" tui" -PassThru
+          Start-Sleep 8; ./shot.ps1 tui
+          $alive = Get-Process java -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$env:QSODIR*" }
+          if (!$alive) { throw 'tui closed by itself' }
+          $alive | Stop-Process -Force -ErrorAction SilentlyContinue; Stop-Process $p -Force -ErrorAction SilentlyContinue; Start-Sleep 2
+      - name: Update and removal
+        run: |
+          $setup = (Get-Item dl\*setup.exe).FullName
+          $p = Start-Process $setup '/S' -Wait -PassThru; if ($p.ExitCode) { throw "update: $($p.ExitCode)" }
+          & "$env:QSODIR\qso-log-cli.bat" list
+          Start-Process "$env:QSODIR\Uninstall.exe" '/S' -Wait; Start-Sleep 8
+          if (Test-Path $env:QSODIR) { Get-ChildItem -Recurse $env:QSODIR | Select-Object -First 20; throw 'files are left' }
+          if (Test-Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\QSO-LOG') { throw 'the registry entry is left' }
+          if (!(Get-ChildItem "$env:APPDATA\QSO Log" -ErrorAction SilentlyContinue)) { throw 'the log is gone' }
+          Get-ChildItem "$env:APPDATA\QSO Log" | Format-Table Name, Length
+      - name: ZIP
+        run: |
+          Expand-Archive (Get-Item dl\*.zip).FullName zip
+          & zip\QSO-LOG\qso-log-cli.bat list; if ($LASTEXITCODE) { throw 'zip' }
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: shots, path: shots }

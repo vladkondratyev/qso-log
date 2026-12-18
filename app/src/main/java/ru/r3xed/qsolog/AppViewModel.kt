@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import ru.r3xed.qsolog.data.Adif
 import ru.r3xed.qsolog.data.Callsign
@@ -300,7 +301,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun changeLogFilter(f: ru.r3xed.qsolog.data.LogFilter) {
         logFilter = f.copy(name = "", query = "", station = null)
-        reload()
+        filterLog()
     }
 
     /** "Мои фильтры": the search, the station and the filter saved under a name. */
@@ -318,7 +319,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         logFilter = f.copy(name = "", query = "", station = null)
         stationFilter = f.station?.takeIf { it in stationCalls }
         query = f.query
-        reload()
+        filterLog()
     }
 
     fun deleteSavedFilter(name: String) {
@@ -467,6 +468,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var mapSpots by mutableStateOf(prefs.text("map_spots", "true") == "true"); private set
     var mapGreyLine by mutableStateOf(prefs.text("map_grey", "true") == "true"); private set
 
+    /** "Связи" over the QSO map: the log's callsigns on it, and which of them. */
+    var mapFilter by mutableStateOf(ru.r3xed.qsolog.data.MapFilter.decode(prefs.text("map_filter"))); private set
+
+    fun changeMapFilter(f: ru.r3xed.qsolog.data.MapFilter) { mapFilter = f; prefs.putText("map_filter", f.encode()) }
     fun changeMapSpots(on: Boolean) { mapSpots = on; prefs.putText("map_spots", on.toString()) }
     fun changeMapGreyLine(on: Boolean) { mapGreyLine = on; prefs.putText("map_grey", on.toString()) }
 
@@ -519,7 +524,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun changeStationFilter(call: String?) {
         stationFilter = call
-        reload()
+        filterLog()
     }
 
     private fun saveStations(list: List<MyStation>) {
@@ -730,6 +735,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     var qsos by mutableStateOf<List<Qso>>(emptyList()); private set
     /** The whole log regardless of the search, for the map. */
     var allQsos by mutableStateOf<List<Qso>>(emptyList()); private set
+    /** One reading of the log at a time (declared here: the constructor below already reads it). */
+    private val readLock = Mutex()
 
     /** The districts of the award RDA in the log; counted when the card first needs them, again after the log changes. */
     val rdaWorked: Set<String> by androidx.compose.runtime.derivedStateOf { ru.r3xed.qsolog.data.Rda.worked(allQsos) }
@@ -1259,6 +1266,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** "Что нового" is open: once after an update (not on the first install), or from the settings. */
     var showWhatsNew by mutableStateOf(false)
+    var showDonate by mutableStateOf(false)
 
     fun closeWhatsNew() {
         showWhatsNew = false
@@ -1296,6 +1304,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         ru.r3xed.qsolog.data.RemotePhone.listener = null
         ru.r3xed.qsolog.data.WatchLink.rig = null
         ru.r3xed.qsolog.data.WatchLink.band = null
+        ru.r3xed.qsolog.data.WatchLink.tune = null
+        ru.r3xed.qsolog.data.WatchLink.mode = null
         if (screen == Screen.Ft8) ft8.stop()
         stopDx()
         wifiStop()
@@ -1310,20 +1320,50 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- log ----------
 
-    fun reload() {
+    private var filterJob: Job? = null
+
+    /**
+     * The log after it changed: [changed] — the contacts saved or deleted, only they are read; null — the whole log.
+     * One reading after another, so a longer one cannot bring back what a later one has changed.
+     */
+    fun reload(changed: Collection<Long>? = null) {
         viewModelScope.launch {
-            val (all, list) = withContext(Dispatchers.IO) {
-                val all = db.all()
-                all to ru.r3xed.qsolog.data.searchQsos(all, query)
+            readLock.withLock {
+                val ids = changed?.toSet()
+                if (ids == null) showLog { withContext(Dispatchers.IO) { db.all() } }
+                else withContext(Dispatchers.IO) { ids.mapNotNull(db::get) }.let { rows -> showLog { ru.r3xed.qsolog.data.mergeLog(allQsos, ids, rows) } }
+                total = allQsos.size
+                wifi.changed()
+                airChanged()
             }
-            allQsos = all
+        }
+    }
+
+    /** The search and the filters over the log already read: the database is not read at every letter, an older search gives way. */
+    private fun filterLog() {
+        filterJob?.cancel()
+        filterJob = viewModelScope.launch { showLog { allQsos } }
+    }
+
+    /** [read] as the log, and what the search, the station and the filter leave of it, worked out off the main thread. */
+    private suspend fun showLog(read: suspend () -> List<Qso>) {
+        val was = allQsos
+        val all = read()
+        while (true) {
+            val q = query
             // "Станция": only the contacts made under that callsign of mine.
             val mine = stationFilter?.takeIf { stationCalls.size > 1 }
             val f = logFilter
-            qsos = list.filter { (mine == null || it.myCall.equals(mine, ignoreCase = true)) && (!f.active || f.matches(it)) }
-            total = all.size
-            wifi.changed()
-            airChanged()
+            val found = withContext(Dispatchers.Default) {
+                ru.r3xed.qsolog.data.searchQsos(all, q).filter { (mine == null || it.myCall.equals(mine, ignoreCase = true)) && (!f.active || f.matches(it)) }
+            }
+            // Something was typed or chosen meanwhile: the new log is shown by the new search, not the old one.
+            if (q != query || f != logFilter || mine != stationFilter?.takeIf { stationCalls.size > 1 }) continue
+            // A search over a log read anew (or with a row deleted) meanwhile: that reading shows it by the same search.
+            if (all === was && allQsos !== was) return
+            allQsos = all
+            qsos = found
+            return
         }
     }
 
@@ -1337,7 +1377,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun search(q: String) {
         query = q
-        reload()
+        filterLog()
         searchLookupJob?.cancel()
         searchLookup = SearchLookup.Idle
         val call = q.trim().uppercase()
@@ -1389,17 +1429,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         rememberSearch(requireNew = false)
         loadHistory(call)
         query = ""
-        reload()
+        filterLog()
     }
 
     fun delete(qso: Qso) {
         selected = selected - qso.id
         // Hide the row at once, so the list never shows a record the snackbar calls deleted.
+        filterJob?.cancel()
         qsos = qsos.filter { it.id != qso.id }
         allQsos = allQsos.filter { it.id != qso.id }
         viewModelScope.launch {
             withContext(Dispatchers.IO) { db.delete(qso.id) }
-            reload()
+            reload(listOf(qso.id))
             val t = utc(qso.timeUtc)
             // Date and time say which contact went: the log may hold several with the same callsign.
             val left = allQsos.count { it.call == qso.call }
@@ -1431,8 +1472,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private fun restore(qso: Qso) {
         viewModelScope.launch {
             // A fresh change time: a deletion already sent to the table must not win over the undo.
-            withContext(Dispatchers.IO) { db.save(qso.copy(id = 0, updatedAt = System.currentTimeMillis())) }
-            reload()
+            val id = withContext(Dispatchers.IO) { db.save(qso.copy(id = 0, updatedAt = System.currentTimeMillis())) }
+            reload(listOf(id))
         }
     }
 
@@ -1578,7 +1619,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         cardFromLog = true
         loadHistory(last.call)
         query = ""
-        reload()
+        filterLog()
         // Without an account there is nothing to update: the card keeps what the log had.
         if (hasQrzAccount) lookupJob = viewModelScope.launch { runLookup(last.call) }
     }
@@ -2058,7 +2099,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         saveJob = viewModelScope.launch {
             lastSavedId = withContext(Dispatchers.IO) { db.save(finalQso) }
             lastSavedId?.let { keepPhoto(it, savedPhotoUrl) }
-            reload()
+            reload(listOfNotNull(lastSavedId))
             if (f.isNew) { newSavedId = lastSavedId; newSavedTick++; queueHamlog(listOfNotNull(lastSavedId?.takeIf { !ru.r3xed.qsolog.data.Swl.isSwl(finalQso) })) }
             val note = if (finalQso.pendingLookup) tr(". Данные QRZ.ru не получены: обновите их кнопкой ⟳ в логе") else ""
             if (!quiet) _messages.send(Message((if (f.isNew) tr("Связь с %s записана", f.call) else tr("Изменения сохранены")) + note))
@@ -2094,6 +2135,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
      * coming back does not replay a sort change, a new contact or a cursor move.
      */
     val logListState = androidx.compose.foundation.lazy.LazyListState()
+    /** The log as last sorted and grouped: back on the screen, it is there at once. */
+    internal var logView: ru.r3xed.qsolog.ui.LogView? = null
     var logSortSeen: String? = null
     var logSavedTickSeen = 0
     var logCursorSeen: Long? = null
@@ -2153,11 +2196,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val ids = list.map { it.id }.toSet()
         selected = selected - ids
         if (logCursor in ids) logCursor = null
+        filterJob?.cancel()
         qsos = qsos.filter { it.id !in ids }
         allQsos = allQsos.filter { it.id !in ids }
         viewModelScope.launch {
             withContext(Dispatchers.IO) { db.deleteMany(ids) }
-            reload()
+            reload(ids)
             _messages.send(Message(tr("Удалено связей: %s", list.size)) { restoreMany(list) })
         }
     }
@@ -3144,7 +3188,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             closeEditor()
         }
         if (added.isEmpty()) return
-        reload()
+        reload(added.map { it.id })
         queueHamlog(added.filter { !ru.r3xed.qsolog.data.Swl.isSwl(it) }.map { it.id })
         // The log shows the new contact, as after saving a card (a new day's group would start above the view).
         newSavedId = added.maxByOrNull { it.timeUtc }?.id
@@ -3153,7 +3197,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (hasQrzAccount) added.filter { it.pendingLookup }.forEach { q ->
             refreshing = refreshing + q.id
             try { fillFromQrz(q) } finally { refreshing = refreshing - q.id }
-            reload()
+            reload(listOf(q.id))
         }
     }
 
@@ -3504,6 +3548,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     init {
         ru.r3xed.qsolog.data.WatchLink.rig = { catRig?.let { r -> listOf(r.freqHz ?: "", r.radioMode.orEmpty(), r.sDb ?: "", r.tx == true).joinToString("|") }.orEmpty() }
         ru.r3xed.qsolog.data.WatchLink.band = { by -> mainHandler.post { watchBand(by) } }
+        ru.r3xed.qsolog.data.WatchLink.tune = { hz -> mainHandler.post { ru.r3xed.qsolog.cat.WatchTune.accept(hz, catRig)?.let(::rigTune) } }
+        ru.r3xed.qsolog.data.WatchLink.mode = { m -> mainHandler.post { if (m in ru.r3xed.qsolog.cat.WatchTune.MODES && catRig?.tx == false) rigMode(m) } }
     }
 
     /** The next or the previous of the bands switched on in the settings. */
@@ -4258,7 +4304,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val r = when (log) {
                 OnlineLog.QRZCOM -> OnlineLogs.uploadQrzCom(c.qrzcomKey, list, ONLINE_AGENT)
-                OnlineLog.CLUBLOG -> OnlineLogs.uploadClubLog(c.clublogEmail, c.clublogPassword, call, c.clublogAppKey, list, ONLINE_AGENT)
+                OnlineLog.CLUBLOG -> ru.r3xed.qsolog.data.ClubLog(c.clublogToken, call, ONLINE_AGENT).upload(list)
                 OnlineLog.EQSL -> OnlineLogs.uploadEqsl(c.eqslUser, c.eqslPassword, c.eqslNickname, list, ONLINE_AGENT)
                 OnlineLog.HAMLOG -> hamlog.upload(list, call)
                 OnlineLog.LOTW -> ru.r3xed.qsolog.data.UploadCalls.byLocator(list, settings.myLocator) { loc, part ->

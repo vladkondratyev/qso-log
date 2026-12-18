@@ -82,7 +82,7 @@ private object Tiles {
     private val inFlight = mutableSetOf<String>()
     // OSM tile usage policy: identify the app and keep parallel downloads low.
     private val gate = Semaphore(2)
-    private const val MAX_IN_MEMORY = 400
+    private const val MAX_IN_MEMORY = 120
     private const val MAX_AGE_MS = 30L * 24 * 3600 * 1000
 
     suspend fun request(z: Int, x: Int, y: Int) {
@@ -234,7 +234,15 @@ fun MarkerMap(
     }
 
     fun fit() {
-        if (size.width == 0 || fitPoints.isEmpty()) return
+        if (size.width == 0) return
+        if (fitPoints.isEmpty()) {
+            // Nothing to fit (an empty log, the contacts hidden): the whole world.
+            zoom = minZoomForHeight()
+            cx = tile * 2.0.pow(zoom) / 2
+            cy = cx
+            clampY()
+            return
+        }
         val minX = fitPoints.minOf { unitX(it.lon) }; val maxX = fitPoints.maxOf { unitX(it.lon) }
         val minY = fitPoints.minOf { unitY(it.lat) }; val maxY = fitPoints.maxOf { unitY(it.lat) }
         // A single point has no extent: show it at a regional zoom instead of the closest one.

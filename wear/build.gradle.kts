@@ -11,8 +11,8 @@ android {
         applicationId = "ru.r3xed.qsolog"
         minSdk = 26
         targetSdk = 34
-        versionCode = 85
-        versionName = "3.6"
+        versionCode = 87
+        versionName = "3.7"
     }
     buildTypes {
         release {

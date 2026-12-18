@@ -497,6 +497,7 @@ class MainActivity : ComponentActivity() {
                         if (!vm.showWhatsNew) ru.r3xed.qsolog.ui.UpdateDialog(vm)
                         vm.adifImport?.let { (name, bytes) -> ru.r3xed.qsolog.ui.AdifImportDialog(name, bytes, onImport = { vm.importAdif(bytes, it) }, onDismiss = { vm.adifImport = null }) }
                         // Not over the first-start setup: it waits until the log.
+                        if (vm.showDonate) ru.r3xed.qsolog.ui.DonateDialog { vm.showDonate = false }
                         if (vm.showWhatsNew && vm.screen != Screen.Welcome) ru.r3xed.qsolog.ui.WhatsNewDialog(BuildConfig.VERSION_NAME, desktop = false, onClose = vm::closeWhatsNew)
                         if (vm.historyAsk) HistoryOnDialog(onConfirm = { vm.changeHistoryOn(true) }, onDismiss = { vm.historyAsk = false })
                         vm.contestTarget?.let { target ->

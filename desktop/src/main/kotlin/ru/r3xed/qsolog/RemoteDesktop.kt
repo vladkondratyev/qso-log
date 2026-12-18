@@ -22,6 +22,9 @@ class RemoteDesktop(private val state: AppState, private val prefs: Settings) {
     /** The input's level, 0…1, a few times a second. */
     var level by mutableStateOf(0f); private set
 
+    /** FT8 takes the same sound while both are on. */
+    @Volatile var tap: ((FloatArray) -> Unit)? = null
+
     private var server: RemoteServer? = null
     private var input: SoundInput? = null
 
@@ -59,6 +62,7 @@ class RemoteDesktop(private val state: AppState, private val prefs: Settings) {
         lateinit var inp: SoundInput
         inp = SoundInput(device, { f ->
             srv.sound(f)
+            tap?.invoke(f)
             peak = maxOf(peak, Pcm.peak(f))
             if (++frames >= 10) { val p = peak; peak = 0f; frames = 0; state.scope.launch { if (input === inp) level = p } }
         }, { e -> state.scope.launch { if (input === inp) { soundError = e; if (e.isNotEmpty()) level = 0f } } })

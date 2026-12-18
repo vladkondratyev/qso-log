@@ -106,7 +106,7 @@ fun SelectDialog(log: List<Qso>, onPick: (Set<Long>) -> Unit, onDismiss: () -> U
 }
 
 @Composable
-private fun DateField(label: String, value: String, bad: Boolean, modifier: Modifier, onChange: (String) -> Unit) {
+internal fun DateField(label: String, value: String, bad: Boolean, modifier: Modifier, onChange: (String) -> Unit) {
     OutlinedTextField(
         value, onChange, modifier, singleLine = true, isError = bad,
         label = { Text(label) }, placeholder = { Text(tr("дд.мм.гггг")) },

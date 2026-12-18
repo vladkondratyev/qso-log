@@ -78,3 +78,21 @@ fun searchQsos(list: List<Qso>, query: String): List<Qso> {
             q.band.contains(n, true) || q.mode.contains(n, true) || q.freqMhz.contains(n, true)
     }
 }
+
+/**
+ * The log [all] (newest first, as the database gives it) after the contacts [ids] changed: [rows] — those of them that
+ * exist now. One saved contact does not need tens of thousands read again.
+ */
+fun mergeLog(all: List<Qso>, ids: Set<Long>, rows: List<Qso>): List<Qso> {
+    val newest = compareByDescending<Qso> { it.timeUtc }.thenByDescending { it.id }
+    val add = rows.sortedWith(newest)
+    val out = ArrayList<Qso>(all.size + rows.size)
+    var i = 0
+    for (q in all) {
+        if (q.id in ids) continue
+        while (i < add.size && newest.compare(add[i], q) < 0) out += add[i++]
+        out += q
+    }
+    while (i < add.size) out += add[i++]
+    return out
+}

@@ -21,6 +21,12 @@
     <!-- Half the computer's memory at most (768 MB was too little for a log of 100 000+ contacts). -->
     <opt>-XX:MaxRAMPercentage=50</opt>
     <opt>-XX:+UseStringDeduplication</opt>
+    <opt>-XX:MinHeapFreeRatio=10</opt>
+    <opt>-XX:MaxHeapFreeRatio=25</opt>
+    <opt>-XX:G1PeriodicGCInterval=120000</opt>
+    <!-- Made by the program on its first run (StartupArchive.kt); without it Java starts as usual. -->
+    <opt>-XX:SharedArchiveFile=app\qsolog.jsa</opt>
+    <opt>-Dqsolog.archive=app\qsolog.jsa</opt>
   </jre>
   <singleInstance>
     <mutexName>ru.r3xed.qsolog</mutexName>

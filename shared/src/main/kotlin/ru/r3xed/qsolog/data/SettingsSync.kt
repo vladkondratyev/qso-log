@@ -19,8 +19,8 @@ object SettingsSync {
         "qrz_login", "qrz_password", "qrz_site_email", "qrz_site_password", "qrzcom_login", "qrzcom_password",
         "qrzcom_xml_login", "qrzcom_xml_password", "hamqth_login", "hamqth_password", "qrzcq_login", "qrzcq_password",
         "cat_lan_user", ru.r3xed.qsolog.cat.CatConfig.LAN_PASSWORD, "dxc_login",
-        "clublog_email", "eqsl_user", "eqsl_nickname", "lotw_user",
-        "qrzcom_key", "clublog_password", "clublog_key", "eqsl_password", "lotw_password", "lotw_p12_password", "lotw_p12_passwords",
+        "eqsl_user", "eqsl_nickname", "lotw_user",
+        "qrzcom_key", "clublog_token", "eqsl_password", "lotw_password", "lotw_p12_password", "lotw_p12_passwords",
     )
 
     /** The passwords and keys among [CREDENTIAL_KEYS]: kept where the device keeps passwords, not in the plain settings. */
@@ -35,7 +35,7 @@ object SettingsSync {
         "last_mode", "last_power", "contest_serial", "settings", "secret_fallback", "last_dir",
         // The SDR beside this computer's transceiver.
         "cat_sdr_sync", "cat_sdr_host", "cat_sdr_port",
-    )
+    ) + OnlineConfig.OLD_KEYS
     // "hamlog_": the HAMLOG connection is this device's own (single-use tokens: two devices sharing them would revoke it).
     private val LOCAL_PREFIXES = listOf("sheet_", "settings_sync_", "window_", "hamlog_", "remote_")
 

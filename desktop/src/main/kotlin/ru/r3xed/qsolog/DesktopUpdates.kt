@@ -41,7 +41,8 @@ object DesktopUpdates {
     private fun fileName(version: String) = when {
         // Intel Macs run the x86_64 runtime (os.arch "x86_64"); Apple Silicon — "aarch64".
         IS_MAC -> "QSO-LOG-$version-macos-" + (if (System.getProperty("os.arch") == "aarch64") "arm64" else "x64") + ".dmg"
-        IS_WINDOWS -> "QSO-LOG-$version-windows-x64.zip"
+        // The installer leaves a mark beside QSO-LOG.exe, see desktop/windows/installer.nsi; an unpacked ZIP has none.
+        IS_WINDOWS -> "QSO-LOG-$version-windows-x64" + (if (System.getProperty("qsolog.package") == "setup") "-setup.exe" else ".zip")
         // Raspberry Pi and other 64-bit ARM Linux computers (3.4 and newer have their own package).
         else -> "QSO-LOG-$version-linux-" + (if (System.getProperty("os.arch") == "aarch64") "arm64" else "amd64") +
             // The RPM package (ALT Linux, Fedora) says so in its launcher settings, see desktop/linux/build-linux.sh.

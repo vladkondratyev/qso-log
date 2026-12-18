@@ -68,15 +68,13 @@ enum class OnlineLog(val title: String, val statusField: String, val dateField: 
 /**
  * The accounts of the online logbooks (Настройки → «Онлайн-журналы»). [qrzcomKey] — the API key of the QRZ.com logbook;
  * eQSL takes its own login (the callsign), password and, for several accounts of one callsign, the QTH Nickname;
- * Club Log wants the account's e-mail and password and an application key it gives on request ([clublogAppKey]);
+ * Club Log takes the user's personal API token ([clublogToken]), see [ClubLog];
  * LoTW goes through ARRL's TQSL: on the computer it is run with the Station Location [lotwLocation], on the phone the
  * contacts are saved to a file that TQSL signs.
  */
 data class OnlineConfig(
     val qrzcomKey: String = "",
-    val clublogEmail: String = "",
-    val clublogPassword: String = "",
-    val clublogAppKey: String = "",
+    val clublogToken: String = "",
     val lotwLocation: String = "",
     val tqslPath: String = "",
     val eqslUser: String = "",
@@ -112,21 +110,24 @@ data class OnlineConfig(
     /** What is missing for [log], or null when it can be sent (LoTW: see the platform's own check). */
     fun problem(log: OnlineLog, myCall: String): String? = when (log) {
         OnlineLog.QRZCOM -> if (qrzcomKey.isBlank()) tr("Укажите API-ключ журнала QRZ.com") else null
-        OnlineLog.CLUBLOG -> if (clublogEmail.isBlank() || clublogPassword.isBlank() || clublogAppKey.isBlank() || myCall.isBlank())
-            tr("Укажите e-mail, пароль и ключ приложения Club Log и свой позывной") else null
+        OnlineLog.CLUBLOG -> when {
+            clublogToken.isBlank() || myCall.isBlank() -> tr("Укажите токен Club Log (Настройки → Онлайн-журналы) и свой позывной")
+            !ClubLog.looksLikeToken(clublogToken) -> tr("Токен Club Log начинается с cl_ — проверьте, что он скопирован целиком")
+            else -> null
+        }
         OnlineLog.EQSL -> if (eqslUser.isBlank() || eqslPassword.isBlank()) tr("Укажите логин и пароль eQSL") else null
         OnlineLog.HAMLOG -> if (!hamlogOn) tr("Подключите HAMLOG: Настройки → Онлайн-журналы → «Подключить HAMLOG»") else null
         OnlineLog.LOTW -> null
     }
 
     fun publicMap(): Map<String, String> = mapOf(
-        "clublog_email" to clublogEmail, "lotw_location" to lotwLocation, "tqsl_path" to tqslPath,
+        "lotw_location" to lotwLocation, "tqsl_path" to tqslPath,
         "eqsl_user" to eqslUser, "eqsl_nickname" to eqslNickname,
         "lotw_user" to lotwUser, "lotw_cqz" to lotwCqz, "lotw_ituz" to lotwItuz, "lotw_since" to lotwSince,
         "hamlog_on" to hamlogOn.toString(), "hamlog_calls" to hamlogCalls, "hamlog_auto" to hamlogAuto.toString(),
     )
     fun secretMap(): Map<String, String> = mapOf(
-        "qrzcom_key" to qrzcomKey, "clublog_password" to clublogPassword, "clublog_key" to clublogAppKey, "eqsl_password" to eqslPassword,
+        "qrzcom_key" to qrzcomKey, "clublog_token" to clublogToken, "eqsl_password" to eqslPassword,
         "lotw_password" to lotwPassword, "lotw_p12_password" to lotwP12Password, "lotw_p12_passwords" to lotwP12Passwords,
     )
 
@@ -134,13 +135,15 @@ data class OnlineConfig(
     val lotwSyncProblem: String? get() = if (lotwUser.isBlank() || lotwPassword.isBlank()) tr("Укажите логин и пароль сайта LoTW") else null
 
     companion object {
-        val PUBLIC_KEYS = listOf("clublog_email", "lotw_location", "tqsl_path", "eqsl_user", "eqsl_nickname", "lotw_user", "lotw_cqz", "lotw_ituz", "lotw_since",
+        val PUBLIC_KEYS = listOf("lotw_location", "tqsl_path", "eqsl_user", "eqsl_nickname", "lotw_user", "lotw_cqz", "lotw_ituz", "lotw_since",
             "hamlog_on", "hamlog_calls", "hamlog_auto")
-        val SECRET_KEYS = listOf("qrzcom_key", "clublog_password", "clublog_key", "eqsl_password", "lotw_password", "lotw_p12_password", "lotw_p12_passwords")
+        val SECRET_KEYS = listOf("qrzcom_key", "clublog_token", "eqsl_password", "lotw_password", "lotw_p12_password", "lotw_p12_passwords")
+
+        /** Club Log's old login with an application key: gone with its old interface, removed where it was saved. */
+        val OLD_KEYS = listOf("clublog_email", "clublog_password", "clublog_key")
 
         fun from(m: Map<String, String?>) = OnlineConfig(
-            qrzcomKey = m["qrzcom_key"].orEmpty(), clublogEmail = m["clublog_email"].orEmpty(),
-            clublogPassword = m["clublog_password"].orEmpty(), clublogAppKey = m["clublog_key"].orEmpty(),
+            qrzcomKey = m["qrzcom_key"].orEmpty(), clublogToken = m["clublog_token"].orEmpty(),
             lotwLocation = m["lotw_location"].orEmpty(), tqslPath = m["tqsl_path"].orEmpty(),
             eqslUser = m["eqsl_user"].orEmpty(), eqslPassword = m["eqsl_password"].orEmpty(), eqslNickname = m["eqsl_nickname"].orEmpty(),
             lotwP12Password = m["lotw_p12_password"].orEmpty(), lotwUser = m["lotw_user"].orEmpty(), lotwPassword = m["lotw_password"].orEmpty(),
@@ -271,29 +274,10 @@ object OnlineLogs {
         }
     }
 
-    // ---------- Club Log: https://clublog.freshdesk.com/support/solutions/articles/3000064883 ----------
-
-    /** Club Log wants an application key per program; the user enters one (see the settings). */
-    suspend fun uploadClubLog(email: String, password: String, callsign: String, appKey: String, list: List<Qso>, agent: String): UploadResult =
-        withContext(Dispatchers.IO) {
-            val fields = listOf("email" to email.trim(), "password" to password, "callsign" to callsign.trim().uppercase(), "api" to appKey.trim(), "clear" to "0")
-            val (form, type) = multipart(fields, "file", "qsolog.adi", file(list).toByteArray(Charsets.UTF_8))
-            val (code, body) = try {
-                post("https://clublog.org/putlogs.php", form, agent, type)
-            } catch (e: Exception) {
-                return@withContext UploadResult(emptyList(), 0, netError("Club Log", e))
-            }
-            when (code) {
-                200 -> UploadResult(list, 0, null)
-                403 -> UploadResult(emptyList(), 0, tr("Club Log не принял e-mail, пароль, позывной или ключ приложения"))
-                else -> UploadResult(emptyList(), 0, tr("Club Log ответил %s: %s", code, body.replace(Regex("<[^>]+>"), " ").trim().take(120)))
-            }
-        }
-
     // ---------- HTTP ----------
 
     /** A multipart form with [fields] and one file; returns the body and its Content-Type. */
-    private fun multipart(fields: List<Pair<String, String>>, fileField: String, fileName: String, content: ByteArray): Pair<ByteArray, String> {
+    internal fun multipart(fields: List<Pair<String, String>>, fileField: String, fileName: String, content: ByteArray): Pair<ByteArray, String> {
         val boundary = "qsolog" + System.nanoTime()
         val out = ByteArrayOutputStream()
         for ((name, value) in fields) out.write("--$boundary\r\nContent-Disposition: form-data; name=\"$name\"\r\n\r\n$value\r\n".toByteArray())

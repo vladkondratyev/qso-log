@@ -63,12 +63,16 @@ object WindowPlaces {
             return "${p.x},${p.y},${p.w},${p.h},1"
         }
         val b = w.bounds
+        // Full screen is not a place: the window's own one stays kept.
+        if ((w as? androidx.compose.ui.awt.ComposeWindow)?.let(FullScreen::on) == true) return null
         if (b.width < 200 || b.height < 150) return null
         return "${b.x},${b.y},${b.width},${b.height},0"
     }
 
     /** What to keep for [ws]; null while it has no place of its own yet. [was] — the kept text, for a maximized one. */
     fun text(ws: WindowState, was: String): String? {
+        // Full screen is not a place: the window's own one stays kept.
+        if (FullScreen.on(ws)) return was.ifBlank { null }
         if (ws.placement != WindowPlacement.Floating) {
             val p = parse(was) ?: return null
             return "${p.x},${p.y},${p.w},${p.h},1"

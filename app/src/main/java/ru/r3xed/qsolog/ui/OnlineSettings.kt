@@ -106,10 +106,8 @@ fun OnlineSettings(
     SettingField(tr("QTH Nickname, если у позывного несколько профилей"), c.eqslNickname, { onChange(c.copy(eqslNickname = it)) })
     Note(tr("Связи уходят в eQSL из журнала, как в другие онлайн-журналы. Полученные карточки: ⋮ → «Экспорт и импорт» → «Карточки eQSL» — у найденных связей появится отметка «eQSL получена», а карточки, которых нет в журнале, можно добавить."))
     Section("Club Log")
-    SettingField(tr("E-mail Club Log"), c.clublogEmail, { onChange(c.copy(clublogEmail = it.trim())) }, mono = true)
-    SecretField(tr("Пароль Club Log"), c.clublogPassword) { onChange(c.copy(clublogPassword = it)) }
-    SecretField(tr("Ключ приложения Club Log (API key)"), c.clublogAppKey) { onChange(c.copy(clublogAppKey = it.trim())) }
-    Note(tr("Club Log пускает программы только с ключом приложения: его выдают по запросу на clublog.org (Help Desk → «Request an API key»). Позывной берётся из «Моей станции»."))
+    SecretField(tr("Токен Club Log"), c.clublogToken) { onChange(c.copy(clublogToken = it.trim())) }
+    Note(tr("Токен создаётся на clublog.org: Settings → API; он начинается с cl_ и показывается один раз. Токен личный, не передавайте его другим. Позывной берётся из «Моей станции» и должен быть в этой учётной записи."))
     Section("QRZ.com Logbook")
     SecretField(tr("API-ключ журнала QRZ.com"), c.qrzcomKey) { onChange(c.copy(qrzcomKey = it.trim())) }
     Note(tr("Ключ: qrz.com → My Logbook → Settings → «API Access Key». Нужна подписка QRZ.com, дающая доступ к API журнала. Это QRZ.com, не QRZ.ru."))

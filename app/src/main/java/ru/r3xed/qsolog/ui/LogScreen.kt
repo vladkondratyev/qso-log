@@ -111,6 +111,9 @@ import androidx.compose.material3.DropdownMenuItem
 import ru.r3xed.qsolog.data.SheetSync
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -199,99 +202,7 @@ fun LogScreen(
                     FilledTonalIconButton(onClick = { menu = true }, modifier = Modifier.size(50.dp)) {
                         Icon(Icons.Filled.MoreVert, contentDescription = tr("Меню"), modifier = Modifier.size(27.dp))
                     }
-                    // Grouped: the log's views, files, help, the contest mode, then the keys and the settings.
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        // «Простой интерфейс» hides the rare items; one whose feature is in use stays. Their keys still work.
-                        val full = !vm.simpleUi
-                        // Кластер, карта и статистика — on the bottom bar; here the rest of the log's views.
-                        if (full) {
-                            DropdownMenuItem(
-                                text = { MenuText(tr("Дипломы"), KeyMap.label(KeyAction.AWARDS, false), vm.hardKeyboard) },
-                                leadingIcon = { Icon(Icons.Filled.EmojiEvents, null) },
-                                onClick = { menu = false; vm.openAwards() },
-                            )
-                            DropdownMenuItem(
-                                text = { MenuText(tr("Прохождение"), KeyMap.label(KeyAction.PROPAGATION, false), vm.hardKeyboard) },
-                                leadingIcon = { Icon(Icons.Filled.Public, null) },
-                                onClick = { menu = false; vm.openPropagation() },
-                            )
-                            HistoryMenuItem(vm) { menu = false; vm.openHistory() }
-                            DropdownMenuItem(
-                                text = { Text("FT8 / FT4", fontSize = 18.sp) },
-                                leadingIcon = { Icon(Icons.Filled.GraphicEq, null) },
-                                onClick = { menu = false; vm.screen = ru.r3xed.qsolog.Screen.Ft8 },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(tr("Удалённая станция"), fontSize = 18.sp) },
-                                leadingIcon = { Icon(Icons.Filled.Headphones, null) },
-                                onClick = { menu = false; vm.screen = ru.r3xed.qsolog.Screen.Remote },
-                            )
-                        }
-                        HorizontalDivider()
-                        DropdownMenuItem(
-                            text = { Text(tr("Экспорт и импорт…"), fontSize = 18.sp) },
-                            leadingIcon = { Icon(Icons.Filled.ImportExport, null) },
-                            onClick = { menu = false; vm.showTransfer = true },
-                        )
-                        val sheet = SheetSync.isScriptUrl(vm.sheetUrl)
-                        if (sheet || full) HorizontalDivider()
-                        // Shown once the table is set up in the settings; the sync runs only from here or there.
-                        if (sheet) {
-                            DropdownMenuItem(
-                                text = { MenuText(if (vm.sheetSyncing) tr("Синхронизация…") else tr("Синхронизировать"), KeyMap.label(KeyAction.SYNC, false), vm.hardKeyboard) },
-                                leadingIcon = { Icon(Icons.Filled.Sync, null) },
-                                enabled = !vm.sheetSyncing,
-                                onClick = { menu = false; vm.syncSheet() },
-                            )
-                        }
-                        if (full) DropdownMenuItem(
-                            text = { Text(tr("Синхронизация по Wi-Fi…"), fontSize = 18.sp) },
-                            leadingIcon = { Icon(Icons.Filled.Wifi, null) },
-                            onClick = { menu = false; vm.showLanSync = true },
-                        )
-                        HorizontalDivider()
-                        DropdownMenuItem(
-                            text = { MenuText(tr("Справка и калькуляторы"), KeyMap.label(KeyAction.REFERENCE, false), vm.hardKeyboard) },
-                            leadingIcon = { Icon(Icons.AutoMirrored.Filled.MenuBook, null) },
-                            onClick = { menu = false; vm.openReference() },
-                        )
-                        // The whole row switches contest mode; the menu stays open so the contest book shows up under it.
-                        if (full || vm.contestMode) {
-                            HorizontalDivider()
-                            DropdownMenuItem(
-                                text = { MenuText("CONTEST MODE", KeyMap.label(KeyAction.CONTEST_MODE, false), vm.hardKeyboard) },
-                                leadingIcon = { Icon(Icons.Filled.Flag, null) },
-                                trailingIcon = { Switch(checked = vm.contestMode, onCheckedChange = null) },
-                                onClick = { vm.toggleContestMode() },
-                            )
-                        }
-                        if (vm.contestMode) {
-                            DropdownMenuItem(
-                                text = { Text(tr("Справочник контестов"), fontSize = 18.sp) },
-                                leadingIcon = { Icon(Icons.Filled.EmojiEvents, null) },
-                                onClick = { menu = false; vm.openContests() },
-                            )
-                        }
-                        HorizontalDivider()
-                        // The list of keys matters only with a keyboard attached (F1 opens it as well).
-                        if (vm.hardKeyboard) {
-                            DropdownMenuItem(
-                                text = { MenuText(tr("Клавиши"), KeyMap.label(KeyAction.KEYS_HELP, false), true) },
-                                leadingIcon = { Icon(Icons.Filled.Keyboard, null) },
-                                onClick = { menu = false; vm.showKeys = true },
-                            )
-                        }
-                        if (vm.catConfig.enabled || vm.rig != null) DropdownMenuItem(
-                            text = { MenuText(tr("Пульт трансивера"), KeyMap.label(KeyAction.RIG_PANEL, false), vm.hardKeyboard) },
-                            leadingIcon = { Icon(Icons.Filled.Tune, null) },
-                            onClick = { menu = false; vm.showRigPanel = true },
-                        )
-                        DropdownMenuItem(
-                            text = { MenuText(tr("Настройки"), KeyMap.label(KeyAction.SETTINGS, false), vm.hardKeyboard) },
-                            leadingIcon = { Icon(Icons.Filled.Settings, null) },
-                            onClick = { menu = false; vm.openSettings() },
-                        )
-                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) { LogMenu(vm) { menu = false } }
                 }
             }
 
@@ -370,11 +281,21 @@ fun LogScreen(
                 Box(Modifier.weight(1f)) { EmptyLog(vm) }
             } else {
                 SortBar(vm)
-                val groups = remember(vm.qsos, vm.sortBy, vm.sortDesc) { groupAndSort(vm.qsos, vm.sortBy, vm.sortDesc) }
+                // Sorted and grouped in the background: a log of tens of thousands would hold the screen. The view shown before stays meanwhile.
+                val view by produceState(vm.logView ?: LogView(), vm.qsos, vm.sortBy, vm.sortDesc) {
+                    val (list, by, desc) = Triple(vm.qsos, vm.sortBy, vm.sortDesc)
+                    value = withContext(Dispatchers.Default) { LogView(by, desc, groupAndSort(list, by, desc)) }
+                    vm.logView = value
+                }
+                val groups = view.groups
+                val rows = remember(vm) { LogRows(vm) }
                 // Kept by the view model: back from a card, the list is where it was (GitHub #12).
                 val listState = vm.logListState
                 // The first contact with each country: a star on its row.
-                val firsts = remember(vm.allQsos) { ru.r3xed.qsolog.data.LogMarks.firstWithCountry(vm.allQsos) }
+                val firsts by produceState(emptySet<Long>(), vm.allQsos) {
+                    val all = vm.allQsos
+                    value = withContext(Dispatchers.Default) { ru.r3xed.qsolog.data.LogMarks.firstWithCountry(all) }
+                }
                 var jump by remember { mutableStateOf(false) }
                 val jumpScope = rememberCoroutineScope()
                 if (jump) JumpToDateDialog(onDismiss = { jump = false }) { day ->
@@ -387,8 +308,8 @@ fun LogScreen(
                     }
                 }
                 // A new order starts from the top, not from wherever the old one was scrolled to.
-                LaunchedEffect(vm.sortBy, vm.sortDesc) {
-                    val key = "${vm.sortBy}/${vm.sortDesc}"
+                LaunchedEffect(view.by, view.desc) {
+                    val key = "${view.by ?: return@LaunchedEffect}/${view.desc}"
                     if (vm.logSortSeen != null && vm.logSortSeen != key) listState.scrollToItem(0)
                     vm.logSortSeen = key
                 }
@@ -436,10 +357,10 @@ fun LogScreen(
                     groups.forEach { g ->
                         if (g.title != null) stickyHeader(key = "h" + g.key) {
                             // With the date sort a day's header opens the calendar: a long log is crossed in one step.
-                            GroupHeader(g.title, g.items.size, onClick = if (vm.sortBy == SortBy.DATE) ({ jump = true }) else null)
+                            GroupHeader(g.title, g.items.size, onClick = if (view.by == SortBy.DATE) ({ jump = true }) else null)
                         }
                         items(g.items, key = { it.id }) { qso ->
-                            LogRow(qso, vm, showDate = vm.sortBy != SortBy.DATE, modifier = Modifier.animateItem(), cursor = qso.id == vm.logCursor, firstCountry = qso.id in firsts)
+                            LogRow(qso, rows, showDate = view.by != SortBy.DATE, modifier = Modifier.animateItem(), cursor = qso.id == vm.logCursor, firstCountry = qso.id in firsts)
                         }
                     }
                 }
@@ -561,7 +482,22 @@ private fun EmptyLog(vm: AppViewModel) {
 
 private val SHORT_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yy")
 
-private class Group(val key: String, val title: String?, val items: List<Qso>)
+internal class Group(val key: String, val title: String?, val items: List<Qso>)
+
+/** The log's rows in their order, and the sort they were made by (null: not made yet). */
+internal class LogView(val by: SortBy? = null, val desc: Boolean = true, val groups: List<Group> = emptyList())
+
+/** What a row of the log asks of the view model. Stable for Compose: an unchanged row is not drawn again when the list scrolls. */
+@androidx.compose.runtime.Immutable
+private class LogRows(private val vm: AppViewModel) {
+    val dense get() = vm.compactLog
+    val selecting get() = vm.selecting
+    fun selected(id: Long) = id in vm.selected
+    fun refreshing(id: Long) = id in vm.refreshing
+    fun click(q: Qso) = if (vm.selecting) vm.toggleSelected(q.id) else vm.edit(q)
+    fun hold(q: Qso) = vm.toggleSelected(q.id)
+    fun refresh(q: Qso) = vm.refreshLookup(q)
+}
 
 private fun dayTitle(day: LocalDate): String {
     val today = LocalDate.now(ZoneOffset.UTC)
@@ -749,20 +685,20 @@ private fun GroupHeader(title: String, count: Int, onClick: (() -> Unit)? = null
 
 /** A log row. Deleting is only possible from the card ("Удалить" there), never from the list. */
 @Composable
-private fun LogRow(qso: Qso, vm: AppViewModel, showDate: Boolean, modifier: Modifier = Modifier, cursor: Boolean = false, firstCountry: Boolean = false) {
+private fun LogRow(qso: Qso, rows: LogRows, showDate: Boolean, modifier: Modifier = Modifier, cursor: Boolean = false, firstCountry: Boolean = false) {
     QsoRow(
         qso,
-        dense = vm.compactLog,
+        dense = rows.dense,
         firstCountry = firstCountry,
         cursor = cursor,
         modifier = modifier,
         showDate = showDate,
-        selecting = vm.selecting,
-        selected = qso.id in vm.selected,
-        onClick = { if (vm.selecting) vm.toggleSelected(qso.id) else vm.edit(qso) },
-        onLongClick = { vm.toggleSelected(qso.id) },
-        refreshing = qso.id in vm.refreshing,
-        onRefresh = { vm.refreshLookup(qso) },
+        selecting = rows.selecting,
+        selected = rows.selected(qso.id),
+        onClick = { rows.click(qso) },
+        onLongClick = { rows.hold(qso) },
+        refreshing = rows.refreshing(qso.id),
+        onRefresh = { rows.refresh(qso) },
     )
 }
 
@@ -981,7 +917,7 @@ private fun OneLineText(text: String, maxSize: TextUnit, minSize: TextUnit, colo
 
 /** A menu line with its key at the end when a keyboard is attached. */
 @Composable
-private fun MenuText(text: String, key: String, keys: Boolean) {
+internal fun MenuText(text: String, key: String, keys: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(text, fontSize = 18.sp)
         if (keys) Text("   $key", fontFamily = Mono, fontSize = 14.sp, color = LocalExtra.current.muted)

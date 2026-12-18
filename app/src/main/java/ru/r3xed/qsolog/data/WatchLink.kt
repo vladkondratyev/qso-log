@@ -14,6 +14,9 @@ object WatchLink {
     /** The open app answers about the radio: "hz|mode|s|tx", blank without one; and changes the band. */
     @Volatile var rig: (() -> String)? = null
     @Volatile var band: ((Int) -> Unit)? = null
+    /** The watch's wheel: the frequency asked, in Hz; and its mode button: the log's mode. Never transmit. */
+    @Volatile var tune: ((String) -> Unit)? = null
+    @Volatile var mode: ((String) -> Unit)? = null
 
     fun push(c: Context, air: Air) {
         runCatching {
@@ -29,6 +32,8 @@ class WatchService : WearableListenerService() {
             // The watch was opened: fresh conditions, the rest as it is.
             "/ask" -> { AirJob.refresh(applicationContext); WatchLink.push(this, AirStore.load(this)) }
             "/rig" -> runCatching { Wearable.getMessageClient(this).sendMessage(e.sourceNodeId, "/rig", WatchLink.rig?.invoke().orEmpty().toByteArray()) }
+            "/tune" -> WatchLink.tune?.invoke(String(e.data))
+            "/mode" -> WatchLink.mode?.invoke(String(e.data))
             "/band" -> WatchLink.band?.invoke(if (String(e.data) == "-") -1 else 1)
         }
     }

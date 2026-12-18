@@ -67,7 +67,7 @@ class OnlineLogsTest {
 
     @Test
     fun config() {
-        val c = OnlineConfig(qrzcomKey = "0000-DEMO", clublogEmail = "demo@example.org", lotwLocation = "Home")
+        val c = OnlineConfig(qrzcomKey = "0000-DEMO", clublogToken = "1234567890123", lotwLocation = "Home")
         assertEquals(c, OnlineConfig.from(c.publicMap() + c.secretMap()))
         assertNull(c.problem(OnlineLog.QRZCOM, "UA3DEMO"))
         assertTrue(c.problem(OnlineLog.CLUBLOG, "UA3DEMO") != null)

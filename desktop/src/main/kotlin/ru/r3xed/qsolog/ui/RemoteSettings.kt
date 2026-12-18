@@ -116,7 +116,7 @@ internal fun RemoteSettings(vm: AppState) {
 
 /** Which jacks to join, and which never to: shown before the first use of an input that is not USB, and by the button. */
 @Composable
-private fun WiringDialog(vm: AppState, onClose: () -> Unit, onConnected: (() -> Unit)?) {
+internal fun WiringDialog(vm: AppState, onClose: () -> Unit, onConnected: (() -> Unit)?) {
     DisposableEffect(Unit) { vm.paneDialogs++; onDispose { vm.paneDialogs-- } }
     @Composable fun part(title: String, color: androidx.compose.ui.graphics.Color, vararg lines: String) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

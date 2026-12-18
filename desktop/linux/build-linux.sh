@@ -34,8 +34,8 @@ echo "1/4 Сборка jar для Linux $ARCH"
 (cd "$ROOT" && JAVA_HOME="$MAC_JDK" ./gradlew -q :desktop:packageReleaseUberJarForCurrentOS -Ptarget=$TARGET)
 # The Compose task names the jar after the host OS; its contents are for Linux.
 cp "$ROOT/desktop/build/compose/jars/QSO-LOG-macos-arm64-$VERSION-release.jar" "$OUT/input/qsolog.jar"
-# Signature files of a signed dependency become invalid once jars are merged, and Java refuses to start the jar.
-zip -q -d "$OUT/input/qsolog.jar" 'META-INF/*.SF' 'META-INF/*.RSA' 'META-INF/*.DSA' 'META-INF/*.EC' || true
+"$ROOT/desktop/strip-natives.sh" "$OUT/input/qsolog.jar" $SKIKO
+cp "$ROOT/desktop/startup-classes.txt" "$OUT/"
 unzip -l "$OUT/input/qsolog.jar" | grep "libskiko-$SKIKO.so" > /dev/null || { echo "В jar нет графической библиотеки Linux" >&2; exit 1; }
 cp "$ROOT/desktop/icons/icon.png" "$OUT/icon.png"
 
@@ -55,8 +55,16 @@ docker run --rm --platform linux/$ARCH -v "$OUT:/work" -w /work eclipse-temurin:
         --linux-deb-maintainer '13299424+vladkondratyev@users.noreply.github.com' \\
         --add-modules java.base,java.desktop,java.xml,java.logging,java.prefs,java.datatransfer,java.instrument,java.sql,jdk.security.auth,jdk.unsupported,java.naming,java.management,jdk.crypto.ec,jdk.localedata,jdk.charsets,jdk.accessibility,jdk.zipfs \\
         --jlink-options '--strip-debug --no-header-files --no-man-pages --compress=2' \\
-        --java-options '-Dfile.encoding=UTF-8 -XX:MaxRAMPercentage=50 -XX:+UseStringDeduplication' || true  # expected to fail at dpkg-deb, see above
+        --java-options '-Dfile.encoding=UTF-8 -XX:MaxRAMPercentage=50 -XX:+UseStringDeduplication -XX:MinHeapFreeRatio=10 -XX:MaxHeapFreeRatio=25 -XX:G1PeriodicGCInterval=120000' || true  # expected to fail at dpkg-deb, see above
     test -f /work/jp/images/DEBIAN/control
+    # The program's classes ready for Java (CDS): the window opens about twice as fast. Java takes the archive only with
+    # the same jar at the same path, so it is made at the installed place, by the package's own Java.
+    cp -a /work/jp/images/opt/qso-log /opt/
+    A=/opt/qso-log/lib/app
+    /opt/qso-log/lib/runtime/bin/java -XX:MaxRAMPercentage=50 -Xshare:dump -XX:SharedClassListFile=/work/startup-classes.txt \\
+        -XX:SharedArchiveFile=\$A/qsolog.jsa -cp \$A/qsolog.jar > /work/cds.log 2>&1 || { tail /work/cds.log; exit 1; }
+    printf 'java-options=-XX:SharedArchiveFile=\$APPDIR/qsolog.jsa\n' | tee -a \$A/QSO-LOG.cfg >> /work/jp/images/opt/qso-log/lib/app/QSO-LOG.cfg
+    chmod 644 \$A/qsolog.jsa; cp -a \$A/qsolog.jsa /work/jp/images/opt/qso-log/lib/app/
 "
 # jpackage finds library dependencies with ldd, which does not work under emulation either; list them here.
 # libasound2t64 is the Ubuntu 24.04 name, libasound2 the older one.
@@ -84,7 +92,7 @@ cp "$HERE/qso-log.spec" "$OUT/qso-log.spec"
 docker run --rm -v "$OUT:/work" -w /work debian:bookworm bash -c "
     set -e
     apt-get update -qq && apt-get install -y -qq rpm > /dev/null 2>&1
-    mkdir /tree && cp -r jp/images/opt jp/images/usr /tree/
+    mkdir /tree && cp -a jp/images/opt jp/images/usr /tree/
     mkdir -p /tree/usr/share/applications
     mv /tree/opt/qso-log/lib/qso-log-QSO-LOG.desktop /tree/usr/share/applications/
     # Tells the program which file to offer as an update (DesktopUpdates.kt).

@@ -18,7 +18,7 @@ object KeyHints {
         return listOfNotNull(
             Section(tr("Везде"), listOfNotNull(
                 k(KeyAction.NEW_QSO), k(KeyAction.EDIT_LAST), k(KeyAction.SEARCH), k(KeyAction.CONTEST_MODE), k(KeyAction.SYNC),
-                k(KeyAction.RIG_PANEL), k(KeyAction.KEYS_HELP),
+                k(KeyAction.RIG_PANEL), k(KeyAction.KEYS_HELP), if (desktop) k(KeyAction.FULL_SCREEN) else null,
             )),
             Section(tr("Журнал"), listOfNotNull(
                 "↑ ↓" to tr("по записям"),

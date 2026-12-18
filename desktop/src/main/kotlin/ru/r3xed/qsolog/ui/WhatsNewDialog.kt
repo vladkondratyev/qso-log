@@ -60,3 +60,20 @@ fun AboutActions(onWhatsNew: () -> Unit, reportUrl: () -> String) {
         }
     }
 }
+
+/** "Поддержать проект": voluntary, as on the site; the button opens YooMoney in the browser. */
+@Composable
+fun DonateDialog(onClose: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(ru.r3xed.qsolog.Donate.title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(ru.r3xed.qsolog.Donate.text, style = MaterialTheme.typography.bodyLarge)
+                Text(ru.r3xed.qsolog.Donate.page, style = MaterialTheme.typography.bodyMedium, color = LocalExtra.current.muted)
+            }
+        },
+        confirmButton = { Button(onClick = { openUrl(ru.r3xed.qsolog.Donate.URL); onClose() }) { Text(tr("Открыть ЮMoney")) } },
+        dismissButton = { TextButton(onClick = onClose) { Text(tr("Закрыть")) } },
+    )
+}

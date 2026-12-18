@@ -111,8 +111,8 @@ class Settings(context: Context) {
     )
 
     fun saveOnline(c: OnlineConfig) {
-        prefs.edit().apply { c.publicMap().forEach { (k, v) -> putString(k, v.trim()) } }.apply()
-        secret.edit().apply { c.secretMap().forEach { (k, v) -> putString(k, v.trim()) } }.apply()
+        prefs.edit().apply { c.publicMap().forEach { (k, v) -> putString(k, v.trim()) }; OnlineConfig.OLD_KEYS.forEach(::remove) }.apply()
+        secret.edit().apply { c.secretMap().forEach { (k, v) -> putString(k, v.trim()) }; OnlineConfig.OLD_KEYS.forEach(::remove) }.apply()
     }
 
     /** Band, mode and frequency from the previous contact, so the next one starts pre-filled. */

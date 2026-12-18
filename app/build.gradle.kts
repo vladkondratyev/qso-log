@@ -11,8 +11,8 @@ android {
         applicationId = "ru.r3xed.qsolog"
         minSdk = 26
         targetSdk = 34
-        versionCode = 86
-        versionName = "3.6.1"
+        versionCode = 87
+        versionName = "3.7"
         // The FT8 decoder is native: phones, tablets and the emulator.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }
@@ -36,6 +36,8 @@ android {
     }
     kotlinOptions {
         jvmTarget = "17"
+        // Classes of :shared the Compose compiler cannot see to be immutable: without it every row of the log is drawn anew.
+        freeCompilerArgs += listOf("-P", "plugin:androidx.compose.compiler.plugins.kotlin:stabilityConfigurationPath=" + file("compose-stability.conf").absolutePath)
     }
     buildFeatures {
         compose = true

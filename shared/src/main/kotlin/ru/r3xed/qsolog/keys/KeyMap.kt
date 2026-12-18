@@ -5,9 +5,9 @@ import ru.r3xed.qsolog.tr
 /**
  * A key with its modifiers. [key] is a name the same on every platform: "N", "7", "F9", "Esc", "Enter", "Space", "Tab",
  * "Up", "Down", "Left", "Right", "PgUp", "PgDn", "Home", "End", "Delete", "Backspace", or a sign ("/", ",", ".", "-",
- * "=", ";", "'", "[", "]", "\\", "`"; "|" is never one). [ctrl] is Ctrl, ⌘ on the Mac.
+ * "=", ";", "'", "[", "]", "\\", "`"; "|" is never one). [ctrl] is Ctrl, ⌘ on the Mac; [control] — the Mac's own ⌃.
  */
-data class Chord(val key: String, val ctrl: Boolean = false, val alt: Boolean = false, val shift: Boolean = false) {
+data class Chord(val key: String, val ctrl: Boolean = false, val alt: Boolean = false, val shift: Boolean = false, val control: Boolean = false) {
     fun label(mac: Boolean): String {
         val k = when (key) {
             "Space" -> tr("Пробел")
@@ -17,14 +17,14 @@ data class Chord(val key: String, val ctrl: Boolean = false, val alt: Boolean = 
             "Right" -> "→"
             else -> key
         }
-        return if (mac) (if (alt) "⌥" else "") + (if (shift) "⇧" else "") + (if (ctrl) "⌘" else "") + k
+        return if (mac) (if (control) "⌃" else "") + (if (alt) "⌥" else "") + (if (shift) "⇧" else "") + (if (ctrl) "⌘" else "") + k
         else (if (ctrl) "Ctrl+" else "") + (if (alt) "Alt+" else "") + (if (shift) "Shift+" else "") + k
     }
 
-    fun encode(): String = (if (ctrl) "ctrl+" else "") + (if (alt) "alt+" else "") + (if (shift) "shift+" else "") + key
+    fun encode(): String = (if (ctrl) "ctrl+" else "") + (if (alt) "alt+" else "") + (if (shift) "shift+" else "") + (if (control) "control+" else "") + key
 
     /** A letter, digit or sign without Ctrl and Alt: it types into a field, so it cannot be a command there. */
-    val types: Boolean get() = !ctrl && !alt && key.length == 1
+    val types: Boolean get() = !ctrl && !alt && !control && key.length == 1
 
     companion object {
         fun decode(s: String): Chord? {
@@ -32,7 +32,7 @@ data class Chord(val key: String, val ctrl: Boolean = false, val alt: Boolean = 
             // "+" itself, or "ctrl++": the key is the last part, and an empty one means the plus sign.
             val key = parts.last().ifEmpty { if (s.endsWith("+")) "+" else return null }
             val mods = parts.dropLast(1).map { it.lowercase() }.filter { it.isNotEmpty() }
-            return Chord(key, ctrl = "ctrl" in mods, alt = "alt" in mods, shift = "shift" in mods)
+            return Chord(key, ctrl = "ctrl" in mods, alt = "alt" in mods, shift = "shift" in mods, control = "control" in mods)
         }
 
         /** Names of the keys that can be keys of a chord (see [Chord.key]); the platform code turns its key codes into them. */
@@ -76,6 +76,8 @@ enum class KeyAction(val scope: KeyScope, vararg defaults: Chord) {
     SYNC(KeyScope.GLOBAL, c("R", ctrl = true)),
     RIG_PANEL(KeyScope.GLOBAL, c("T", ctrl = true)),
     KEYS_HELP(KeyScope.GLOBAL, c("F1"), c("/", ctrl = true)),
+    /** As in other programs: F11 or Alt+Enter; on the Mac ⌃⌘F (F11 shows the desktop there). */
+    FULL_SCREEN(KeyScope.GLOBAL, c("F11"), c("Enter", alt = true)),
 
     HISTORY(KeyScope.LOG, c("H", ctrl = true)),
     DASHBOARD(KeyScope.LOG, c("D", ctrl = true)),
@@ -135,10 +137,10 @@ enum class KeyAction(val scope: KeyScope, vararg defaults: Chord) {
     /** The live line (GitHub #13): Ctrl+K is the contest mode and, on the phone, Ctrl is a paddle — so Alt+K. */
     CW_LIVE(KeyScope.CW, c("K", alt = true));
 
-    val defaults: List<Chord> = defaults.toList()
+    val defaults: List<Chord> = if (name == "FULL_SCREEN" && System.getProperty("os.name").orEmpty().startsWith("Mac")) listOf(Chord("F", ctrl = true, control = true)) else defaults.toList()
 
     /** Only the computer has it (the table log); the phone's key list leaves it out. */
-    val desktopOnly: Boolean get() = this == LOG_VIEW
+    val desktopOnly: Boolean get() = this == LOG_VIEW || this == FULL_SCREEN
 
     /** The telegraph message number 0–7 of CW_1…CW_8, else -1. */
     val cwMessage: Int get() = if (name.startsWith("CW_") && name.length == 4) name[3] - '1' else -1
@@ -152,6 +154,7 @@ enum class KeyAction(val scope: KeyScope, vararg defaults: Chord) {
             SYNC -> tr("синхронизировать с Google Таблицей")
             RIG_PANEL -> tr("пульт трансивера: частота, диапазон, вид")
             KEYS_HELP -> tr("эта подсказка")
+            FULL_SCREEN -> tr("полный экран; та же клавиша возвращает окно")
             HISTORY -> tr("история поиска")
             DASHBOARD -> tr("дашборд (на выбранной записи — удалить её)")
             MAP -> tr("карта QSO")

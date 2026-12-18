@@ -32,6 +32,42 @@ object CatDesktop {
         emptyList() // no native library for this system: the network still works
     }
 
+    /**
+     * The port taken when none is chosen in the settings: a USB adapter or the radio's own USB first. The system's own
+     * ports are never taken by themselves — macOS's Bluetooth-Incoming-Port and debug-console, the console UART of a
+     * Raspberry Pi: nobody reads them, and the commands pile up there. Chosen in the settings, any of them still opens.
+     */
+    private fun autoPort(): String? = runCatching {
+        pickPort(SerialPort.getCommPorts().filter { !it.systemPortName.startsWith("tty.") }.map { it.systemPortName to (it.vendorID > 0) })
+    }.getOrNull()
+
+    /** [ports]: the name and whether it is a USB device. */
+    internal fun pickPort(ports: List<Pair<String, Boolean>>): String? {
+        val own = ports.filter { (name, _) -> SERVICE_PORT.none { it.containsMatchIn(name) } }.sortedBy { it.first }
+        return (own.firstOrNull { it.second } ?: own.firstOrNull())?.first
+    }
+
+    private val SERVICE_PORT = listOf(
+        Regex("Bluetooth-Incoming-Port|debug-console", RegexOption.IGNORE_CASE),
+        Regex("^tty(S|AMA|printk|GS|THS|mxc|FIQ)\\d*$"),
+    )
+
+    /** Bytes a port may still hold unsent before the next command, and how long it may take to send them. */
+    private const val WRITE_QUEUE = 256
+    private const val WRITE_STALL_MS = 1500L
+
+    /**
+     * Waits until [p] has sent most of what it was given. A port nobody reads never does, and jSerialComm then repeats
+     * the write for ever, keeping a whole processor core busy (3.6.1); so it is never let to fill up.
+     */
+    private fun awaitDrained(p: SerialPort, name: String) {
+        val deadline = System.currentTimeMillis() + WRITE_STALL_MS
+        while (p.bytesAwaitingWrite() > WRITE_QUEUE) {
+            if (System.currentTimeMillis() >= deadline) throw IOException(tr("Порт %s не принимает данные: выберите порт трансивера в настройках CAT", name))
+            Thread.sleep(10)
+        }
+    }
+
     /** Opens the link of [c]. Throws with a message for the user when it cannot. */
     fun open(c: CatConfig, baud: Int = c.baud): CatLink = when {
         c.protocol == CatProtocol.OMNIRIG -> openOmniRig(c)
@@ -81,7 +117,7 @@ object CatDesktop {
     }
 
     private fun openSerial(c: CatConfig, baud: Int): CatLink {
-        val name = c.device.ifBlank { ports().firstOrNull()?.key }
+        val name = c.device.ifBlank { autoPort() }
             ?: throw IOException(tr("COM-порт не найден. Подключите трансивер кабелем USB или интерфейсом CAT/CI-V и нажмите «Обновить список»."))
         val p = SerialPort.getCommPort(name)
         p.setComPortParameters(baud, 8, if (c.protocol == CatProtocol.YAESU_OLD || c.protocol == CatProtocol.YAESU_LEGACY) SerialPort.TWO_STOP_BITS else SerialPort.ONE_STOP_BIT, SerialPort.NO_PARITY)
@@ -95,6 +131,7 @@ object CatDesktop {
         catPort = name to p
         return object : CatLink {
             override fun write(b: ByteArray) {
+                awaitDrained(p, name)
                 if (p.writeBytes(b, b.size) < 0) throw IOException(tr("Порт %s закрыт", name))
             }
 
@@ -124,7 +161,7 @@ object CatDesktop {
      * CP2102 cable for both CI-V and the key), it is shared — a port opens only once.
      */
     fun openKeyLine(c: CwConfig): KeyLine {
-        val name = c.device.ifBlank { ports().firstOrNull()?.key } ?: throw IOException(tr("COM-порт ключа не выбран"))
+        val name = c.device.ifBlank { autoPort() } ?: throw IOException(tr("COM-порт ключа не выбран"))
         val shared = catPort?.takeIf { it.first == name }?.second
         val p = shared ?: openLinePort(name)
         // PTT on a port of its own (the CAT's port, or a second adapter); otherwise the key port's second line.

@@ -62,4 +62,12 @@ class KeyMapTest {
         assertNull(KeyMap.refusal(KeyAction.SAVE, Chord("S", ctrl = true)))
         assertNull(KeyMap.refusal(KeyAction.H_FAVORITE, Chord("S")))
     }
+
+    @Test
+    fun controlOfTheMacIsItsOwnKey() {
+        val full = Chord("F", ctrl = true, control = true)
+        assertEquals("⌃⌘F", full.label(true))
+        assertEquals(full, Chord.decode(full.encode()))
+        assertTrue(!KeyMap.hit(KeyAction.SEARCH, full))
+    }
 }

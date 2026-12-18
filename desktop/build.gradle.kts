@@ -12,7 +12,7 @@ kotlin {
 // -Ptarget=windows / linux / linux-arm64 builds the jar with that system's graphics libraries (bundles for them are made on a Mac).
 val target = (findProperty("target") as String?) ?: "current"
 
-val appVersion = "3.6.1"
+val appVersion = "3.7"
 
 // APP_VERSION for the settings pane, the ADIF header and the HTTP User-Agent.
 val generateBuildInfo by tasks.registering {
@@ -49,7 +49,11 @@ compose.desktop {
     application {
         mainClass = "ru.r3xed.qsolog.MainKt"
         // Half the computer's memory at most (Java's default is a quarter); repeated texts of a large log shared by G1.
-        jvmArgs += listOf("-XX:MaxRAMPercentage=50", "-XX:+UseStringDeduplication")
+        jvmArgs += listOf(
+            "-XX:MaxRAMPercentage=50", "-XX:+UseStringDeduplication",
+            // Memory no longer needed goes back to the system: a small reserve, and a collection every two idle minutes.
+            "-XX:MinHeapFreeRatio=10", "-XX:MaxHeapFreeRatio=25", "-XX:G1PeriodicGCInterval=120000",
+        )
         buildTypes.release.proguard {
             configurationFiles.from(project.file("proguard-rules.pro"))
             obfuscate.set(false)

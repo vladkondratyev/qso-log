@@ -2,6 +2,7 @@ package ru.r3xed.qsolog.ui
 
 import ru.r3xed.qsolog.tr
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -36,12 +37,10 @@ private val MyColor = Color(0xFF14202B)
 fun MapPane(vm: AppState) {
     val x = LocalExtra.current
     val all = vm.allQsos
-    val stations = remember(all) {
-        all.filter { it.lat != null && it.lon != null }
-            .groupBy { it.call }
-            .map { (_, list) -> list.maxBy { it.timeUtc } to list.size }
-    }
-    val withoutPosition = remember(all) { all.filter { it.lat == null || it.lon == null }.map { it.call }.distinct().size }
+    val filter = vm.mapFilter
+    val contacts = remember(all, filter) { filter.contacts(all) }
+    val stations = remember(contacts) { ru.r3xed.qsolog.data.MapFilter.stations(contacts) }
+    val withoutPosition = remember(contacts) { contacts.filter { it.lat == null || it.lon == null }.map { it.call }.distinct().size }
     val myPos = vm.settings.myPosition
     val myCall = vm.settings.myCall
     // Layers: DX cluster spots (at the country's centre) and the grey line, redrawn every minute.
@@ -65,16 +64,14 @@ fun MapPane(vm: AppState) {
     }
     val markers = remember(stations, myPos, myCall, spots, layers, prop) {
         buildList {
+            // The log's contacts first: the spots and the MUF are drawn over them.
+            stations.forEach { st -> add(MapMarker(LatLon(st.latest.lat!!, st.latest.lon!!), st.label, StationColor, onClick = { vm.edit(st.latest, from = Pane.Map) })) }
             if ("muf" in layers) prop.ionosondes.filter { it.confidence >= 25 }.forEach { io ->
                 add(MapMarker(io.point, "%.0f".format(io.mufMhz) + " " + tr("МГц"), mufColorOf(io.mufMhz)))
             }
             spots.distinctBy { it.call }.forEach { s ->
                 val e = ru.r3xed.qsolog.data.Cty.lookup(s.call)?.entity ?: return@forEach
                 add(MapMarker(LatLon(e.lat, e.lon), s.call + " " + (s.band ?: ""), SpotColor, onClick = vm::openDxCluster))
-            }
-            stations.forEach { (q, count) ->
-                val label = if (count > 1) "${q.call} ×$count" else q.call
-                add(MapMarker(LatLon(q.lat!!, q.lon!!), label, StationColor, onClick = { vm.edit(q, from = Pane.Map) }))
             }
             // My station last, so it is drawn on top of the stations around it.
             myPos?.let { add(MapMarker(it, myCall.ifBlank { tr("Я") }, MyColor, home = true)) }
@@ -89,13 +86,15 @@ fun MapPane(vm: AppState) {
             Column(Modifier.weight(1f)) {
                 Text(tr("Карта QSO"), style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    tr("позывных на карте: %s", stations.size) + if (withoutPosition > 0) tr(" · без координат: %s", withoutPosition) else "",
+                    (if (filter.on) tr("позывных на карте: %s", stations.size) else tr("связи скрыты")) + if (withoutPosition > 0) tr(" · без координат: %s", withoutPosition) else "",
                     style = MaterialTheme.typography.bodyMedium, color = x.muted,
                 )
             }
         }
         // Layers: cluster spots, the grey line and the conditions (who hears me, MUF, absorption, aurora).
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            MapContactsChip(filter, stations.size, all, vm::changeMapFilter)
+            androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
             androidx.compose.material3.FilterChip(selected = vm.mapSpots, onClick = { vm.changeMapSpots(!vm.mapSpots) }, label = { Text(tr("Споты кластера") + if (vm.mapSpots) " · ${vm.dxSpots.size}" else "") })
             androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
             androidx.compose.material3.FilterChip(selected = vm.mapGreyLine, onClick = { vm.changeMapGreyLine(!vm.mapGreyLine) }, label = { Text(tr("Серая зона")) })
@@ -105,7 +104,7 @@ fun MapPane(vm: AppState) {
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (stations.isEmpty() && spots.isEmpty() && layers.isEmpty()) {
+            if (filter.on && !filter.active && stations.isEmpty() && spots.isEmpty() && layers.isEmpty()) {
                 Text(
                     tr("В логе пока нет связей с известным QTH. Точки появятся, когда QRZ.ru вернёт координаты абонента или вы впишете его локатор."),
                     style = MaterialTheme.typography.bodyLarge, color = x.muted,
