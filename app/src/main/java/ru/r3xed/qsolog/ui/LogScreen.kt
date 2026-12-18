@@ -915,16 +915,6 @@ private fun OneLineText(text: String, maxSize: TextUnit, minSize: TextUnit, colo
     }
 }
 
-/** A menu line with its key at the end when a keyboard is attached. */
-@Composable
-internal fun MenuText(text: String, key: String, keys: Boolean) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(text, fontSize = 18.sp)
-        if (keys) Text("   $key", fontFamily = Mono, fontSize = 14.sp, color = LocalExtra.current.muted)
-    }
-}
-
-
 /** The activation in progress ("Выезд"): its reference, how many contacts, and "Завершить" (with the ADIF export). */
 @Composable
 private fun ActivationBanner(vm: AppViewModel) {

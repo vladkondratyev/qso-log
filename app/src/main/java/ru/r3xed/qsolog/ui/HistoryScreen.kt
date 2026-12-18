@@ -39,7 +39,6 @@ import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.foundation.horizontalScroll
 import ru.r3xed.qsolog.data.HistorySort
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material3.AlertDialog
@@ -461,22 +460,5 @@ fun HistoryOnDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
         },
         confirmButton = { Button(onClick = onConfirm) { Text(tr("Включить")) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Отмена")) } },
-    )
-}
-
-/** The menu line: opens the history; the switch at its end turns it on or off right there. */
-@Composable
-fun HistoryMenuItem(vm: AppViewModel, onOpen: () -> Unit) {
-    androidx.compose.material3.DropdownMenuItem(
-        text = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("История поиска"), fontSize = 18.sp)
-                if (vm.hardKeyboard) Text("   " + ru.r3xed.qsolog.keys.KeyMap.label(ru.r3xed.qsolog.keys.KeyAction.HISTORY, false), fontFamily = Mono, fontSize = 14.sp, color = LocalExtra.current.muted)
-            }
-        },
-        leadingIcon = { Icon(Icons.Filled.History, null) },
-        // Only opens the screen: the history is switched on and off there, not by a switch hidden in a menu row.
-        trailingIcon = { if (!vm.historyOn) Text(tr("выкл."), fontSize = 14.sp, color = LocalExtra.current.muted) },
-        onClick = onOpen,
     )
 }
