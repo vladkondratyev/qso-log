@@ -1300,6 +1300,23 @@ cluster spots, the transceiver and statistics, with the window's keys where the 
 
 ![qso-log-cli tui: the log and the QSO card in a terminal](docs/screenshots/desktop-61-tui.png)
 
+**Log a contact:** `N` → the callsign → `Ctrl+L` (name and QTH from the callbooks) → `Enter`. `Enter` logs it and opens
+the next card, `F12` saves and closes, Space goes between the callsign and RST, `Tab` through every field.
+
+| Key | What it does |
+|---|---|
+| `↑` `↓` `PgUp` `PgDn` `Home` `End` | move through the log |
+| `Enter` / `N` / `D` | open / new contact / delete |
+| `/` | search, `Esc` clears it |
+| `C` | DX cluster, `Enter` on a spot opens a card |
+| `T` | transceiver: `←` `→` frequency, `S` step, `↑` `↓` band, `M` mode |
+| `S` | statistics |
+| `I` / `X` / `B` / `R` | import / export / copy of the log / read the log again |
+| `?` or `F1` / `Q` | all the keys / quit |
+
+On a Mac: `/Applications/QSO-LOG.app/Contents/MacOS/QSO-LOG --cli tui`. Only one program can open a COM port: if the
+transceiver does not answer, close the QSO-LOG window or WSJT-X. Full guide: https://qso-log.ru/en/guides/terminal/
+
 Exit codes: 0 — done, 1 — failed, 2 — a wrong command line.
 
 ![Terminal mode: the radio's frequency, logging a QSO, the log, statistics](docs/screenshots/desktop-en-50-cli.png)
