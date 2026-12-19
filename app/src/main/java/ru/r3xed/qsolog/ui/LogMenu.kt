@@ -2,13 +2,20 @@ package ru.r3xed.qsolog.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -29,6 +36,7 @@ import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,11 +48,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionOnScreen
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import ru.r3xed.qsolog.AppViewModel
 import ru.r3xed.qsolog.Screen
 import ru.r3xed.qsolog.data.SheetSync
@@ -72,13 +85,34 @@ fun logMenu(group: LogMenuItem?, simple: Boolean, contest: Boolean, rig: Boolean
     }
 }
 
+/**
+ * The ⋮ menu over the log: the whole width of the phone from [top] (px on the screen, the bottom of its button) down, everything
+ * else dimmed. A tap outside closes it. A tablet or a phone on its side gets it at the right edge, not stretched.
+ */
+@Composable
+fun LogMenuWindow(vm: AppViewModel, top: Int, close: () -> Unit) {
+    Dialog(close, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        // Where the dialog's own window begins: under the status bar on some Androids, at the very top on others.
+        var windowTop by remember { mutableStateOf(0) }
+        Box(
+            Modifier.fillMaxSize().onGloballyPositioned { windowTop = it.positionOnScreen().y.toInt() }.clickable(remember { MutableInteractionSource() }, indication = null, onClick = close)
+                .padding(top = with(LocalDensity.current) { (top - windowTop).coerceAtLeast(0).toDp() } + 6.dp).navigationBarsPadding(),
+            contentAlignment = Alignment.TopEnd,
+        ) {
+            // pointerInput: a tap between the lines is not a tap outside.
+            Surface(Modifier.widthIn(max = 600.dp).fillMaxWidth().pointerInput(Unit) { detectTapGestures { } }, color = MaterialTheme.colorScheme.surface) {
+                Box(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) { LogMenu(vm, close) }
+            }
+        }
+    }
+}
+
 /** The content of the ⋮ menu: a group opens in the same window, its first line and "Back" lead up again. */
 @Composable
-fun LogMenu(vm: AppViewModel, close: () -> Unit) {
+private fun LogMenu(vm: AppViewModel, close: () -> Unit) {
     var group by remember { mutableStateOf<LogMenuItem?>(null) }
     val go = { open: () -> Unit -> close(); open() }
-    // One width for the menu and its groups: it does not jump when a group opens. Narrow phones give it all they have.
-    Column(Modifier.width(minOf(LocalConfiguration.current.screenWidthDp - 24, 380).dp)) {
+    Column(Modifier.fillMaxWidth()) {
         group?.let { g ->
             BackHandler { group = null }
             MenuRow(Icons.AutoMirrored.Filled.ArrowBack, groupTitle(g), iconText = tr("Назад"), bold = true) { group = null }

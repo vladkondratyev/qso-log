@@ -8,6 +8,8 @@ import ru.r3xed.qsolog.tr
 import ru.r3xed.qsolog.data.ExportFormat
 import androidx.compose.material.icons.filled.Check
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -198,11 +200,12 @@ fun LogScreen(
                 }
                 // One round button: the menu with the settings, the dashboard, the map and the reference.
                 var menu by remember { mutableStateOf(false) }
-                Box {
+                var menuTop by remember { mutableStateOf(0) }
+                Box(Modifier.onGloballyPositioned { menuTop = it.positionOnScreen().y.toInt() + it.size.height }) {
                     FilledTonalIconButton(onClick = { menu = true }, modifier = Modifier.size(50.dp)) {
                         Icon(Icons.Filled.MoreVert, contentDescription = tr("Меню"), modifier = Modifier.size(27.dp))
                     }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) { LogMenu(vm) { menu = false } }
+                    if (menu) LogMenuWindow(vm, menuTop) { menu = false }
                 }
             }
 
