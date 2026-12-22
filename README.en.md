@@ -30,15 +30,15 @@ The app is free and open source. The interface is in Russian and English.
 
 | System | Version | File |
 |---|---|---|
-| Android 8.0 or newer | 3.8 | [QSO-LOG-3.8.apk](../../releases/tag/v3.8) |
-| Wear OS watch (Galaxy Watch 4 and newer, Pixel Watch, TicWatch) | 3.8 | [QSO-LOG-3.8-watch.apk](../../releases/tag/watch-v3.8) |
-| macOS 11 or newer, Apple silicon (M1 and newer) | 3.8 | [QSO-LOG-3.8-macos-arm64.dmg](../../releases/tag/desktop-v3.8) |
-| macOS 11 or newer, Intel | 3.8 | [QSO-LOG-3.8-macos-x64.dmg](../../releases/tag/desktop-v3.8) |
-| Windows 10 and 11, 64-bit | 3.8 | [installer](../../releases/tag/desktop-v3.8) `-setup.exe` or [QSO-LOG-3.8-windows-x64.zip](../../releases/tag/desktop-v3.8) |
-| Linux: Ubuntu 22.04+, Debian 12, Mint | 3.8 | [QSO-LOG-3.8-linux-amd64.deb](../../releases/tag/desktop-v3.8) |
-| Linux: ALT Linux, Fedora, openSUSE | 3.8 | [QSO-LOG-3.8-linux-amd64.rpm](../../releases/tag/desktop-v3.8) |
-| Raspberry Pi 3/4/5 and other ARM, 64-bit Linux | 3.8 | [QSO-LOG-3.8-linux-arm64.deb](../../releases/tag/desktop-v3.8), [QSO-LOG-3.8-linux-arm64.rpm](../../releases/tag/desktop-v3.8) |
-| Linux with Flatpak: any distribution, Steam Deck, Fedora Silverblue | 3.8 | [QSO-LOG-3.8-linux-amd64.flatpak](../../releases/tag/desktop-v3.8), on ARM `-linux-arm64.flatpak` |
+| Android 8.0 or newer | 3.8.1 | [QSO-LOG-3.8.1.apk](../../releases/tag/v3.8.1) |
+| Wear OS watch (Galaxy Watch 4 and newer, Pixel Watch, TicWatch) | 3.8.1 | [QSO-LOG-3.8.1-watch.apk](../../releases/tag/watch-v3.8.1) |
+| macOS 11 or newer, Apple silicon (M1 and newer) | 3.8.1 | [QSO-LOG-3.8.1-macos-arm64.dmg](../../releases/tag/desktop-v3.8.1) |
+| macOS 11 or newer, Intel | 3.8.1 | [QSO-LOG-3.8.1-macos-x64.dmg](../../releases/tag/desktop-v3.8.1) |
+| Windows 10 and 11, 64-bit | 3.8.1 | [installer](../../releases/tag/desktop-v3.8.1) `-setup.exe` or [QSO-LOG-3.8.1-windows-x64.zip](../../releases/tag/desktop-v3.8.1) |
+| Linux: Ubuntu 22.04+, Debian 12, Mint | 3.8.1 | [QSO-LOG-3.8.1-linux-amd64.deb](../../releases/tag/desktop-v3.8.1) |
+| Linux: ALT Linux, Fedora, openSUSE | 3.8.1 | [QSO-LOG-3.8.1-linux-amd64.rpm](../../releases/tag/desktop-v3.8.1) |
+| Raspberry Pi 3/4/5 and other ARM, 64-bit Linux | 3.8.1 | [QSO-LOG-3.8.1-linux-arm64.deb](../../releases/tag/desktop-v3.8.1), [QSO-LOG-3.8.1-linux-arm64.rpm](../../releases/tag/desktop-v3.8.1) |
+| Linux with Flatpak: any distribution, Steam Deck, Fedora Silverblue | 3.8.1 | [QSO-LOG-3.8.1-linux-amd64.flatpak](../../releases/tag/desktop-v3.8.1), on ARM `-linux-arm64.flatpak` |
 
 How to install: [Android](#android) · [watch](#wear-os-watch) · [macOS](#macos) · [Windows](#windows) · [Linux](#linux).
 Nothing to install: [QSO-LOG Web](https://qso-log.ru/app/) is a light version in the browser (the log, country and distance, dupes, ADIF and CSV, statistics, CAT in Chrome and Edge); it works offline and installs to the home screen. The log stays in the browser only.
@@ -1242,7 +1242,7 @@ Install a new version over the old one; the log and settings are kept.
 
 ### Android
 
-Download `QSO-LOG-3.8.apk` from the [release page](../../releases/tag/v3.8) and open it on the phone; allow
+Download `QSO-LOG-3.8.1.apk` from the [release page](../../releases/tag/v3.8.1) and open it on the phone; allow
 installing from this source if Android asks.
 
 ### Wear OS watch
@@ -1251,7 +1251,7 @@ Any Wear OS watch will do: Galaxy Watch 4 and newer, Pixel Watch, TicWatch and o
 Watch will not. The app is not in Google Play; the file is installed over Wi-Fi. The easiest way is from the phone:
 
 1. Install a free watch installer on the phone, such as **Wear Installer 2** (or **Bugjaeger**).
-2. Download `QSO-LOG-3.8-watch.apk` to the phone from the [release page](../../releases/tag/watch-v3.8).
+2. Download `QSO-LOG-3.8.1-watch.apk` to the phone from the [release page](../../releases/tag/watch-v3.8.1).
 3. On the watch: Settings → About → Software, tap “Build number” seven times to get “Developer options”. Switch on
    “ADB debugging” and “Wireless debugging” there. The watch and the phone are in the same Wi-Fi network.
 4. Press “Pair new device”: the watch shows an address and a code. Enter them in the installer, choose the file, install.
@@ -1262,7 +1262,7 @@ From a computer it takes three commands (with [platform-tools](https://developer
 ```
 adb pair ADDRESS:PAIRING_PORT       # asks for the code on the watch
 adb connect ADDRESS:PORT            # the port on the “Wireless debugging” screen, a different one
-adb install -r QSO-LOG-3.8-watch.apk
+adb install -r QSO-LOG-3.8.1-watch.apk
 ```
 
 The phone needs QSO-LOG 3.6. The spot, the transceiver and the number of QSOs come from it through Google services; without
@@ -1270,14 +1270,14 @@ them the watch keeps the time, the conditions and the timer.
 
 ### macOS
 
-Download `QSO-LOG-3.8-macos-arm64.dmg` (Apple silicon) or `-macos-x64.dmg` (Intel) from the
-[release page](../../releases/tag/desktop-v3.8), open it and drag QSO-LOG to Applications. The app is not signed by
+Download `QSO-LOG-3.8.1-macos-arm64.dmg` (Apple silicon) or `-macos-x64.dmg` (Intel) from the
+[release page](../../releases/tag/desktop-v3.8.1), open it and drag QSO-LOG to Applications. The app is not signed by
 Apple: on the first start go to System Settings → Privacy & Security and click "Open Anyway".
 
 ### Windows
 
-Download `QSO-LOG-3.8-windows-x64.zip` from the [release page](../../releases/tag/desktop-v3.8), unpack the
-whole archive and run `QSO-LOG.exe` (Java is included). Or take the installer, `QSO-LOG-3.8-windows-x64-setup.exe` (since
+Download `QSO-LOG-3.8.1-windows-x64.zip` from the [release page](../../releases/tag/desktop-v3.8.1), unpack the
+whole archive and run `QSO-LOG.exe` (Java is included). Or take the installer, `QSO-LOG-3.8.1-windows-x64-setup.exe` (since
 3.7): no administrator rights, a Start menu entry, updates over the previous version; the log always stays. If SmartScreen warns, click "More info" → "Run anyway".
 
 **Windows 7** is not officially supported. A user reports that the program starts and works on 64-bit Windows 7, but it
@@ -1285,25 +1285,25 @@ has not been tested there, so problems are possible.
 
 ### Linux
 
-**Ubuntu, Debian, Mint (DEB).** Download `QSO-LOG-3.8-linux-amd64.deb` from the [release page](../../releases/tag/desktop-v3.8) and install it:
+**Ubuntu, Debian, Mint (DEB).** Download `QSO-LOG-3.8.1-linux-amd64.deb` from the [release page](../../releases/tag/desktop-v3.8.1) and install it:
 
 ```bash
-sudo apt install ./QSO-LOG-3.8-linux-amd64.deb
+sudo apt install ./QSO-LOG-3.8.1-linux-amd64.deb
 ```
 
-**ALT Linux, Fedora, openSUSE (RPM).** Download `QSO-LOG-3.8-linux-amd64.rpm` from the same page:
+**ALT Linux, Fedora, openSUSE (RPM).** Download `QSO-LOG-3.8.1-linux-amd64.rpm` from the same page:
 
 ```bash
-apt-get update && apt-get install /full/path/QSO-LOG-3.8-linux-amd64.rpm   # ALT Linux, as root
-sudo dnf install ./QSO-LOG-3.8-linux-amd64.rpm                             # Fedora
-sudo zypper install --allow-unsigned-rpm ./QSO-LOG-3.8-linux-amd64.rpm      # openSUSE
+apt-get update && apt-get install /full/path/QSO-LOG-3.8.1-linux-amd64.rpm   # ALT Linux, as root
+sudo dnf install ./QSO-LOG-3.8.1-linux-amd64.rpm                             # Fedora
+sudo zypper install --allow-unsigned-rpm ./QSO-LOG-3.8.1-linux-amd64.rpm      # openSUSE
 ```
 
 **Any Linux with Flatpak** (since 3.8): Steam Deck, Fedora Silverblue, Mint, Ubuntu and others. Download
-`QSO-LOG-3.8-linux-amd64.flatpak` (on ARM `-linux-arm64.flatpak`) and install it:
+`QSO-LOG-3.8.1-linux-amd64.flatpak` (on ARM `-linux-arm64.flatpak`) and install it:
 
 ```bash
-flatpak install --user QSO-LOG-3.8-linux-amd64.flatpak
+flatpak install --user QSO-LOG-3.8.1-linux-amd64.flatpak
 flatpak run ru.qso_log.QSOLOG              # or from the applications menu
 ```
 
@@ -1314,8 +1314,8 @@ programs with the log (TQSL, "Start programs"): they live outside it. Remove: `f
 The Update button in the program downloads the same kind of package it was installed from, DEB, RPM or Flatpak.
 
 **Raspberry Pi** (since 3.4): a Pi 3, 4 or 5 with 64-bit Raspberry Pi OS (or another 64-bit ARM Linux). Download
-`QSO-LOG-3.8-linux-arm64.deb` and install it the same way: `sudo apt install ./QSO-LOG-3.8-linux-arm64.deb`.
-For ALT Linux and Fedora on ARM there is `QSO-LOG-3.8-linux-arm64.rpm`.
+`QSO-LOG-3.8.1-linux-arm64.deb` and install it the same way: `sudo apt install ./QSO-LOG-3.8.1-linux-arm64.deb`.
+For ALT Linux and Fedora on ARM there is `QSO-LOG-3.8.1-linux-arm64.rpm`.
 There is no 32-bit package: Compose's graphics library exists for 64-bit only.
 
 ### Terminal mode
