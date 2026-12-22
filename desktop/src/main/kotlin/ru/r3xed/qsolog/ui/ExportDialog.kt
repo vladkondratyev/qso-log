@@ -144,7 +144,7 @@ fun ExportDots(adif: Map<String, String>, size: Dp = 8.dp, modifier: Modifier = 
     val hamlog = ru.r3xed.qsolog.data.OnlineLog.HAMLOG.sentAt(adif)
     if (done.isEmpty() && hamlog == null) return
     // Hovered: what each dot is and when (ADIF 13.11.2026 10:15 UTC · HAMLOG …).
-    val tip = done.map { it.title + " " + it.exportedAt(adif).orEmpty() } + listOfNotNull(hamlog?.let { "HAMLOG $it" })
+    val tip = done.map { it.title + " " + it.exportedAt(adif).orEmpty() } + ru.r3xed.qsolog.data.OnlineLog.lettersTip(adif) { false }
     androidx.compose.foundation.TooltipArea(
         tooltip = {
             androidx.compose.material3.Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp), shadowElevation = 4.dp, color = MaterialTheme.colorScheme.inverseSurface) {

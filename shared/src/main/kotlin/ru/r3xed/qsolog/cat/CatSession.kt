@@ -28,6 +28,11 @@ class CatSession(
     private val onBaud: (Int) -> Unit = {},
     /** TCI: a spot clicked on the SDR's panorama (call, Hz). */
     private val onSpotClick: ((String, Long) -> Unit)? = null,
+    /**
+     * A radio that answered and then stays silent this long: the link is opened anew. A network or Bluetooth link may die
+     * without an error (a phone's Wi-Fi asleep, the radio's network session dropped) and keep polling into nothing.
+     */
+    private val lostMs: Long = 10_000,
 ) {
     @Volatile private var running = false
     @Volatile private var link: CatLink? = null
@@ -109,6 +114,7 @@ class CatSession(
                 if (config.protocol != CatProtocol.TCI) runCatching { io.clear() }
                 var silentPolls = 0
                 var heard = false
+                var heardAt = 0L
                 onStatus(CatStatus.Connected(driver.what, null))
                 // Asked while there was no link: the user has moved on.
                 freq.set(null)
@@ -136,6 +142,7 @@ class CatSession(
                     val turning = wasHz != null && state.freqHz != wasHz
                     if (driver.answered) {
                         heard = true
+                        heardAt = System.currentTimeMillis()
                         silentPolls = 0
                         if (!baudFound) {
                             baudFound = true
@@ -149,6 +156,7 @@ class CatSession(
                         break
                     }
                     val silent = silentPolls >= 3
+                    if (heard && silent && !keyed && System.currentTimeMillis() - heardAt > lostMs) throw IOException(tr("Трансивер перестал отвечать, подключаюсь заново"))
                     // The driver keeps the radio's own frequency; the app sees the real one (through a transverter).
                     val shown = state.freqHz?.let { hz -> state.copy(freqHz = config.realHz(hz)) } ?: state
                     onStatus(CatStatus.Connected(if (baudFound) driver.what else label, if (heard) shown else null, silent))

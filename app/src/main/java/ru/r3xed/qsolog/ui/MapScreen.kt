@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +41,7 @@ import org.osmdroid.views.MapView
 import ru.r3xed.qsolog.AppViewModel
 import ru.r3xed.qsolog.MAP_LAYER_SOURCE
 import ru.r3xed.qsolog.Screen
+import ru.r3xed.qsolog.menu.MapChips
 import ru.r3xed.qsolog.data.MapFilter
 import ru.r3xed.qsolog.data.MapStation
 
@@ -65,16 +67,19 @@ fun MapScreen(vm: AppViewModel) {
                     style = MaterialTheme.typography.bodyMedium, color = x.muted,
                 )
             }
+            MapChipsButton(vm.mapChips, vm::changeMapChips)
         }
         // Layers: DX cluster spots (by the country's centre) and the grey line (the day/night border, now).
         // Conditions as layers too: MUF of the ionosondes, D-RAP absorption, the aurora, who heard my callsign.
         androidx.compose.runtime.LaunchedEffect(vm.mapLayers) { if (vm.mapLayers.isNotEmpty()) vm.refreshPropagation(vm.mapLayers.map { MAP_LAYER_SOURCE.getValue(it) }.toSet()) }
         Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp, vertical = 2.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            MapContactsChip(filter, stations.size, vm.allQsos, vm::changeMapFilter)
-            androidx.compose.material3.FilterChip(selected = vm.mapSpots, onClick = { vm.changeMapSpots(!vm.mapSpots) }, label = { Text(tr("Споты кластера") + if (vm.mapSpots) " · ${vm.dxSpots.size}" else "") })
-            androidx.compose.material3.FilterChip(selected = vm.mapGreyLine, onClick = { vm.changeMapGreyLine(!vm.mapGreyLine) }, label = { Text(tr("Серая зона")) })
-            listOf("heard" to tr("Меня слышат"), "muf" to "MUF", "drap" to tr("Поглощение"), "aurora" to tr("Сияние")).forEach { (k, t) ->
-                androidx.compose.material3.FilterChip(selected = k in vm.mapLayers, onClick = { vm.toggleMapLayer(k) }, label = { Text(t) })
+            vm.mapChips.forEach { id ->
+                when (id) {
+                    MapChips.CONTACTS -> MapContactsChip(filter, stations.size, vm.allQsos, vm::changeMapFilter)
+                    MapChips.SPOTS -> FilterChip(selected = vm.mapSpots, onClick = { vm.changeMapSpots(!vm.mapSpots) }, label = { Text(MapChips.title(id) + if (vm.mapSpots) " · ${vm.dxSpots.size}" else "") })
+                    MapChips.GREY -> FilterChip(selected = vm.mapGreyLine, onClick = { vm.changeMapGreyLine(!vm.mapGreyLine) }, label = { Text(MapChips.title(id)) })
+                    else -> FilterChip(selected = id in vm.mapLayers, onClick = { vm.toggleMapLayer(id) }, label = { Text(MapChips.title(id)) })
+                }
             }
         }
         if (vm.mapSpots && vm.dxSpots.isEmpty()) Text(

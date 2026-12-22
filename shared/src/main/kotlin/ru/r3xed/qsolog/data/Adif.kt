@@ -4,7 +4,7 @@ import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.nio.ByteBuffer
-import java.nio.charset.CharacterCodingException
+import java.nio.CharBuffer
 import java.nio.charset.Charset
 import java.nio.charset.CodingErrorAction
 import java.time.Instant
@@ -121,6 +121,10 @@ object Adif {
         return ImportResult(rows, skipped, charset)
     }
 
+    /** How many contacts [import] would give, without keeping them: the dialog counts a large log on a phone. */
+    fun count(bytes: ByteArray, charset: Charset): Int =
+        records(bytes, charset).count { r -> !r["CALL"].isNullOrBlank() && r["QSO_DATE"]?.let { parseDate(it) } != null }
+
     fun toQso(r: Map<String, String>): Qso? {
         val call = r["CALL"]?.trim()?.uppercase().orEmpty()
         val date = r["QSO_DATE"]?.let { parseDate(it) }
@@ -177,8 +181,13 @@ object Adif {
     }
 
     /** Records as field maps (upper-case names). Header fields before <EOH> are skipped. */
-    fun parseRecords(bytes: ByteArray, charset: Charset): List<Map<String, String>> {
-        val records = mutableListOf<Map<String, String>>()
+    fun parseRecords(bytes: ByteArray, charset: Charset): List<Map<String, String>> = records(bytes, charset).toList()
+
+    /**
+     * The same records one at a time, read as they are asked for. A log of tens of thousands of contacts held as field
+     * maps takes hundreds of megabytes, more than Android gives an app (#20).
+     */
+    fun records(bytes: ByteArray, charset: Charset): Sequence<Map<String, String>> = sequence {
         var current = linkedMapOf<String, String>()
         // Everything before <EOH> is the header; a file without <EOH> starts straight with the records.
         var i = indexOfTag(bytes, "EOH").coerceAtLeast(0)
@@ -192,7 +201,7 @@ object Adif {
             when {
                 name == "EOH" -> { current = linkedMapOf(); i = close + 1 }
                 name == "EOR" -> {
-                    if (current.isNotEmpty()) records += current
+                    if (current.isNotEmpty()) yield(current)
                     current = linkedMapOf()
                     i = close + 1
                 }
@@ -214,16 +223,16 @@ object Adif {
                 else -> i = close + 1
             }
         }
-        if (current.isNotEmpty()) records += current
-        return records
+        if (current.isNotEmpty()) yield(current)
     }
 
     /** Position right after the given <TAG>, or -1. */
     private fun indexOfTag(bytes: ByteArray, tag: String): Int {
         val needle = "<$tag>"
-        val text = String(bytes, Charsets.ISO_8859_1).uppercase(Locale.ROOT)
-        val p = text.indexOf(needle)
-        return if (p < 0) -1 else p + needle.length
+        for (p in 0..bytes.size - needle.length) {
+            if (needle.indices.all { bytes[p + it].toInt().toChar().uppercaseChar() == needle[it] }) return p + needle.length
+        }
+        return -1
     }
 
     private fun ByteArray.indexOf(b: Byte, from: Int): Int {
@@ -243,7 +252,7 @@ object Adif {
 
     /** The first [n] contacts as the import will read them in [charset]: call, name and QTH, to see the letters. */
     fun preview(bytes: ByteArray, charset: Charset, n: Int = 5): List<Triple<String, String, String>> =
-        parseRecords(bytes, charset).asSequence()
+        records(bytes, charset)
             .map { Triple(it["CALL"].orEmpty().trim(), it["NAME"].orEmpty().trim(), (it["QTH"] ?: it["COMMENT"]).orEmpty().trim()) }
             .filter { it.first.isNotEmpty() }.take(n).toList()
 
@@ -251,14 +260,19 @@ object Adif {
     fun isUtf8(bytes: ByteArray): Boolean = detectCharset(bytes) == Charsets.UTF_8
 
     /** UTF-8 if the bytes are valid UTF-8 (pure ASCII included), otherwise Windows-1251. */
-    fun detectCharset(bytes: ByteArray): Charset = try {
-        Charsets.UTF_8.newDecoder()
+    fun detectCharset(bytes: ByteArray): Charset {
+        val decoder = Charsets.UTF_8.newDecoder()
             .onMalformedInput(CodingErrorAction.REPORT)
             .onUnmappableCharacter(CodingErrorAction.REPORT)
-            .decode(ByteBuffer.wrap(bytes))
-        Charsets.UTF_8
-    } catch (e: CharacterCodingException) {
-        WINDOWS_1251
+        // The text itself is not needed: it goes through one small buffer.
+        val input = ByteBuffer.wrap(bytes)
+        val chars = CharBuffer.allocate(8192)
+        while (true) {
+            val r = decoder.decode(input, chars, true)
+            if (r.isError) return WINDOWS_1251
+            if (r.isUnderflow) return Charsets.UTF_8
+            chars.clear()
+        }
     }
 
     // ---------- values ----------

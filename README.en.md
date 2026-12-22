@@ -30,14 +30,15 @@ The app is free and open source. The interface is in Russian and English.
 
 | System | Version | File |
 |---|---|---|
-| Android 8.0 or newer | 3.7 | [QSO-LOG-3.7.apk](../../releases/tag/v3.7) |
-| Wear OS watch (Galaxy Watch 4 and newer, Pixel Watch, TicWatch) | 3.7 | [QSO-LOG-3.7-watch.apk](../../releases/tag/watch-v3.7) |
-| macOS 11 or newer, Apple silicon (M1 and newer) | 3.7 | [QSO-LOG-3.7-macos-arm64.dmg](../../releases/tag/desktop-v3.7) |
-| macOS 11 or newer, Intel | 3.7 | [QSO-LOG-3.7-macos-x64.dmg](../../releases/tag/desktop-v3.7) |
-| Windows 10 and 11, 64-bit | 3.7 | [installer](../../releases/tag/desktop-v3.7) `-setup.exe` or [QSO-LOG-3.7-windows-x64.zip](../../releases/tag/desktop-v3.7) |
-| Linux: Ubuntu 22.04+, Debian 12, Mint | 3.7 | [QSO-LOG-3.7-linux-amd64.deb](../../releases/tag/desktop-v3.7) |
-| Linux: ALT Linux, Fedora, openSUSE | 3.7 | [QSO-LOG-3.7-linux-amd64.rpm](../../releases/tag/desktop-v3.7) |
-| Raspberry Pi 3/4/5 and other ARM, 64-bit Linux | 3.7 | [QSO-LOG-3.7-linux-arm64.deb](../../releases/tag/desktop-v3.7), [QSO-LOG-3.7-linux-arm64.rpm](../../releases/tag/desktop-v3.7) |
+| Android 8.0 or newer | 3.8 | [QSO-LOG-3.8.apk](../../releases/tag/v3.8) |
+| Wear OS watch (Galaxy Watch 4 and newer, Pixel Watch, TicWatch) | 3.8 | [QSO-LOG-3.8-watch.apk](../../releases/tag/watch-v3.8) |
+| macOS 11 or newer, Apple silicon (M1 and newer) | 3.8 | [QSO-LOG-3.8-macos-arm64.dmg](../../releases/tag/desktop-v3.8) |
+| macOS 11 or newer, Intel | 3.8 | [QSO-LOG-3.8-macos-x64.dmg](../../releases/tag/desktop-v3.8) |
+| Windows 10 and 11, 64-bit | 3.8 | [installer](../../releases/tag/desktop-v3.8) `-setup.exe` or [QSO-LOG-3.8-windows-x64.zip](../../releases/tag/desktop-v3.8) |
+| Linux: Ubuntu 22.04+, Debian 12, Mint | 3.8 | [QSO-LOG-3.8-linux-amd64.deb](../../releases/tag/desktop-v3.8) |
+| Linux: ALT Linux, Fedora, openSUSE | 3.8 | [QSO-LOG-3.8-linux-amd64.rpm](../../releases/tag/desktop-v3.8) |
+| Raspberry Pi 3/4/5 and other ARM, 64-bit Linux | 3.8 | [QSO-LOG-3.8-linux-arm64.deb](../../releases/tag/desktop-v3.8), [QSO-LOG-3.8-linux-arm64.rpm](../../releases/tag/desktop-v3.8) |
+| Linux with Flatpak: any distribution, Steam Deck, Fedora Silverblue | 3.8 | [QSO-LOG-3.8-linux-amd64.flatpak](../../releases/tag/desktop-v3.8), on ARM `-linux-arm64.flatpak` |
 
 How to install: [Android](#android) · [watch](#wear-os-watch) · [macOS](#macos) · [Windows](#windows) · [Linux](#linux).
 Nothing to install: [QSO-LOG Web](https://qso-log.ru/app/) is a light version in the browser (the log, country and distance, dupes, ADIF and CSV, statistics, CAT in Chrome and Edge); it works offline and installs to the home screen. The log stays in the browser only.
@@ -111,6 +112,11 @@ What helps while typing:
 - Frequency can be typed in kHz: 14195 becomes 14.195 MHz, and the band is picked from it.
 - For RST the digit keyboard opens, with buttons for common reports under the field: 59, 57, 599, −10 and so on.
 - "+ Next" saves the QSO and opens a new card on the same frequency. Useful in a pile-up.
+- **A callsign queue** (since 3.8): hear another station while working the first one, and type its callsign in the same
+  field after a comma or a space (a dot on the app's own keypad on the phone): "R1DEMO, R2DEMO R3DEMO". The card works
+  the first one; once it is saved, the card of the next station opens on the same band and mode. Contest mode too.
+- **The whole history with a station** (since 3.8): tap the yellow "Worked before" box to list all the contacts with it: date,
+  band, mode, reports, comment. What is typed in the card stays.
 
 The other ADIF fields are in collapsible groups: station worked, QSO, my station, propagation. The QSO time can be
 taken when the card opens or when it is saved; this is a setting. On the phone, with "Take the QSO time when the card
@@ -166,6 +172,11 @@ QSO-LOG talks to the transceiver the way N1MM, Log4OM, WSJT-X or FT8CN do: a few
 frequency, mode and S-meter. While a new card is open, its frequency, band and mode follow the dial; optionally the
 S digit of the RST sent follows the S-meter (59 → 57). A field changed by hand is left alone in that card, saved QSOs
 never change. The card and the log show a line "TRX 14 195.000 · USB · S8".
+
+**The link holds in the background** (since 3.8, Android). While QSO-LOG is in the background or the screen is locked, it
+keeps Android from putting the app and Wi-Fi to sleep ("Transceiver connected" in the notifications, if allowed), so the frequency keeps
+coming (to the QSOs from WSJT-X, to the watch). If the radio answered and then stays silent for 10 seconds (a dropped
+network session, Bluetooth asleep), the program connects to it again by itself, on the phone and on the computer.
 
 **TCI** (since 3.3) for SDRs: ExpertSDR2/3 (SunSDR, MB1), Thetis, SparkSDR. Pick «TCI (ExpertSDR / SunSDR /
 Thetis)» in the radio list, give the address of the computer running the SDR program and port 40001 (ExpertSDR:
@@ -443,9 +454,14 @@ the 3.5 mm headset jack, which is made for the weak signal of a microphone.
 
 ## Watch and widget
 
-**Wear OS watch**: a separate app ([how to install](#wear-os-watch)). Four pages, swiped sideways:
+**Wear OS watch**: a separate app ([how to install](#wear-os-watch)). Five pages, swiped sideways:
 
 - UTC time, SFI, A and K, conditions by band by day and night, today's QSOs;
+- **the last QSOs and logging by voice** (since 3.8). Tap "By voice" and spell the callsign: Alpha, Bravo… or the Russian
+  words, digits as numbers, "stroke P". The phone checks it against the log and the watch shows the callsign, the name,
+  the frequency from the radio and the date of the last QSO. "Log" saves it with the exact time, "Again" listens once
+  more, "ABC" types it. Not understood — "To the phone": a notification opens a card with the time you heard the station.
+  Handy portable or in the car: hands busy, the phone in a pocket;
 - the last spot the phone's DX cluster alerted about;
 - the transceiver: frequency, mode, S-meter (while QSO-LOG is open on the phone). Since 3.7 the watch controls it too: the crown
   or bezel changes the frequency by the chosen step, − and + the frequency or the band, a tap on the mode switches it;
@@ -453,7 +469,8 @@ the 3.5 mm headset jack, which is made for the weak signal of a microphone.
 
 There is a tile too. The time, the conditions and the timer work without the phone.
 
-**The home screen widget**: UTC time, conditions, today's QSOs and a “+ QSO” button. A long press on the QSO-LOG icon opens
+**The home screen widget**: UTC time, conditions, today's QSOs and a “+ QSO” button. Since 3.8 a taller widget also
+shows the last three QSOs; a tap opens one. A long press on the QSO-LOG icon opens
 shortcuts: a new QSO, the DX cluster, the callsign search.
 
 <p>
@@ -474,6 +491,11 @@ disconnects the cluster from the server and connects it again.
 Since 3.4 the **«By frequency»** button orders the spots by frequency (low to high) instead of arrival; the choice is kept.
 Since 3.5 **«One line»** shows each spot in a single line, and the distance to Russian stations is counted to the centre
 of their region.
+
+**The bandmap** (on the computer, the Service menu) shows the band as a scale: spots at their frequencies and the
+transceiver's line. Since 3.8 it has **your own marks** ◆ too: you typed a callsign and moved off the frequency without
+logging — the station stays on the scale (10 minutes, set in the cluster settings). A click takes the radio back to it
+with that callsign. No mark is left once you typed the received number, report or a comment; it goes when the QSO is logged.
 
 Every spot is checked against the log:
 
@@ -781,6 +803,13 @@ A microphone icon means the QSO has a voice note.
   The filter button next to it selects the QSOs of a period, bands and modes (since 2.5.0).
 - A QSO is deleted only from its card. The app asks first, and after deleting you can still tap "Undo".
 - The ⋮ button in the top right opens the menu: awards, search history, export and import, reference, settings.
+- **Your own menu and buttons** (since 3.8): Settings → "Interface" → "Menu setup" (or a long press on ⋮). Remove
+  items with ⊖, drag them into your order, rename the sections; everything removed is listed under "Not in the menu"
+  with a note and comes back with one tap. A long press on the bottom bar changes its buttons: up to six, any function
+  of the menu. On the computer the same buttons sit in the bottom line of the window.
+- **"Features"** (since 3.8) in the menu: what the program can do, described, with a search and a way to open each function.
+- **The QSO map's buttons** (since 3.8): the setup icon in the map's header chooses which stand above the map and their order.
+- **Propagation sources** (since 3.8): each block names the site its data comes from; a tap opens it.
 - **The bottom bar on the phone** (since 2.9.1): Log · Cluster · Map · Statistics. On the computer — the File · Edit ·
   View · Radio · Tools · Help menus, **⌘K / Ctrl+K** to find any command by name, and a **status bar** at the bottom:
   radio, cluster, activation, conditions, today's QSOs, callsign.
@@ -915,6 +944,8 @@ goes into the card, without the patronymic and the surname — "Ivan", not "Ivan
 
 **The station's photo** (since 2.9.0). When the station has a photo on QRZ.ru or QRZ.com, the card shows it next to the
 name while the card is open; a tap enlarges it. The photo is saved nowhere — neither in the log nor in the history.
+Since 3.8 an old QSO without a photo has a **"Find photo"** button: it looks on this device first (the search history,
+other QSOs with the station), then in the callbooks if you are logged in to QRZ.ru, QRZ.com or HamQTH.
 
 **QTH on the map** (since 2.9.0). When the callbooks gave no QTH, the "Station" card offers "Find the QTH on the map"
 (always while editing with ✎). Type the town's name — the search uses OpenStreetMap, only the typed name is sent — pick
@@ -1127,7 +1158,7 @@ comes back in front — or stay in front, with "Come back to QSO-LOG at once" of
 pop-up windows while running in the background" for QSO-LOG, and since 2.6.0 the page says so and opens that screen; on the computer, any programs with their arguments, such as JTDX, WSJT-X or Hamlib rigctld, not
 opened twice and optionally closed with QSO-LOG; the page also opens with a long press on the TRX badge on the phone,
 and from "File" → "Equipment and programs…" on the computer); **Callbooks and online logs ›** — a page with the station
-data sources and the LoTW, eQSL, Club Log and QRZ.com accounts; logbook (**automatic backup** since 2.9.1 — the whole log as ADIF daily or weekly, the last 10 copies kept; "Export and import…", "Select part of the log…",
+data sources and the LoTW, eQSL, Club Log and QRZ.com accounts; logbook (**automatic backup** since 2.9.1 — the whole log as ADIF daily or weekly, the last 10 copies kept; since 3.8 also to a folder of your own, with a warning when a copy failed and "Restore from a backup…"; "Export and import…", "Select part of the log…",
 sync — its header says whether Google sync is on, delete all); interface (language: system, Russian, English — changes
 at once; theme; **interface scale** since 2.9.0, from 2.9.5 50 to 150% in steps of 10% (− / + or the slider): below
 100% smaller buttons, fields and gaps, the text shrinks less, at 50–60% the phone's QSO card takes two columns; above
@@ -1193,6 +1224,8 @@ Since 3.5 the rows are lower: the margin around the text goes from zero to half 
 card in this mode is a blank of cells above the table: the callsign, frequency and reports, the modes and bands, every ADIF
 field, the station's photo, the past contacts and the map are in sight at once, and the log below stays open. With "Separate window: QSO card" on,
 the same blank opens in a window of its own. The "Compact QSO card" switch there brings the ordinary card back.
+Since 3.8 there is an **"Upload"** column: L E C Q H — sent to LoTW, eQSL, Club Log, QRZ.com, HAMLOG; a dot — the
+logbook is connected but the QSO has not gone there yet; a small "l" — in the file for TQSL, not signed. Hover for the dates.
 Since 3.6 the table with the blank above it is what a first start shows; if you chose the view yourself, it stays. Without a photo
 the app looks for one by itself, and a click on its place asks the callbooks again. “+ Notes” opens the notes: the comment goes to
 ADIF and all the online logbooks, the notes to all but HAMLOG. A scale stands beside the digital S-meter of a new QSO.
@@ -1209,7 +1242,7 @@ Install a new version over the old one; the log and settings are kept.
 
 ### Android
 
-Download `QSO-LOG-3.7.apk` from the [release page](../../releases/tag/v3.7) and open it on the phone; allow
+Download `QSO-LOG-3.8.apk` from the [release page](../../releases/tag/v3.8) and open it on the phone; allow
 installing from this source if Android asks.
 
 ### Wear OS watch
@@ -1218,7 +1251,7 @@ Any Wear OS watch will do: Galaxy Watch 4 and newer, Pixel Watch, TicWatch and o
 Watch will not. The app is not in Google Play; the file is installed over Wi-Fi. The easiest way is from the phone:
 
 1. Install a free watch installer on the phone, such as **Wear Installer 2** (or **Bugjaeger**).
-2. Download `QSO-LOG-3.7-watch.apk` to the phone from the [release page](../../releases/tag/watch-v3.7).
+2. Download `QSO-LOG-3.8-watch.apk` to the phone from the [release page](../../releases/tag/watch-v3.8).
 3. On the watch: Settings → About → Software, tap “Build number” seven times to get “Developer options”. Switch on
    “ADB debugging” and “Wireless debugging” there. The watch and the phone are in the same Wi-Fi network.
 4. Press “Pair new device”: the watch shows an address and a code. Enter them in the installer, choose the file, install.
@@ -1229,7 +1262,7 @@ From a computer it takes three commands (with [platform-tools](https://developer
 ```
 adb pair ADDRESS:PAIRING_PORT       # asks for the code on the watch
 adb connect ADDRESS:PORT            # the port on the “Wireless debugging” screen, a different one
-adb install -r QSO-LOG-3.7-watch.apk
+adb install -r QSO-LOG-3.8-watch.apk
 ```
 
 The phone needs QSO-LOG 3.6. The spot, the transceiver and the number of QSOs come from it through Google services; without
@@ -1237,14 +1270,14 @@ them the watch keeps the time, the conditions and the timer.
 
 ### macOS
 
-Download `QSO-LOG-3.7-macos-arm64.dmg` (Apple silicon) or `-macos-x64.dmg` (Intel) from the
-[release page](../../releases/tag/desktop-v3.7), open it and drag QSO-LOG to Applications. The app is not signed by
+Download `QSO-LOG-3.8-macos-arm64.dmg` (Apple silicon) or `-macos-x64.dmg` (Intel) from the
+[release page](../../releases/tag/desktop-v3.8), open it and drag QSO-LOG to Applications. The app is not signed by
 Apple: on the first start go to System Settings → Privacy & Security and click "Open Anyway".
 
 ### Windows
 
-Download `QSO-LOG-3.7-windows-x64.zip` from the [release page](../../releases/tag/desktop-v3.7), unpack the
-whole archive and run `QSO-LOG.exe` (Java is included). Or take the installer, `QSO-LOG-3.7-windows-x64-setup.exe` (since
+Download `QSO-LOG-3.8-windows-x64.zip` from the [release page](../../releases/tag/desktop-v3.8), unpack the
+whole archive and run `QSO-LOG.exe` (Java is included). Or take the installer, `QSO-LOG-3.8-windows-x64-setup.exe` (since
 3.7): no administrator rights, a Start menu entry, updates over the previous version; the log always stays. If SmartScreen warns, click "More info" → "Run anyway".
 
 **Windows 7** is not officially supported. A user reports that the program starts and works on 64-bit Windows 7, but it
@@ -1252,32 +1285,45 @@ has not been tested there, so problems are possible.
 
 ### Linux
 
-**Ubuntu, Debian, Mint (DEB).** Download `QSO-LOG-3.7-linux-amd64.deb` from the [release page](../../releases/tag/desktop-v3.7) and install it:
+**Ubuntu, Debian, Mint (DEB).** Download `QSO-LOG-3.8-linux-amd64.deb` from the [release page](../../releases/tag/desktop-v3.8) and install it:
 
 ```bash
-sudo apt install ./QSO-LOG-3.7-linux-amd64.deb
+sudo apt install ./QSO-LOG-3.8-linux-amd64.deb
 ```
 
-**ALT Linux, Fedora, openSUSE (RPM).** Download `QSO-LOG-3.7-linux-amd64.rpm` from the same page:
+**ALT Linux, Fedora, openSUSE (RPM).** Download `QSO-LOG-3.8-linux-amd64.rpm` from the same page:
 
 ```bash
-apt-get update && apt-get install /full/path/QSO-LOG-3.7-linux-amd64.rpm   # ALT Linux, as root
-sudo dnf install ./QSO-LOG-3.7-linux-amd64.rpm                             # Fedora
-sudo zypper install --allow-unsigned-rpm ./QSO-LOG-3.7-linux-amd64.rpm      # openSUSE
+apt-get update && apt-get install /full/path/QSO-LOG-3.8-linux-amd64.rpm   # ALT Linux, as root
+sudo dnf install ./QSO-LOG-3.8-linux-amd64.rpm                             # Fedora
+sudo zypper install --allow-unsigned-rpm ./QSO-LOG-3.8-linux-amd64.rpm      # openSUSE
 ```
 
-The Update button in the program downloads the same kind of package it was installed from, DEB or RPM.
+**Any Linux with Flatpak** (since 3.8): Steam Deck, Fedora Silverblue, Mint, Ubuntu and others. Download
+`QSO-LOG-3.8-linux-amd64.flatpak` (on ARM `-linux-arm64.flatpak`) and install it:
+
+```bash
+flatpak install --user QSO-LOG-3.8-linux-amd64.flatpak
+flatpak run ru.qso_log.QSOLOG              # or from the applications menu
+```
+
+The runtime it needs (org.freedesktop.Platform) comes from Flathub by itself. The log is in the same folder the DEB and
+RPM packages use, `~/.local/share/qso-log`, so it stays when you switch. Inside Flatpak the program cannot start other
+programs with the log (TQSL, "Start programs"): they live outside it. Remove: `flatpak uninstall ru.qso_log.QSOLOG`.
+
+The Update button in the program downloads the same kind of package it was installed from, DEB, RPM or Flatpak.
 
 **Raspberry Pi** (since 3.4): a Pi 3, 4 or 5 with 64-bit Raspberry Pi OS (or another 64-bit ARM Linux). Download
-`QSO-LOG-3.7-linux-arm64.deb` and install it the same way: `sudo apt install ./QSO-LOG-3.7-linux-arm64.deb`.
-For ALT Linux and Fedora on ARM there is `QSO-LOG-3.7-linux-arm64.rpm`.
+`QSO-LOG-3.8-linux-arm64.deb` and install it the same way: `sudo apt install ./QSO-LOG-3.8-linux-arm64.deb`.
+For ALT Linux and Fedora on ARM there is `QSO-LOG-3.8-linux-arm64.rpm`.
 There is no 32-bit package: Compose's graphics library exists for 64-bit only.
 
 ### Terminal mode
 
 Since 3.4 the program also works without a window — on a Pi over SSH, in scripts, from cron. The log and settings are
 the window's own (settings are changed in the window). On Linux the command is `qso-log-cli`, on Windows
-`qso-log-cli.bat` in the program folder, on a Mac `/Applications/QSO-LOG.app/Contents/MacOS/QSO-LOG --cli`.
+`qso-log-cli.bat` in the program folder, on a Mac `/Applications/QSO-LOG.app/Contents/MacOS/QSO-LOG --cli`, and since 3.8
+just `qso-log-cli` once the "Install the qso-log-cli command for Terminal" button in the settings has put it in place.
 
 ```bash
 qso-log-cli help
@@ -1290,6 +1336,7 @@ qso-log-cli import old.adi              # ADIF or CSV, repeats skipped
 qso-log-cli export new.adi --new        # only those not exported yet, marked
 qso-log-cli stats ; qso-log-cli backup ; qso-log-cli rig
 qso-log-cli daemon                      # until Ctrl+C: CAT, rigctld for JTDX/WSJT-X, the SDR bridge over TCI, cluster spots
+qso-log-cli daemon --wsjtx              # since 3.8: QSOs from WSJT-X, JTDX and MSHV go to the log without the window
 qso-log-cli ft8                         # receive FT8 from the sound input, --ft4 for FT4
 qso-log-cli tui                         # the log, card, cluster and transceiver right in the terminal
 ```

@@ -55,6 +55,9 @@ class Settings(context: Context) {
     /** Plain text settings of 2.9.1 (filters, backups, activation, cluster alerts): one key each. */
     fun text(key: String, def: String = ""): String = prefs.getString(key, def) ?: def
     fun putText(key: String, value: String) = prefs.edit().putString(key, value).apply()
+    /** Null — never set, unlike a blank one. */
+    fun textOrNull(key: String): String? = prefs.getString(key, null)
+    fun putTextOrNull(key: String, value: String?) = prefs.edit().apply { if (value == null) remove(key) else putString(key, value) }.apply()
 
     /** This phone's HAMLOG connection (see [Hamlog]): encrypted, written at once (the old refresh token is spent), never synced. */
     fun hamlogLink(): String = secret.getString("hamlog_link", "") ?: ""

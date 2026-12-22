@@ -156,7 +156,7 @@ fun ContestScreen(vm: AppViewModel) {
     // The keypad's cursor in the active field (null — at the end); the trackpad gesture moves it.
     var caret by remember { mutableStateOf<Int?>(null) }
     fun valueOf(t: Target) = when (t) {
-        Target.CALL -> vm.form.call
+        Target.CALL -> vm.callField
         Target.SENT -> vm.form.adif[ContestMode.SENT].orEmpty()
         Target.RCVD -> vm.form.adif[ContestMode.RCVD].orEmpty()
         Target.RST_SENT -> vm.form.rstSent
@@ -167,7 +167,7 @@ fun ContestScreen(vm: AppViewModel) {
     fun setValue(t: Target, v: String) {
         error = null
         when (t) {
-            Target.CALL -> vm.setCall(v)
+            Target.CALL -> vm.setCallField(v)
             Target.SENT -> vm.setContestField(ContestMode.SENT, v)
             Target.RCVD -> vm.setContestField(ContestMode.RCVD, v)
             Target.RST_SENT -> vm.update(vm.form.copy(rstSent = v))
@@ -335,13 +335,13 @@ fun ContestScreen(vm: AppViewModel) {
             val callError = error != null && error != CONTEST_RCVD_ERROR
             if (keypad) {
                 KeyField(
-                    tr("Позывной"), f.call, active == Target.CALL, false, callError, Modifier.fillMaxWidth(), big = true,
+                    tr("Позывной"), vm.callField, active == Target.CALL, false, callError, Modifier.fillMaxWidth(), big = true,
                     caret = caret, onClear = { setValue(Target.CALL, ""); caret = null; replace = false; active = Target.CALL },
                 ) { activate(Target.CALL) }
             } else {
                 OutlinedTextField(
-                    value = f.call,
-                    onValueChange = { error = null; vm.setCall(it) },
+                    value = vm.callField,
+                    onValueChange = { error = null; vm.setCallField(it) },
                     modifier = Modifier.fillMaxWidth().focusRequester(callFocus).onFocusChanged { callFocused = it.isFocused },
                     label = { Text(tr("Позывной"), fontSize = 16.sp) },
                     isError = callError,
@@ -477,7 +477,7 @@ fun ContestScreen(vm: AppViewModel) {
                 Keypad(
                     compact = compact,
                     onKey = { c ->
-                        val (v, at) = if (replace) c to null else typeAt(valueOf(active), caret, c, if (active == Target.CALL) 15 else 12)
+                        val (v, at) = if (replace) c to null else typeAt(valueOf(active), caret, c, if (active == Target.CALL) 60 else 12)
                         replace = false
                         caret = at
                         setValue(active, v)

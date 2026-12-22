@@ -18,6 +18,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <!-- "Удалённая станция": the radio's sound from the home computer with the screen off. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
@@ -57,7 +58,12 @@
                 <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
                 <data android:scheme="wear" android:host="*" android:pathPrefix="/" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/qso" />
+            </intent-filter>
         </service>
+        <service android:name=".data.CatKeepService" android:exported="false" android:foregroundServiceType="connectedDevice" />
         <service android:name=".data.RemoteService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
         <receiver android:name=".data.AirWidget" android:exported="false" android:label="QSO-LOG">
             <intent-filter>

@@ -57,8 +57,10 @@ class AirWidget : AppWidgetProvider() {
         )
         private val DOTS = mapOf(2 to R.drawable.dot_good, 1 to R.drawable.dot_fair, 0 to R.drawable.dot_poor, -1 to R.drawable.dot_none)
 
-        private fun open(c: Context, what: String, code: Int) = PendingIntent.getActivity(
-            c, code, Intent(c, MainActivity::class.java).setAction("ru.r3xed.qsolog.$what").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("open", what),
+        private val HM = java.time.format.DateTimeFormatter.ofPattern("HH:mm").withZone(java.time.ZoneOffset.UTC)
+
+        private fun open(c: Context, what: String, code: Int, qso: Long = 0) = PendingIntent.getActivity(
+            c, code, Intent(c, MainActivity::class.java).setAction("ru.r3xed.qsolog.$what").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("open", what).putExtra("qso", qso),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
@@ -70,7 +72,20 @@ class AirWidget : AppWidgetProvider() {
             val today = runCatching { QsoDb(c).use { it.countSince(System.currentTimeMillis() / 86_400_000L * 86_400_000L) } }.getOrDefault(air.today)
             v.setTextViewText(R.id.today, tr("Сегодня: %s QSO", today))
             v.setTextViewText(R.id.sun, if (air.at == 0L) tr("Прохождение загружается…") else "SFI ${air.sfi}   A ${air.a}   K ${air.k}")
-            val small = m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110) < 96
+            val height = m.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110)
+            val small = height < 96
+            v.setViewVisibility(R.id.credit, if (height >= 125 && air.at > 0) View.VISIBLE else View.GONE)
+            // Three lines of the log where the widget is tall enough (about 4×3).
+            val last = if (height < 190) emptyList() else runCatching { QsoDb(c).use { it.last(3) } }.getOrDefault(emptyList())
+            listOf(R.id.q1, R.id.q2, R.id.q3).forEachIndexed { i, row ->
+                val q = last.getOrNull(i)
+                v.setViewVisibility(row, if (q == null) View.GONE else View.VISIBLE)
+                if (q != null) {
+                    val t = HM.format(java.time.Instant.ofEpochMilli(q.timeUtc))
+                    v.setTextViewText(row, listOf(t, q.call, q.band, q.mode, if (Swl.isSwl(q)) "SWL" else "").filter { it.isNotBlank() }.joinToString("  "))
+                    v.setOnClickPendingIntent(row, open(c, "qso", 20 + i, q.id))
+                }
+            }
             v.setViewVisibility(R.id.bands, if (small || air.bands.isEmpty()) View.GONE else View.VISIBLE)
             v.setTextViewText(R.id.day, tr("день"))
             v.setTextViewText(R.id.night, tr("ночь"))

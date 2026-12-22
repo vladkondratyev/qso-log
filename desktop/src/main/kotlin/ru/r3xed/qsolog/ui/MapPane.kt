@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import ru.r3xed.qsolog.AppState
 import ru.r3xed.qsolog.Pane
+import ru.r3xed.qsolog.menu.MapChips
 import ru.r3xed.qsolog.data.LatLon
 
 // Map tiles stay light in the dark theme too, so labels keep dark fills with white text.
@@ -90,17 +92,17 @@ fun MapPane(vm: AppState) {
                     style = MaterialTheme.typography.bodyMedium, color = x.muted,
                 )
             }
+            MapChipsButton(vm.mapChips, vm::changeMapChips)
         }
         // Layers: cluster spots, the grey line and the conditions (who hears me, MUF, absorption, aurora).
-        Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            MapContactsChip(filter, stations.size, all, vm::changeMapFilter)
-            androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
-            androidx.compose.material3.FilterChip(selected = vm.mapSpots, onClick = { vm.changeMapSpots(!vm.mapSpots) }, label = { Text(tr("Споты кластера") + if (vm.mapSpots) " · ${vm.dxSpots.size}" else "") })
-            androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
-            androidx.compose.material3.FilterChip(selected = vm.mapGreyLine, onClick = { vm.changeMapGreyLine(!vm.mapGreyLine) }, label = { Text(tr("Серая зона")) })
-            listOf("heard" to tr("Меня слышат"), "muf" to "MUF", "drap" to tr("Поглощение"), "aurora" to tr("Сияние")).forEach { (k, t) ->
-                androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
-                androidx.compose.material3.FilterChip(selected = k in layers, onClick = { vm.toggleMapLayer(k) }, label = { Text(t) })
+        Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 6.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            vm.mapChips.forEach { id ->
+                when (id) {
+                    MapChips.CONTACTS -> MapContactsChip(filter, stations.size, all, vm::changeMapFilter)
+                    MapChips.SPOTS -> FilterChip(selected = vm.mapSpots, onClick = { vm.changeMapSpots(!vm.mapSpots) }, label = { Text(MapChips.title(id) + if (vm.mapSpots) " · ${vm.dxSpots.size}" else "") })
+                    MapChips.GREY -> FilterChip(selected = vm.mapGreyLine, onClick = { vm.changeMapGreyLine(!vm.mapGreyLine) }, label = { Text(MapChips.title(id)) })
+                    else -> FilterChip(selected = id in layers, onClick = { vm.toggleMapLayer(id) }, label = { Text(MapChips.title(id)) })
+                }
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {

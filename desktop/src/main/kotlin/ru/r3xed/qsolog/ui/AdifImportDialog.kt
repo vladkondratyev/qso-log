@@ -16,12 +16,15 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import ru.r3xed.qsolog.data.Adif
 import ru.r3xed.qsolog.tr
 import java.nio.charset.Charset
@@ -36,9 +39,15 @@ import java.nio.charset.Charset
 fun AdifImportDialog(name: String, bytes: ByteArray, onImport: (Charset) -> Unit, onDismiss: () -> Unit) {
     val x = LocalExtra.current
     var charset by remember { mutableStateOf(Charsets.UTF_8 as Charset) }
-    val utf8 = remember(bytes) { Adif.isUtf8(bytes) }
-    val preview = remember(bytes, charset) { Adif.preview(bytes, charset) }
-    val count = remember(bytes, charset) { Adif.import(bytes, charset).rows.size }
+    // Read in the background: a large log takes seconds on a phone. Null — not read yet.
+    val utf8 by produceState(true, bytes) { value = withContext(Dispatchers.Default) { Adif.isUtf8(bytes) } }
+    val preview by produceState<List<Triple<String, String, String>>?>(null, bytes, charset) {
+        value = withContext(Dispatchers.Default) { Adif.preview(bytes, charset) }
+    }
+    val count by produceState<Int?>(null, bytes, charset) {
+        value = null
+        value = withContext(Dispatchers.Default) { Adif.count(bytes, charset) }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(tr("Импорт из ADIF")) },
@@ -53,9 +62,12 @@ fun AdifImportDialog(name: String, bytes: ByteArray, onImport: (Charset) -> Unit
                     tr("Файл не в UTF-8: русские буквы прочитаются неверно. Скорее всего, это Windows-1251 — так пишут LogHX, UR5EQF и другие программы."),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error,
                 )
-                if (preview.isNotEmpty()) {
+                val first = preview
+                if (first == null) {
+                    // Still being read.
+                } else if (first.isNotEmpty()) {
                     Text(tr("Первые записи"), style = MaterialTheme.typography.titleSmall)
-                    preview.forEach { (call, n, qth) ->
+                    first.forEach { (call, n, qth) ->
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(call, fontFamily = Mono, fontWeight = FontWeight.Bold)
                             Text(listOf(n, qth).filter { it.isNotBlank() }.joinToString(", "), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -67,7 +79,7 @@ fun AdifImportDialog(name: String, bytes: ByteArray, onImport: (Charset) -> Unit
                 }
             }
         },
-        confirmButton = { Button(onClick = { onImport(charset) }, enabled = count > 0) { Text(tr("Импортировать (%s)", count)) } },
+        confirmButton = { Button(onClick = { onImport(charset) }, enabled = (count ?: 0) > 0) { Text(tr("Импортировать (%s)", count ?: "…")) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Отмена")) } },
     )
 }

@@ -60,10 +60,10 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
-private val HM = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneOffset.UTC)
+internal val HM = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneOffset.UTC)
 private val HMS = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneOffset.UTC)
-private val MUTED = Color(0xFF9FB0BF)
-private val ACCENT = Color(0xFF7CC4F5)
+internal val MUTED = Color(0xFF9FB0BF)
+internal val ACCENT = Color(0xFF7CC4F5)
 internal val GRADES = mapOf(2 to 0xFF4CC27A, 1 to 0xFFF0B429, 0 to 0xFFE5695E, -1 to 0xFF55616C)
 
 /** QSO-LOG on the watch: the conditions, the last spot, the transceiver, the callsign timer. */
@@ -80,7 +80,7 @@ class WatchActivity : ComponentActivity() {
 @Composable
 private fun Pages(first: Int) {
     val c = LocalContext.current
-    val pager = rememberPagerState(first.coerceIn(0, 3)) { 4 }
+    val pager = rememberPagerState(first.coerceIn(0, 4)) { 5 }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000 - now % 1000) } }
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { Store.refresh(c.applicationContext) } }
@@ -89,14 +89,15 @@ private fun Pages(first: Int) {
             Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp), Arrangement.Center, Alignment.CenterHorizontally) {
                 when (p) {
                     0 -> AirPage(now)
-                    1 -> SpotPage(now)
-                    2 -> RadioPage(pager.currentPage == 2)
+                    1 -> QsoPage(pager.currentPage == 1)
+                    2 -> SpotPage(now)
+                    3 -> RadioPage(pager.currentPage == 3)
                     else -> TimerPage(now)
                 }
             }
         }
         HorizontalPageIndicator(object : PageIndicatorState {
-            override val pageCount = 4
+            override val pageCount = 5
             override val pageOffset get() = pager.currentPageOffsetFraction
             override val selectedPage get() = pager.currentPage
         }, Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp))
@@ -104,7 +105,7 @@ private fun Pages(first: Int) {
 }
 
 @Composable
-private fun Title(t: String) { Text(t, color = ACCENT, fontSize = 13.sp, fontWeight = FontWeight.Bold); Spacer(Modifier.height(4.dp)) }
+internal fun Title(t: String) { Text(t, color = ACCENT, fontSize = 13.sp, fontWeight = FontWeight.Bold); Spacer(Modifier.height(4.dp)) }
 
 @Composable
 private fun Dot(v: String) = Box(Modifier.size(11.dp).clip(CircleShape).background(Color(GRADES.getValue(Air.grade(v)))))
@@ -125,7 +126,7 @@ private fun AirPage(now: Long) {
                 Dot(b.day); Spacer(Modifier.width(10.dp)); Dot(b.night)
             }
         }
-        Text(tr("день · ночь"), fontSize = 10.sp, color = MUTED)
+        Text(tr("день · ночь") + " · N0NBH", fontSize = 10.sp, color = MUTED)
     }
     Text(tr("Сегодня: %s QSO", a.today), fontSize = 13.sp)
 }
@@ -228,7 +229,7 @@ private fun prefs(c: android.content.Context) = c.getSharedPreferences("radio", 
 
 /** A small button with a word; a tap goes to its next value. */
 @Composable
-private fun Pill(t: String, onClick: () -> Unit) = Text(
+internal fun Pill(t: String, onClick: () -> Unit) = Text(
     t, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = ACCENT, maxLines = 1,
     modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).background(Color(0xFF1C2833)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
 )

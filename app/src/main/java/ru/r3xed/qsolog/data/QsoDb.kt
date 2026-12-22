@@ -68,6 +68,10 @@ class QsoDb(context: Context) : SQLiteOpenHelper(context, "qsolog.db", null, 5),
     /** How many contacts were made since [ms]. */
     fun countSince(ms: Long): Int = readableDatabase.rawQuery("SELECT COUNT(*) FROM qso WHERE time_utc >= ?", arrayOf(ms.toString())).use { if (it.moveToFirst()) it.getInt(0) else 0 }
 
+    /** The newest [n] contacts. */
+    fun last(n: Int): List<Qso> = readableDatabase.rawQuery("SELECT * FROM qso ORDER BY time_utc DESC, id DESC LIMIT $n", null)
+        .use { c -> buildList { while (c.moveToNext()) add(c.toQso()) } }
+
     fun all(query: String = ""): List<Qso> {
         // One copy of each repeated text for the whole log (see StringPool): a large log fits the memory.
         val pool = ru.r3xed.qsolog.data.StringPool()
@@ -227,7 +231,10 @@ class QsoDb(context: Context) : SQLiteOpenHelper(context, "qsolog.db", null, 5),
         arrayOf(qso.call, qso.band, qso.mode, qso.timeUtc.toString(), ms.toString()),
     ).use { it.moveToFirst() }
 
-    fun insertAll(list: List<Qso>): Int {
+    fun insertAll(list: List<Qso>): Int = insertAll(list.asSequence())
+
+    /** Adds the contacts not yet in the log, taking them one by one; all or none. */
+    fun insertAll(list: Sequence<Qso>): Int {
         var added = 0
         writableDatabase.beginTransaction()
         try {

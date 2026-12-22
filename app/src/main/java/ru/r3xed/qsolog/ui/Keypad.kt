@@ -114,10 +114,12 @@ internal fun KeyField(
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.height(if (big) 50.dp else 38.dp)) {
                 val shaded = active && selected && value.isNotEmpty()
                 val at = caretIn(value, caret)
+                // A callsign queue ("R1DEMO, R2DEMO R3DEMO") is longer than a callsign: the letters get smaller to fit.
+                val size = if (big && value.length > 11) (36f * 11 / value.length).coerceAtLeast(16f).sp else if (big) 36.sp else 26.sp
                 @Composable
                 fun part(text: String) = Text(
                     text,
-                    fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = if (big) 36.sp else 26.sp, letterSpacing = if (big) 1.sp else 0.sp,
+                    fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = size, letterSpacing = if (big) 1.sp else 0.sp,
                     maxLines = 1, softWrap = false,
                     modifier = if (shaded) Modifier.clip(RoundedCornerShape(4.dp)).background(c.primaryContainer) else Modifier,
                 )

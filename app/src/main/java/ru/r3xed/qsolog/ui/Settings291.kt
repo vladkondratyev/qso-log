@@ -3,6 +3,7 @@ package ru.r3xed.qsolog.ui
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.compose.foundation.verticalScroll
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -117,10 +118,47 @@ internal fun BackupSettings(vm: AppViewModel) {
     Section(tr("Автокопия журнала"))
     OptionRow(BackupPeriod.entries, vm.backupPeriod, { it.title }, vm::changeBackupPeriod)
     ActionButton(tr("Сделать копию сейчас"), Icons.Filled.Backup) { vm.backupNow() }
+    val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { it?.let(vm::pickBackupFolder) }
+    var restore by remember { mutableStateOf(false) }
+    ActionButton(tr("Восстановить из копии…"), null) { restore = true }
+    if (restore) RestoreDialog(vm) { restore = false }
+    val folderTitle = tr("Папка для копий")
+    ActionButton(if (vm.backupExtra.isBlank()) tr("Ещё и в свою папку…") else folderTitle + ": " + vm.backupExtraName, null) {
+        runCatching { pick.launch(null) }
+    }
+    if (vm.backupExtra.isNotBlank()) ActionButton(tr("Не копировать в эту папку"), null) { vm.pickBackupFolder(null) }
+    val late = ru.r3xed.qsolog.data.Backups.overdue(vm.backupPeriod, vm.backupLast)
+    if (vm.backupProblem.isNotBlank() || late) Text(
+        vm.backupProblem.ifBlank { tr("Копии журнала давно не было.") }, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.error,
+    )
     val last = vm.backupLast.takeIf { it > 0 }?.let { java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(it)) }
     Note(
         (last?.let { tr("Последняя копия: %s.", it) + " " } ?: "") +
-            tr("Весь журнал в ADIF (UTF-8) сохраняется при запуске программы, если прошлая копия старше выбранного срока. Хранятся последние %s копий в папке телефона Android/data/ru.r3xed.qsolog/files/backups — их видно при подключении к компьютеру и в «Файлах». Восстановить: «Экспорт и импорт» → импорт ADIF.", ru.r3xed.qsolog.data.Backups.KEEP),
+            tr("Весь журнал в ADIF (UTF-8) сохраняется при запуске программы, если прошлая копия старше выбранного срока. Хранятся последние %s копий в папке телефона Android/data/ru.r3xed.qsolog/files/backups — их видно при подключении к компьютеру и в «Файлах». Своя папка — флешка или папка облака: туда уходит ещё одна копия.", ru.r3xed.qsolog.data.Backups.KEEP),
+    )
+}
+
+/** The copies by date; the chosen one gives back the contacts the log has lost. */
+@Composable
+private fun RestoreDialog(vm: AppViewModel, onClose: () -> Unit) {
+    val files = remember { vm.backupFiles() }
+    var chosen by remember { mutableStateOf(files.firstOrNull()) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(tr("Восстановить из копии")) },
+        text = {
+            androidx.compose.foundation.layout.Column(Modifier.verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                Note(if (files.isEmpty()) tr("Копий пока нет.") else tr("Вернутся связи, которых сейчас нет в журнале. Те, что есть, останутся как были."))
+                files.forEach { f ->
+                    Row(Modifier.fillMaxWidth().selectable(f == chosen, role = Role.RadioButton) { chosen = f }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.RadioButton(f == chosen, null)
+                        Text(ru.r3xed.qsolog.data.Backups.shownName(f.name) + " · " + tr("%s КБ", (f.length() + 1023) / 1024), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        },
+        confirmButton = { androidx.compose.material3.Button(onClick = { chosen?.let(vm::restoreBackup); onClose() }, enabled = chosen != null) { Text(tr("Восстановить")) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onClose) { Text(tr("Отмена")) } },
     )
 }
 

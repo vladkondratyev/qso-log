@@ -37,4 +37,8 @@
             <ImageView android:id="@+id/n4" android:layout_width="12dp" android:layout_height="16dp" android:src="@drawable/dot_none" android:importantForAccessibility="no" />
         </LinearLayout>
     </LinearLayout>
+    <TextView android:id="@+id/q1" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="5dp" android:paddingVertical="2dp" android:maxLines="1" android:ellipsize="end" android:textSize="13sp" android:fontFamily="monospace" android:textColor="@color/widget_ink" android:visibility="gone" />
+    <TextView android:id="@+id/q2" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingVertical="2dp" android:maxLines="1" android:ellipsize="end" android:textSize="13sp" android:fontFamily="monospace" android:textColor="@color/widget_ink" android:visibility="gone" />
+    <TextView android:id="@+id/q3" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingVertical="2dp" android:maxLines="1" android:ellipsize="end" android:textSize="13sp" android:fontFamily="monospace" android:textColor="@color/widget_ink" android:visibility="gone" />
+    <TextView android:id="@+id/credit" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:gravity="end" android:maxLines="1" android:text="hamqsl.com · N0NBH" android:textSize="9sp" android:textColor="@color/widget_muted" android:visibility="gone" />
 </LinearLayout>

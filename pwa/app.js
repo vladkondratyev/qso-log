@@ -1,10 +1,11 @@
 'use strict';
 /*
- * QSO-LOG Web: the log in the browser. Everything stays in this browser (IndexedDB); nothing is sent anywhere.
+ * QSO-LOG Web: the log in the browser. The log stays in this browser (IndexedDB); only a callsign goes out, to the
+ * callbooks the user has turned on (callbooks.js).
  * What a browser allows of the full app: the log and the card, the country by prefix (cty.dat by AD1C), distance and
  * bearing by locator, repeat contacts, ADIF import and export, CSV, statistics, CAT over Web Serial, offline work.
  */
-const VERSION = '2.9.7';
+const VERSION = '3.8';
 
 // ---------- texts ----------
 
@@ -25,8 +26,8 @@ const EN = {
   'Этот браузер не умеет работать с COM-портами (Web Serial). CAT доступен в Chrome и Edge на компьютере.':
     'This browser cannot use COM ports (Web Serial). CAT works in Chrome and Edge on a computer.',
   'Данные': 'Data', 'Удалить весь журнал': 'Delete the whole log', 'О программе': 'About',
-  'QSO-LOG Web — облегчённая версия для браузера. Всё хранится только в этом браузере, на сервер ничего не уходит. Полная версия с поиском по QRZ.ru, онлайн-журналами, WSJT-X, DX-кластером и голосовыми заметками — для Android, Windows, macOS и Linux:':
-    'QSO-LOG Web is a light version for the browser. Everything is kept only in this browser; nothing goes to a server. The full version with QRZ.ru lookups, online logbooks, WSJT-X, the DX cluster and voice notes is for Android, Windows, macOS and Linux:',
+  'QSO-LOG Web — облегчённая версия для браузера. Журнал хранится только в этом браузере; наружу уходит лишь позывной — в справочники, которые вы сами включили. Полная версия с поиском по QRZ.ru, онлайн-журналами, WSJT-X, DX-кластером и голосовыми заметками — для Android, Windows, macOS и Linux:':
+    'QSO-LOG Web is a light version for the browser. The log is kept only in this browser; only a callsign goes out, to the callbooks you have turned on. The full version with QRZ.ru lookups, online logbooks, WSJT-X, the DX cluster and voice notes is for Android, Windows, macOS and Linux:',
   'Новая связь (Insert)': 'New QSO (Insert)', 'ПОЗЫВНОЙ': 'CALLSIGN', 'Закрыть (Esc)': 'Close (Esc)',
   'Дата UTC': 'Date UTC', 'Время UTC': 'Time UTC', 'Частота, МГц': 'Frequency, MHz', 'RST отпр.': 'RST sent', 'RST прин.': 'RST rcvd',
   'Имя': 'Name', 'Локатор': 'Locator', 'Комментарий': 'Comment', 'QSL отправлена': 'QSL sent', 'QSL получена': 'QSL received',
@@ -34,6 +35,8 @@ const EN = {
   'Все диапазоны': 'All bands', 'Все виды': 'All modes', 'Диапазон': 'Band', 'Вид': 'Mode',
   'Связей: %s': 'QSOs: %s', 'Показано %s из %s': 'Shown %s of %s',
   'Уже были связи: %s, последняя %s (%s %s)': 'Worked before: %s, last %s (%s %s)',
+  'Все связи с %s: %s': 'All contacts with %s: %s',
+  'Закрыть': 'Close',
   'Повтор: этот диапазон и вид уже были': 'Dupe: this band and mode were worked already',
   'Связь записана: %s': 'Saved: %s', 'Изменения сохранены': 'Changes saved', 'Связь удалена': 'QSO deleted', 'Вернуть': 'Undo',
   'Введите позывной': 'Enter the callsign',
@@ -50,6 +53,18 @@ const EN = {
   'Отключено': 'Disconnected', 'Ошибка порта: %s': 'Port error: %s',
   'Версия %s · работает без интернета после первого открытия': 'Version %s · works offline after the first visit',
   'Есть несохранённые изменения. Закрыть карточку?': 'There are unsaved changes. Close the card?',
+  'Справочники': 'Callbooks', 'Фото': 'Photo', 'Позже': 'Later', 'Логин': 'Login', 'Пароль': 'Password', 'Проверить вход': 'Check the login',
+  'Имя, QTH, локатор и фото появятся в новой карточке сами. Нужен ваш аккаунт: на HamQTH он бесплатный, QRZ.com без подписки XML даёт только имя и страну.':
+    'The name, QTH, locator and photo appear in a new card by themselves. Your own account is needed: it is free at HamQTH; QRZ.com without an XML subscription gives only the name and country.',
+  'Логин и пароль хранятся в этом браузере без шифрования и отправляются только самому справочнику. Не вводите их на чужом компьютере.':
+    'The login and password are kept in this browser unencrypted and are sent only to the callbook itself. Do not enter them on someone else’s computer.',
+  'Вход выполнен': 'Logged in', 'Укажите логин и пароль': 'Enter the login and password', 'Проверяю…': 'Checking…',
+  'без подписки XML — только имя и страна': 'no XML subscription: the name and country only',
+  '%s не принял логин или пароль': '%s refused the login or password', '%s недоступен': '%s cannot be reached',
+  '%s временно не пускает: слишком много попыток входа': '%s refuses for now: too many login attempts', '%s ответил: %s': '%s answered: %s',
+  'Ищу в справочниках…': 'Looking up…', 'В справочниках не найден': 'Not in the callbooks',
+  'Связей без резервной копии: %s. Браузер может стереть данные сайта — сохраните журнал в файл.': 'QSOs without a backup: %s. A browser may clear a site’s data, so save the log to a file.',
+  'Safari стирает данные сайтов, которые неделю не открывали: добавьте QSO-LOG на экран «Домой».': 'Safari clears sites not opened for a week: add QSO-LOG to the Home Screen.',
   'км': 'km', 'Новая версия загружена — обновится при следующем открытии.': 'A new version was downloaded and will start next time.',
 };
 let lang = load('lang') || ((navigator.language || '').toLowerCase().startsWith('ru') ? 'ru' : 'en');
@@ -245,6 +260,7 @@ function renderList() {
   $('#count').textContent = shown.length === qsos.length ? t('Связей: %s', qsos.length) : t('Показано %s из %s', shown.length, qsos.length);
   $('#empty').hidden = qsos.length > 0;
   $('#count').hidden = qsos.length === 0;
+  renderBackup();
   const list = $('#list');
   list.hidden = qsos.length === 0;
   // A long log: the newest 500 rows; the search finds the rest.
@@ -302,6 +318,7 @@ function openCard(q) {
   $('#f-qsls').checked = !!src.qslSent; $('#f-qslr').checked = !!src.qslRcvd;
   setBand(src.band); setMode(src.mode);
   $('#f-delete').hidden = !q;
+  auto = {}; resetBook();
   followClock = !q;
   clearInterval(clockTimer);
   clockTimer = setInterval(() => {
@@ -310,12 +327,14 @@ function openCard(q) {
   }, 5000);
   updateInfo();
   cardOriginal = JSON.stringify(form());
+  if (q) showKept(q.call);
   $('#card').showModal();
   $('#f-call').focus();
 }
 function closeCard(force) {
   if (!force && JSON.stringify(form()) !== cardOriginal && !confirm(t('Есть несохранённые изменения. Закрыть карточку?'))) return;
   clearInterval(clockTimer);
+  resetBook();
   $('#card').close();
 }
 
@@ -324,18 +343,36 @@ function updateInfo() {
   const parts = [];
   const c = country(call);
   if (c && call.length >= 2) parts.push(`<b>${esc(c.e.name)}</b>`, `CQ ${c.cq}`, `ITU ${c.itu}`, c.e.cont);
-  const me = locToLatLon(settings.loc), them = locToLatLon($('#f-loc').value) || (c && call.length >= 3 ? { lat: c.e.lat, lon: c.e.lon, rough: true } : null);
+  const me = locToLatLon(settings.loc), them = locToLatLon($('#f-loc').value) || bookPlace || (c && call.length >= 3 ? { lat: c.e.lat, lon: c.e.lon, rough: true } : null);
   if (me && them) { const d = distBearing(me, them); parts.push(`${them.rough ? '≈ ' : ''}${d.km} ${t('км')} · ${d.deg}°`); }
   $('#f-info').innerHTML = parts.join(' · ');
   updateDupe();
 }
+/** The earlier contacts with the card's station, newest first. */
+function pastQsos() {
+  const call = $('#f-call').value.trim().toUpperCase();
+  return call.length >= 3 ? qsos.filter(q => q.call === call && q.id !== editing?.id).sort(byTime) : [];
+}
+/** All of them in a window over the card: a tap on the yellow hint. */
+function showPast() {
+  const list = pastQsos();
+  if (!list.length) return;
+  $('#past-title').textContent = t('Все связи с %s: %s', list[0].call, list.length);
+  $('#past-list').replaceChildren(...list.map(q => {
+    const row = document.createElement('div'), head = document.createElement('b'), more = document.createElement('div');
+    head.textContent = `${shownDate(q.time)} · ${q.band} ${q.mode}`;
+    more.textContent = [q.freq, [q.rsts, q.rstr].filter(Boolean).join(' / '), q.name, q.qth, q.comment].filter(Boolean).join(' · ');
+    row.append(head, more);
+    return row;
+  }));
+  $('#past').showModal();
+}
 function updateDupe() {
-  const call = $('#f-call').value.trim().toUpperCase(), el = $('#f-dupe');
-  const before = call.length >= 3 ? qsos.filter(q => q.call === call && q.id !== editing?.id).sort(byTime) : [];
+  const el = $('#f-dupe'), before = pastQsos();
   if (!before.length) { el.hidden = true; return; }
   const l = before[0];
   const dupe = before.some(q => q.band === card.band && q.mode === card.mode);
-  el.textContent = (dupe ? t('Повтор: этот диапазон и вид уже были') + '. ' : '') + t('Уже были связи: %s, последняя %s (%s %s)', before.length, shownDate(l.time), l.band, l.mode);
+  el.textContent = (dupe ? t('Повтор: этот диапазон и вид уже были') + '. ' : '') + t('Уже были связи: %s, последняя %s (%s %s)', before.length, shownDate(l.time), l.band, l.mode) + ' ›';
   el.hidden = false;
 }
 
@@ -345,7 +382,109 @@ function fillFromLog() {
   if (editing || call.length < 3) return;
   const l = qsos.filter(q => q.call === call).sort(byTime)[0];
   if (!l) return;
-  for (const [id, k] of [['#f-name', 'name'], ['#f-qth', 'qth'], ['#f-loc', 'locator']]) if (!$(id).value && l[k]) $(id).value = l[k];
+  fillEmpty(l);
+}
+
+// ---------- the callbooks in the card ----------
+
+let auto = {};          // what the program itself put into the fields: goes away when the callsign changes
+let bookSeq = 0;        // an answer for an older callsign is dropped
+let bookTimer;
+let bookPlace = null;   // the station's coordinates when the callbook gives no locator
+let photoUrl = '';
+const FILLED = [['#f-name', 'name'], ['#f-qth', 'qth'], ['#f-loc', 'locator']];
+function fillEmpty(from) {
+  for (const [id, k] of FILLED) if (!$(id).value && from[k]) { $(id).value = from[k]; auto[id] = $(id).value; }
+}
+function clearAuto() {
+  for (const id of Object.keys(auto)) if ($(id).value === auto[id]) $(id).value = '';
+  auto = {};
+}
+function bookNote(text) { const el = $('#f-book'); el.textContent = text; el.hidden = !text; }
+function showPhoto(src) {
+  if (photoUrl.startsWith('blob:')) URL.revokeObjectURL(photoUrl);
+  photoUrl = src;
+  const b = $('#f-photo'), img = b.querySelector('img');
+  b.hidden = true;
+  if (!src) { img.removeAttribute('src'); return; }
+  img.referrerPolicy = 'no-referrer';
+  img.onload = () => { b.hidden = false; };
+  img.onerror = () => { b.hidden = true; };
+  img.src = src;
+}
+function resetBook() { bookSeq++; clearTimeout(bookTimer); bookPlace = null; bookNote(''); showPhoto(''); }
+
+const looksLikeCall = c => c.length >= 4 && /\d/.test(c) && /[A-Z]/.test(c) && !c.startsWith('/') && !c.endsWith('/');
+/** Asks the callbooks when the typing stops. */
+function askBooks() {
+  resetBook();
+  const call = $('#f-call').value.trim().toUpperCase();
+  if (editing || !Books.on || !looksLikeCall(call)) return;
+  const seq = bookSeq;
+  bookTimer = setTimeout(async () => {
+    bookNote(t('Ищу в справочниках…'));
+    let rec;
+    try { rec = await Books.lookup(call); } catch (e) { if (seq === bookSeq) bookNote(e.message); return; }
+    if (seq !== bookSeq) return;
+    if (!rec) { bookNote(t('В справочниках не найден')); return; }
+    const i = rec.info;
+    // "/P", "DL/…": the station is not at home, so only its name is right.
+    const away = call.replace(/\/QRP$/, '').includes('/');
+    if (away) fillEmpty({ name: i.name });
+    else { fillEmpty(i); if (i.lat !== undefined) bookPlace = { lat: i.lat, lon: i.lon }; }
+    bookNote(away ? '' : [i.region, i.iota && 'IOTA ' + i.iota].filter(Boolean).join(' · '));
+    updateInfo();
+    await photoOf(rec, seq);
+  }, 700);
+}
+async function photoOf(rec, seq) {
+  const blob = await Books.photo(rec);
+  if (seq === bookSeq && rec.info.photo) showPhoto(blob ? URL.createObjectURL(blob) : rec.info.photo);
+}
+/** A saved contact: only what is kept already, its fields stay as they were logged. */
+async function showKept(call) {
+  const seq = bookSeq, rec = Books.on && await Books.cached(call);
+  if (rec && seq === bookSeq) await photoOf(rec, seq);
+}
+
+function renderBooks() {
+  $('#books').innerHTML = Books.all.map(b => {
+    const a = Books.account(b.id);
+    return `<form class="book" data-book="${b.id}"><label><span>${b.title}: ${esc(t('Логин'))}</span><input class="user" autocomplete="off" autocapitalize="none" spellcheck="false" value="${esc(a.user)}"></label>` +
+      `<label><span>${esc(t('Пароль'))}</span><input class="pass" type="password" autocomplete="new-password" value="${esc(a.pass)}"></label>` +
+      `<button class="ghost">${esc(t('Проверить вход'))}</button><div class="state muted" role="status"></div></form>`;
+  }).join('');
+  for (const el of document.querySelectorAll('#books .book')) {
+    const id = el.dataset.book, state = el.querySelector('.state');
+    const keep = () => Books.setAccount(id, el.querySelector('.user').value.trim(), el.querySelector('.pass').value);
+    el.oninput = () => { state.textContent = ''; };
+    el.onchange = keep;
+    el.onsubmit = async e => {
+      e.preventDefault(); keep();
+      const a = Books.account(id);
+      if (!a.user || !a.pass) { state.textContent = t('Укажите логин и пароль'); return; }
+      state.textContent = t('Проверяю…');
+      try { const more = await Books.check(id); state.textContent = t('Вход выполнен') + (more ? ': ' + more : ''); } catch (e) { state.textContent = e.message; }
+    };
+  }
+}
+
+// ---------- the reminder to keep a copy ----------
+
+const DAY = 24 * 3600 * 1000;
+/** Contacts made or changed after the last export; imported ones are in the file they came from. */
+function renderBackup() {
+  const last = +load('lastExport') || 0, now = Date.now();
+  const left = qsos.filter(q => (q.updated || 0) > last && !(q.imported && q.updated === q.created));
+  const due = left.length >= 50 || left.some(q => now - q.updated > 7 * DAY);
+  $('#backup').hidden = !due || now < (+load('backupLater') || 0);
+  $('#backup-text').textContent = t('Связей без резервной копии: %s. Браузер может стереть данные сайта — сохраните журнал в файл.', left.length) +
+    (navigator.standalone === false ? ' ' + t('Safari стирает данные сайтов, которые неделю не открывали: добавьте QSO-LOG на экран «Домой».') : '');
+}
+function exportAdif() {
+  download(fileName('adi'), toAdif(qsos), 'text/plain');
+  save('lastExport', Date.now());
+  renderBackup();
 }
 
 async function saveCard() {
@@ -457,6 +596,7 @@ async function importAdif(file) {
   for (const r of recs) {
     const q = fromAdif(r);
     if (!q.call || !isFinite(q.time) || have.has(key(q))) continue;
+    q.imported = true; q.updated = q.created;
     if (!q.uid) q.uid = crypto.randomUUID ? crypto.randomUUID() : String(Math.random());
     have.add(key(q)); fresh.push(q);
   }
@@ -662,7 +802,7 @@ async function main() {
   $('#list').onclick = e => { const li = e.target.closest('li'); if (li) openCard(qsos.find(q => q.id === +li.dataset.id)); };
   $('#list').onkeydown = e => { if (e.key === 'Enter') { const li = e.target.closest('li'); if (li) openCard(qsos.find(q => q.id === +li.dataset.id)); } };
   $('#add').onclick = () => openCard(null);
-  $('#lang').onclick = () => { lang = lang === 'ru' ? 'en' : 'ru'; save('lang', lang); applyTexts(); fillFilters(); renderList(); renderStats(); $('#version').textContent = t('Версия %s · работает без интернета после первого открытия', VERSION); };
+  $('#lang').onclick = () => { lang = lang === 'ru' ? 'en' : 'ru'; save('lang', lang); applyTexts(); renderBooks(); fillFilters(); renderList(); renderStats(); $('#version').textContent = t('Версия %s · работает без интернета после первого открытия', VERSION); };
 
   // The card.
   $('#form').onsubmit = e => { e.preventDefault(); saveCard(); };
@@ -673,7 +813,7 @@ async function main() {
     const el = e.target, pos = el.selectionStart;
     el.value = el.value.toUpperCase().replace(/[^A-Z0-9\/]/g, '');
     el.setSelectionRange(pos, pos);
-    fillFromLog(); updateInfo();
+    clearAuto(); askBooks(); fillFromLog(); updateInfo();
   });
   $('#f-loc').addEventListener('input', updateInfo);
   for (const id of ['#f-date', '#f-time']) $(id).addEventListener('input', () => { followClock = false; });
@@ -693,7 +833,14 @@ async function main() {
   $('#s-loc').oninput = e => { settings.loc = e.target.value.trim(); };
   $('#s-pwr').oninput = e => { settings.pwr = e.target.value.trim(); };
   $('#s-theme').onchange = e => { settings.theme = e.target.value; applyTheme(); };
-  $('#exp-adi').onclick = () => download(fileName('adi'), toAdif(qsos), 'text/plain');
+  $('#exp-adi').onclick = exportAdif;
+  $('#backup-do').onclick = exportAdif;
+  $('#backup-later').onclick = () => { save('backupLater', Date.now() + 7 * DAY); renderBackup(); };
+  renderBooks(); Books.prune();
+  $('#f-dupe').onclick = showPast;
+  $('#past-close').onclick = () => $('#past').close();
+  $('#f-photo').onclick = () => { $('#photo img').src = photoUrl; $('#photo').showModal(); };
+  $('#photo').onclick = () => $('#photo').close();
   $('#exp-csv').onclick = () => download(fileName('csv'), toCsv(qsos), 'text/csv');
   $('#imp-adi').onchange = e => { const f = e.target.files[0]; if (f) importAdif(f); e.target.value = ''; };
   $('#wipe').onclick = async () => {

@@ -167,6 +167,7 @@ private fun dxKeyName(e: androidx.compose.ui.input.key.KeyEvent): String? = when
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 fun main(args: Array<String>) {
     // "--cli …": the terminal, no window (see Cli).
+    ru.r3xed.qsolog.menu.MenuFn.onComputer = true
     if (Cli.wanted(args)) kotlin.system.exitProcess(Cli.run(args))
     if (IS_MAC) {
         System.setProperty("apple.laf.useScreenMenuBar", "true")
@@ -637,46 +638,47 @@ fun paletteCommands(state: AppState, files: Exports): List<PaletteCommand> {
     fun k(a: KeyAction) = KeyMap.label(a, IS_MAC)
     val m = if (IS_MAC) "⌘" else "Ctrl+"
     return listOf(
-        PaletteCommand(tr("Новый QSO"), k(KeyAction.NEW_QSO)) { state.addQso() },
-        PaletteCommand(tr("Найти в журнале"), k(KeyAction.SEARCH), state::requestSearchFocus),
-        PaletteCommand(tr("Дашборд"), k(KeyAction.DASHBOARD), state::openDashboard),
-        PaletteCommand(tr("Дипломы"), k(KeyAction.AWARDS), state::openAwards),
-        PaletteCommand(tr("Прохождение"), k(KeyAction.PROPAGATION), state::openPropagation),
-        PaletteCommand(tr("Карта QSO"), k(KeyAction.MAP), state::openMap),
-        PaletteCommand(tr("DX-кластер"), k(KeyAction.DX_CLUSTER), state::openDxCluster),
-        PaletteCommand(tr("Бендмап"), "", state::openBandmap),
-        PaletteCommand(tr("Приём FT8 / FT4"), "", state::openFt8),
-        PaletteCommand(tr("История поиска"), k(KeyAction.HISTORY), state::openHistory),
-        PaletteCommand(tr("Справка и калькуляторы"), k(KeyAction.REFERENCE), state::openReference),
-        PaletteCommand(tr("Настройки"), k(KeyAction.SETTINGS)) { state.openSettings() },
-        PaletteCommand(tr("Оборудование и программы…")) { state.openSettings(page = ru.r3xed.qsolog.SettingsPage.HARDWARE) },
-        PaletteCommand(tr("Справочники и онлайн-журналы")) { state.openSettings(page = ru.r3xed.qsolog.SettingsPage.SOURCES) },
-        PaletteCommand(tr("Пульт трансивера"), k(KeyAction.RIG_PANEL)) { state.showRigPanel = true },
-        PaletteCommand(tr("Следующая своя станция"), k(KeyAction.NEXT_STATION), state::nextStation),
-        PaletteCommand(tr("Экспорт лога в ADIF…"), k(KeyAction.EXPORT_ADIF), files.exportAdif),
-        PaletteCommand(tr("Импорт лога из ADIF…"), k(KeyAction.IMPORT_ADIF), files.importAdif),
-        PaletteCommand(tr("Экспорт лога в CSV…"), "", files.exportCsv),
-        PaletteCommand(tr("Экспорт в ЕРМАК / Cabrillo…")) { state.openContestExport(selectedOnly = false) },
-        PaletteCommand(tr("Онлайн-журналы: LoTW, eQSL, Club Log, QRZ.com, HAMLOG…"), k(KeyAction.ONLINE_LOGS)) { state.openUpload(selectedOnly = false) },
-        PaletteCommand(tr("Подтверждения LoTW"), k(KeyAction.LOTW_SYNC), state::syncLotw),
-        PaletteCommand(tr("Синхронизация по Wi-Fi…")) { state.showLanSync = true },
-        PaletteCommand(tr("Выбрать часть журнала…"), k(KeyAction.SELECT_PART)) { state.showSelect = true },
-        PaletteCommand(tr("Печать QSL-наклеек"), "", state::printQslLabels),
-        PaletteCommand(tr("Отметить: QSL отправлены"), "", state::markQslSent),
-        PaletteCommand(tr("Сделать копию журнала"), k(KeyAction.BACKUP)) { state.backupNow() },
-        PaletteCommand(tr("Открыть папку копий"), "", state::openBackupFolder),
-        PaletteCommand(tr("Компактный журнал"), "", state::toggleCompactLog),
-        PaletteCommand(tr("Журнал таблицей"), k(KeyAction.LOG_VIEW), state::toggleTableMode),
-        PaletteCommand(tr("Полный экран"), k(KeyAction.FULL_SCREEN)) { FullScreen.toggleActive(state) },
-        PaletteCommand(tr("Крупнее"), "$m+") { state.zoomIn() },
-        PaletteCommand(tr("Мельче"), "$m−") { state.zoomOut() },
-        PaletteCommand(tr("Обычный размер (100%)"), "${m}0") { state.zoomReset() },
-        PaletteCommand("CONTEST MODE", k(KeyAction.CONTEST_MODE), state::toggleContestMode),
-        PaletteCommand(tr("Горячие клавиши"), k(KeyAction.KEYS_HELP)) { state.showKeys = true },
-        PaletteCommand(tr("Что нового")) { state.showWhatsNew = true },
-        PaletteCommand(Donate.title) { state.showDonate = true },
-    ) + state.savedFilters.map { f -> PaletteCommand(tr("Фильтр: %s", f.name)) { state.applySavedFilter(f) } } +
-        (state.activation?.let { listOf(PaletteCommand(tr("Завершить активацию %s", it.title)) { state.stopActivation(export = true) }) } ?: emptyList())
+        PaletteCommand("cmd:new", tr("Новый QSO"), k(KeyAction.NEW_QSO)) { state.addQso() },
+        PaletteCommand("cmd:search", tr("Найти в журнале"), k(KeyAction.SEARCH), state::requestSearchFocus),
+        PaletteCommand("dashboard", tr("Дашборд"), k(KeyAction.DASHBOARD), state::openDashboard),
+        PaletteCommand("awards", tr("Дипломы"), k(KeyAction.AWARDS), state::openAwards),
+        PaletteCommand("propagation", tr("Прохождение"), k(KeyAction.PROPAGATION), state::openPropagation),
+        PaletteCommand("map", tr("Карта QSO"), k(KeyAction.MAP), state::openMap),
+        PaletteCommand("dx", tr("DX-кластер"), k(KeyAction.DX_CLUSTER), state::openDxCluster),
+        PaletteCommand("bandmap", tr("Бендмап"), "", state::openBandmap),
+        PaletteCommand("ft8", tr("Приём FT8 / FT4"), "", state::openFt8),
+        PaletteCommand("history", tr("История поиска"), k(KeyAction.HISTORY), state::openHistory),
+        PaletteCommand("reference", tr("Справка и калькуляторы"), k(KeyAction.REFERENCE), state::openReference),
+        PaletteCommand("settings", tr("Настройки"), k(KeyAction.SETTINGS)) { state.openSettings() },
+        PaletteCommand("cmd:hardware", tr("Оборудование и программы…")) { state.openSettings(page = ru.r3xed.qsolog.SettingsPage.HARDWARE) },
+        PaletteCommand("cmd:sources", tr("Справочники и онлайн-журналы")) { state.openSettings(page = ru.r3xed.qsolog.SettingsPage.SOURCES) },
+        PaletteCommand("rig", tr("Пульт трансивера"), k(KeyAction.RIG_PANEL)) { state.showRigPanel = true },
+        PaletteCommand("station", tr("Следующая своя станция"), k(KeyAction.NEXT_STATION), state::nextStation),
+        PaletteCommand("cmd:adif-out", tr("Экспорт лога в ADIF…"), k(KeyAction.EXPORT_ADIF), files.exportAdif),
+        PaletteCommand("cmd:adif-in", tr("Импорт лога из ADIF…"), k(KeyAction.IMPORT_ADIF), files.importAdif),
+        PaletteCommand("cmd:csv-out", tr("Экспорт лога в CSV…"), "", files.exportCsv),
+        PaletteCommand("cmd:cabrillo", tr("Экспорт в ЕРМАК / Cabrillo…")) { state.openContestExport(selectedOnly = false) },
+        PaletteCommand("online", tr("Онлайн-журналы: LoTW, eQSL, Club Log, QRZ.com, HAMLOG…"), k(KeyAction.ONLINE_LOGS)) { state.openUpload(selectedOnly = false) },
+        PaletteCommand("cmd:lotw", tr("Подтверждения LoTW"), k(KeyAction.LOTW_SYNC), state::syncLotw),
+        PaletteCommand("wifi", tr("Синхронизация по Wi-Fi…")) { state.showLanSync = true },
+        PaletteCommand("cmd:select", tr("Выбрать часть журнала…"), k(KeyAction.SELECT_PART)) { state.showSelect = true },
+        PaletteCommand("cmd:labels", tr("Печать QSL-наклеек"), "", state::printQslLabels),
+        PaletteCommand("cmd:qsl-sent", tr("Отметить: QSL отправлены"), "", state::markQslSent),
+        PaletteCommand("backup", tr("Сделать копию журнала"), k(KeyAction.BACKUP)) { state.backupNow() },
+        PaletteCommand("cmd:backup-folder", tr("Открыть папку копий"), "", state::openBackupFolder),
+        PaletteCommand("cmd:compact", tr("Компактный журнал"), "", state::toggleCompactLog),
+        PaletteCommand("table", tr("Журнал таблицей"), k(KeyAction.LOG_VIEW), state::toggleTableMode),
+        PaletteCommand("cmd:full", tr("Полный экран"), k(KeyAction.FULL_SCREEN)) { FullScreen.toggleActive(state) },
+        PaletteCommand("cmd:zoom-in", tr("Крупнее"), "$m+") { state.zoomIn() },
+        PaletteCommand("cmd:zoom-out", tr("Мельче"), "$m−") { state.zoomOut() },
+        PaletteCommand("cmd:zoom-reset", tr("Обычный размер (100%)"), "${m}0") { state.zoomReset() },
+        PaletteCommand("contest", "CONTEST MODE", k(KeyAction.CONTEST_MODE), state::toggleContestMode),
+        PaletteCommand("keys", tr("Горячие клавиши"), k(KeyAction.KEYS_HELP)) { state.showKeys = true },
+        PaletteCommand("cmd:whats-new", tr("Что нового")) { state.showWhatsNew = true },
+        PaletteCommand("features", tr("Возможности")) { state.showFeatures = true },
+        PaletteCommand("donate", Donate.title) { state.showDonate = true },
+    ) + state.savedFilters.map { f -> PaletteCommand("", tr("Фильтр: %s", f.name)) { state.applySavedFilter(f) } } +
+        (state.activation?.let { listOf(PaletteCommand("", tr("Завершить активацию %s", it.title)) { state.stopActivation(export = true) }) } ?: emptyList())
 }
 
 /** File dialogs, opened from the menu, the settings pane and the selection bar. */
@@ -756,7 +758,7 @@ fun App(state: AppState, files: Exports) {
                         Pane.Settings -> SettingsPane(state, files.exportCsv, files.importCsv, files.exportAdif, files.importAdif, files.importContest)
                         Pane.Map -> MapPane(state)
                         Pane.Welcome -> WelcomePane(state)
-                        Pane.Reference -> ReferencePane(onClose = state::closeReference, myPosition = state.settings.myPosition)
+                        Pane.Reference -> ReferencePane(onClose = state::closeReference, myPosition = state.settings.myPosition, start = state.referenceTab)
                         Pane.Awards -> ru.r3xed.qsolog.ui.AwardsPane(state)
                         Pane.Propagation -> ru.r3xed.qsolog.ui.PropagationPane(state)
                         Pane.Ft8 -> ru.r3xed.qsolog.ui.Ft8Pane(state)
@@ -764,7 +766,7 @@ fun App(state: AppState, files: Exports) {
                 }
             }
             // The status bar: the radio, the cluster, the station in work, today's contacts, the band conditions.
-            ru.r3xed.qsolog.ui.StatusBar(state)
+            ru.r3xed.qsolog.ui.StatusBar(state) { paletteCommands(state, files) }
             }
             if (state.showPalette) ru.r3xed.qsolog.ui.CommandPalette(paletteCommands(state, files)) { state.showPalette = false }
             ru.r3xed.qsolog.ui.LanSyncDialog(state)
@@ -834,6 +836,27 @@ fun App(state: AppState, files: Exports) {
             // Not over the first-start setup: it waits until the log.
             if (state.showDonate) ru.r3xed.qsolog.ui.DonateDialog { state.showDonate = false }
             if (state.showWhatsNew && state.pane != Pane.Welcome) ru.r3xed.qsolog.ui.WhatsNewDialog(APP_VERSION, desktop = true, onClose = state::closeWhatsNew)
+            if ((state.menuOffer.isNotEmpty() || state.columnOffer) && !state.showWhatsNew && state.pane == Pane.Empty) ru.r3xed.qsolog.ui.NewFunctionsDialog(
+                state.menuOffer, if (state.columnOffer) listOf(ru.r3xed.qsolog.ui.uploadColumnOffer(state)) else emptyList(),
+                buttonsFull = state.buttons.size >= ru.r3xed.qsolog.menu.MenuButtons.max(phone = false),
+                onMenu = { state.changeMenu(state.menuNow.add(it)) }, onButton = { state.changeButtons(state.buttons + it) },
+                onAnswered = state::offerAnswered, onClose = state::offerClosed,
+            )
+            if (state.showFeatures) androidx.compose.ui.window.Dialog({ state.showFeatures = false }, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(Modifier.width(760.dp).fillMaxHeight(0.92f), shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.background) {
+                    ru.r3xed.qsolog.ui.FeaturesView(false, state::lackOf, onOpen = { state.showFeatures = false; state.runButton(it) }, onClose = { state.showFeatures = false })
+                }
+            }
+            state.menuSetup?.let { at ->
+                androidx.compose.ui.window.Dialog(state::closeMenuSetup, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+                    Surface(Modifier.width(980.dp).fillMaxHeight(0.92f), shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.background) {
+                        ru.r3xed.qsolog.ui.MenuSetup(
+                            ru.r3xed.qsolog.ui.MenuHost(false, state.menuNow, state.menuLayout != null, state.buttons, state::lackOf, state::configureFn, state.menuFresh, state::changeMenu),
+                            atMissing = at == ru.r3xed.qsolog.menu.MenuSetupAt.MISSING, onClose = state::closeMenuSetup,
+                        )
+                    }
+                }
+            }
             if (state.historyAsk) HistoryOnDialog(onConfirm = { state.changeHistoryOn(true) }, onDismiss = { state.historyAsk = false })
             SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp).widthIn(max = 640.dp))
         }

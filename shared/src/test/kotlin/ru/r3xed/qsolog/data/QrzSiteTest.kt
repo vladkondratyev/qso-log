@@ -93,4 +93,17 @@ class QrzSiteTest {
             "<h3>Позывной <b>ZZ9DEMO</b> не найден в базе данных</h3></html>"
         assertNull(QrzSite.parse(html, "ZZ9DEMO"))
     }
+
+    @Test fun loginTokenFromTheHiddenField() {
+        val html = """<meta name="csrf-token" content="other"><form id="login-form"><input type="hidden" name="_csrf-qrzru" value="aB+/x1==">
+            <input type="text" name="login"><input type="password" name="password"></form>"""
+        assertEquals("aB+/x1==", QrzSite.csrf(html))
+        assertEquals("t&1", QrzSite.csrf("<meta content='t&amp;1' name='csrf-token'>"))
+        assertNull(QrzSite.csrf("<form id=\"login-form\"></form>"))
+    }
+
+    @Test fun loginFormEncodesTheToken() = assertEquals(
+        "_csrf-qrzru=aB%2B%2Fx1%3D%3D&login=demo%40example.org&password=p%26+w&redirect=&remember=1",
+        QrzSite.loginForm("aB+/x1==", " demo@example.org ", "p& w"),
+    )
 }

@@ -14,8 +14,8 @@ internal val EN_2_9_2: Map<String, String> = mapOf(
     "Вспышка" to "Flare",
     "Вспышки за сутки" to "Flares in the last day",
     "Данных нет — PSK Reporter ещё не ответил или в квадрате нет приёмников." to "No data — PSK Reporter has not answered yet or there are no receivers in the grid.",
-    "Источники: hamqsl.com (N0NBH), NOAA SWPC, prop.kc2g.com (ионозонды GIRO), PSK Reporter, расписание NCDXF/IARU. Данные обновляются сами: солнце раз в 30 минут, ионозонды и поглощение раз в 15, PSK Reporter не чаще раза в 5 минут." to
-        "Sources: hamqsl.com (N0NBH), NOAA SWPC, prop.kc2g.com (GIRO ionosondes), PSK Reporter, the NCDXF/IARU schedule. The data refreshes itself: the sun every 30 minutes, ionosondes and absorption every 15, PSK Reporter at most every 5 minutes.",
+    "Источники: hamqsl.com (N0NBH), NOAA SWPC, prop.kc2g.com (ионозонды GIRO и INGV), PSK Reporter, расписание NCDXF/IARU. Данные обновляются сами: солнце раз в час, ионозонды и поглощение раз в 15, PSK Reporter не чаще раза в 5 минут." to
+        "Sources: hamqsl.com (N0NBH), NOAA SWPC, prop.kc2g.com (GIRO and INGV ionosondes), PSK Reporter, the NCDXF/IARU schedule. The data refreshes itself: the sun every hour, ionosondes and absorption every 15, PSK Reporter at most every 5 minutes.",
     "Кто вас слышит" to "Who hears you",
     "МГц" to "MHz",
     "Маяки NCDXF сейчас" to "NCDXF beacons now",

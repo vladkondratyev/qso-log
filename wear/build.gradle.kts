@@ -11,9 +11,11 @@ android {
         applicationId = "ru.r3xed.qsolog"
         minSdk = 26
         targetSdk = 34
-        versionCode = 87
-        versionName = "3.7"
+        versionCode = 88
+        versionName = "3.8"
     }
+    // -Pvoicetrial: the dictation trial for testers (counts right and wrong, logs nothing); never in a release.
+    defaultConfig.buildConfigField("boolean", "VOICE_TRIAL", "${project.hasProperty("voicetrial")}")
     buildTypes {
         release {
             isMinifyEnabled = true

@@ -133,4 +133,29 @@ class AdifTest {
         assertEquals("UTF-8", Adif.ENCODINGS.first().first)
         assertEquals(true, Adif.ENCODINGS.any { it.first == "CP866 (DOS)" })
     }
+
+    @Test
+    fun countAndPreviewMatchTheImport() {
+        val text = "<CALL:6>R1DEMO <QSO_DATE:8>20250108 <EOR> <CALL:6>R2DEMO <EOR> <QSO_DATE:8>20250108 <EOR>"
+        for (b in listOf(sample, text.toByteArray())) {
+            val cs = Adif.detectCharset(b)
+            assertEquals(Adif.import(b, cs).rows.size, Adif.count(b, cs))
+        }
+        assertEquals(listOf("R9DEMO"), Adif.preview(sample, Adif.WINDOWS_1251, 1).map { it.first })
+    }
+
+    @Test
+    fun headerWithRussianLettersAndLowerCaseTag() {
+        val b = "Журнал Я, яя <eoh> <CALL:6>R1DEMO <QSO_DATE:8>20250108 <EOR>".toByteArray(Adif.WINDOWS_1251)
+        assertEquals("R1DEMO", Adif.import(b).rows.single().call)
+    }
+
+    @Test
+    fun charsetIsFoundPastTheFirstBuffer() {
+        val long = "a".repeat(8191) + "Яя".repeat(5000)
+        assertEquals(Charsets.UTF_8, Adif.detectCharset(long.toByteArray()))
+        assertEquals(Adif.WINDOWS_1251, Adif.detectCharset(long.toByteArray(Adif.WINDOWS_1251)))
+        assertEquals(Adif.WINDOWS_1251, Adif.detectCharset(long.toByteArray().dropLast(1).toByteArray())) // cut mid-letter
+        assertEquals(Charsets.UTF_8, Adif.detectCharset(ByteArray(0)))
+    }
 }

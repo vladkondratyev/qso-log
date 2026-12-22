@@ -32,6 +32,14 @@ import ru.r3xed.qsolog.data.DxCluster
 import ru.r3xed.qsolog.data.DxClusterConfig
 import ru.r3xed.qsolog.tr
 
+/** «Свои отметки на бендмапе»: how long they stay, or none at all. */
+@Composable
+internal fun OwnMarkSettings(minutes: Int, onChange: (Int) -> Unit) {
+    Section(tr("Свои отметки на бендмапе"))
+    OptionRow(listOf(0) + ru.r3xed.qsolog.data.OwnMarks.MINUTES, minutes, { if (it == 0) tr("Нет") else tr("%s мин", it) }, onChange)
+    Note(tr("Позывной введён в новую карточку, связь не записана, а трансивер ушёл с частоты: станция остаётся на бендмапе на прежнем месте, поле позывного очищается. Щелчок по отметке возвращает частоту и позывной. Работает, когда бендмап открыт и включён CAT. В кластер ничего не отправляется."))
+}
+
 /** The settings block's header line: the node and the callsign it logs in with. */
 fun dxSummary(c: DxClusterConfig, myCall: String): String =
     c.servers.joinToString(" + ") + " · " + c.login.ifBlank { myCall }.ifBlank { tr("позывной не указан") }

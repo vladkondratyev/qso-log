@@ -1,5 +1,6 @@
 package ru.r3xed.qsolog.ui
 
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.material.icons.filled.CloudUpload
 import ru.r3xed.qsolog.keys.KeyAction
 import ru.r3xed.qsolog.keys.KeyMap
@@ -323,8 +324,8 @@ fun EditPane(vm: AppState, blank: Boolean = false, fill: Boolean = true) {
             }
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
-                    value = f.call,
-                    onValueChange = vm::setCall,
+                    value = vm.callField,
+                    onValueChange = vm::setCallField,
                     modifier = Modifier.weight(1f).focusRequester(callFocus).onFocusChanged { callFocused = it.isFocused },
                     label = { Text((if (ru.r3xed.qsolog.data.Swl.isSwl(f.adif)) tr("Слышал (позывной)") else tr("Позывной корреспондента")), fontSize = 16.sp) },
                     // ⌫ wipes the whole callsign, the cursor stays in the field.
@@ -684,7 +685,7 @@ private fun StationCard(vm: AppState) {
           if (photo.isNotBlank()) CallPhoto(photo, Modifier.padding(start = 8.dp, end = 12.dp, top = 2.dp).size(width = 96.dp, height = 120.dp), name = f.call)
         } else if (photo.isNotBlank()) CallPhoto(photo, Modifier.size(width = 96.dp, height = 120.dp), name = f.call)
         // A saved contact without a photo (logged before 2.9.6, or the callbook had none then): fetched on request.
-        if (!editing && !f.isNew && photo.isBlank() && f.call.length >= 3 && vm.hasQrzAccount) LoadPhotoButton(ink, vm.photoLoading) { vm.fetchSavedPhoto(f.id, f.call) }
+        if (!editing && !f.isNew && photo.isBlank() && f.call.length >= 3) LoadPhotoButton(ink, vm.photoLoading) { vm.fetchSavedPhoto(f.id, f.call) }
         // No QTH from the callbooks: the town can be found on the map, its square goes into the locator.
         if (!editing && f.qth.isBlank() && f.call.length >= 3 && lookup != Lookup.Loading && lookup != Lookup.Idle) QthMapButton(ink) { picker = true }
         when (lookup) {
@@ -771,8 +772,14 @@ private fun HistoryCard(vm: AppState) {
     }
     val last = h.last!!
     val t = utc(last.timeUtc)
+    var all by remember(vm.form.call) { mutableStateOf(false) }
+    if (all) CallHistoryDialog(vm.form.call, h) { all = false }
     Row(
         Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            // Not a stop for Tab: the keyboard goes through the fields as before.
+            .focusProperties { canFocus = false }
+            .clickable(onClickLabel = tr("Показать все связи")) { all = true }
             .background(x.hl, RoundedCornerShape(14.dp))
             .border(2.dp, x.hlBorder, RoundedCornerShape(14.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -781,7 +788,7 @@ private fun HistoryCard(vm: AppState) {
         Text("${h.count}", fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 30.sp, color = x.hlInk)
         Spacer(Modifier.width(12.dp))
         Column {
-            Text(if (vm.form.isNew) tr("Уже работали: %s QSO", h.count) else tr("Других QSO: %s", h.count), fontSize = 17.sp, fontWeight = FontWeight.Bold, color = x.hlInk)
+            Text((if (vm.form.isNew) tr("Уже работали: %s QSO", h.count) else tr("Других QSO: %s", h.count)) + " ›", fontSize = 17.sp, fontWeight = FontWeight.Bold, color = x.hlInk)
             val det = listOf(last.band, last.mode).filter { it.isNotBlank() }.joinToString(" ")
             Text(
                 tr("Последняя %s %s UTC", DATE_FMT.format(t), TIME_FMT.format(t)) + if (det.isNotBlank()) " · $det" else "",
@@ -1220,8 +1227,8 @@ private fun DupeCard(vm: AppState) {
 private fun LoadPhotoButton(ink: androidx.compose.ui.graphics.Color, loading: Boolean, onClick: () -> Unit) {
     TextButton(onClick = onClick, enabled = !loading, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
         if (loading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = ink)
-        else Icon(Icons.Filled.AccountBox, null, tint = ink)
-        Text(if (loading) tr("Ищу фото…") else tr("Загрузить фото"), fontSize = 16.sp, color = ink, modifier = Modifier.padding(start = 6.dp))
+        else Icon(Icons.Filled.Refresh, null, tint = ink)
+        Text(if (loading) tr("Ищу фото…") else tr("Найти фото"), fontSize = 16.sp, color = ink, modifier = Modifier.padding(start = 6.dp))
     }
 }
 

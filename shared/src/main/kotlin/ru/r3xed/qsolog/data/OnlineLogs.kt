@@ -29,6 +29,9 @@ enum class OnlineLog(val title: String, val statusField: String, val dateField: 
     /** "2026-09-27 10:15" (UTC): when the contact was sent or exported. */
     val timeField: String get() = "APP_QSOLOG_${name}_SENT"
 
+    /** Its letter in the table's «Выгрузка» column: L E C Q H. */
+    val letter: Char get() = when (this) { LOTW -> 'L'; EQSL -> 'E'; CLUBLOG -> 'C'; QRZCOM -> 'Q'; HAMLOG -> 'H' }
+
     /** Sent, or (LoTW on the phone) exported for TQSL and waiting to be signed ("Q"). */
     fun isSent(q: Qso): Boolean = q.adif[statusField]?.uppercase() in setOf("Y", "Q")
 
@@ -59,6 +62,33 @@ enum class OnlineLog(val title: String, val statusField: String, val dateField: 
         private val TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
         private val SHOW_TIME = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
         private val SHOW_DATE = DateTimeFormatter.ofPattern("dd.MM.yyyy")
+
+        /** The order of the letters in the table. */
+        val LETTERS = listOf(LOTW, EQSL, CLUBLOG, QRZCOM, HAMLOG)
+
+        /**
+         * Where a contact has gone, five places: the letter — sent, a small one — saved for TQSL and not signed yet, "·" — not
+         * sent to a logbook that is [connected], a space — not connected. Told apart by shape, not only by colour.
+         */
+        fun letters(adif: Map<String, String>, connected: (OnlineLog) -> Boolean): String = LETTERS.map { l ->
+            when {
+                l.isQueued(adif) -> l.letter.lowercaseChar()
+                l.sentAt(adif) != null -> l.letter
+                connected(l) -> '·'
+                else -> ' '
+            }
+        }.joinToString("")
+
+        /** The same in words, with the dates: a line for each logbook. */
+        fun lettersTip(adif: Map<String, String>, connected: (OnlineLog) -> Boolean): List<String> = LETTERS.mapNotNull { l ->
+            val at = l.sentAt(adif)
+            when {
+                l.isQueued(adif) -> ru.r3xed.qsolog.tr("%s: в файле для TQSL, ещё не подписана", l.title) + at?.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty()
+                at != null -> "${l.title}: " + at.ifBlank { ru.r3xed.qsolog.tr("отправлена") }
+                connected(l) -> ru.r3xed.qsolog.tr("%s: не отправлена", l.title)
+                else -> null
+            }
+        }
 
         /** Every field the upload marks (and the eQSL confirmations) use; the card shows them in their own block. */
         val FIELDS: Set<String> = entries.flatMap { listOf(it.statusField, it.dateField, it.timeField) }.toSet() + Hamlog.ID_FIELD + Eqsl.RCVD_FIELDS + Lotw.RCVD_FIELDS

@@ -28,6 +28,7 @@ import ru.r3xed.qsolog.data.bandForFreq
 import ru.r3xed.qsolog.data.freqMhz
 import ru.r3xed.qsolog.data.normalizeFreq
 import ru.r3xed.qsolog.data.withDistance
+import ru.r3xed.qsolog.digi.describe
 import java.io.File
 import java.io.PrintStream
 import java.time.Instant
@@ -128,7 +129,7 @@ object Cli {
         }
 
         private companion object {
-            val FLAGS = setOf("new", "no-lookup", "all", "rig", "lan", "cluster", "bridge", "csv", "tsv", "ft4")
+            val FLAGS = setOf("new", "no-lookup", "all", "rig", "lan", "cluster", "bridge", "wsjtx", "csv", "tsv", "ft4")
             val KNOWN = setOf("last", "call", "band", "mode", "freq", "rst", "rcvd", "name", "qth", "locator", "comment", "time")
         }
     }
@@ -151,9 +152,10 @@ object Cli {
           stats                           ${tr("связи, страны, диапазоны, виды")}
           backup [FILE.adi]               ${tr("копия журнала в ADIF")}
           rig                             ${tr("трансивер по настройкам CAT: частота, вид, S-метр")}
-          daemon [--rig] [--lan] [--cluster] [--bridge]
+          daemon [--rig] [--lan] [--cluster] [--bridge] [--wsjtx]
                                           ${tr("служба до Ctrl+C: CAT, сервер rigctld для JTDX/WSJT-X,")}
-                                          ${tr("мост CAT↔TCI, споты кластера (новые страны и диапазоны)")}
+                                          ${tr("мост CAT↔TCI, споты кластера (новые страны и диапазоны),")}
+                                          ${tr("запись связей из WSJT-X, JTDX и MSHV")}
           version, help
 
         ${tr("Папка данных: %s", AppDirs.data.absolutePath)}
@@ -501,7 +503,10 @@ object Cli {
     private fun daemon(a: Args) {
         val prefs = Settings()
         val c = prefs.cat
-        val all = !a.flag("rig") && !a.flag("cluster") && !a.flag("bridge")
+        val all = !a.flag("rig") && !a.flag("cluster") && !a.flag("bridge") && !a.flag("wsjtx")
+        val digi = prefs.digi
+        // Asked by its key it works with the switch in the settings off too; by itself — as the settings say.
+        val wantDigi = a.flag("wsjtx") || (all && digi.enabled)
         val wantRig = all || a.flag("rig") || a.flag("bridge")
         val wantCluster = all || a.flag("cluster")
         val wantBridge = (all || a.flag("bridge")) && c.bridgeSdr
@@ -583,9 +588,35 @@ object Cli {
                 stops += { client.stop() }
             }
         }
+        if (wantDigi) {
+            val db = db()
+            var said = ""
+            val l = ru.r3xed.qsolog.digi.DigiListener(digi.copy(enabled = true), { st ->
+                val t = st.describe()
+                if (t != said && st != ru.r3xed.qsolog.digi.DigiStatus.Off) { said = t; out.println("${stamp()} WSJT-X: $t") }
+            }, { qsos, from ->
+                takeDigi(db, qsos, prefs.load()).forEach { q -> out.println("${stamp()} " + tr("Записана связь из %s: %s", from, listOf(q.call, q.band, q.mode, q.rstSent, q.rstRcvd).filter { it.isNotBlank() }.joinToString(" "))) }
+            })
+            l.start()
+            stops += { l.stop() }
+        }
         if (stops.isEmpty()) throw Exception(tr("Нечего запускать: CAT выключен, кластер не настроен"))
         val done = CountDownLatch(1)
         Runtime.getRuntime().addShutdownHook(Thread { stops.forEach { runCatching { it() } }; done.countDown() })
         done.await()
+    }
+
+    /**
+     * Contacts logged in WSJT-X into [db], as the window does it: «Моя станция» from the settings where the program did not
+     * say, the same contact twice (it comes as fields and as ADIF) is one. Name and QTH are looked up later, in the window.
+     */
+    internal fun takeDigi(db: QsoDb, qsos: List<Qso>, s: ru.r3xed.qsolog.data.StationSettings): List<Qso> = synchronized(this) {
+        qsos.mapNotNull { q0 ->
+            val q = q0.copy(
+                myCall = q0.myCall.ifBlank { s.myCall.trim().uppercase() }, myLocator = q0.myLocator.ifBlank { s.myLocator.trim() },
+                power = q0.power.ifBlank { s.power.trim() }, adif = s.station + q0.adif, pendingLookup = true,
+            ).withDistance(s.myPosition)
+            if (db.exists(q) || db.existsNear(q, ru.r3xed.qsolog.digi.DIGI_SAME_QSO_MS)) null else q.copy(id = db.save(q))
+        }
     }
 }

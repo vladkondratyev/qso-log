@@ -53,10 +53,10 @@ import ru.r3xed.qsolog.tr
  * reading callsigns. Three tabs; the tables come from [Reference].
  */
 @Composable
-fun ReferenceScreen(onClose: () -> Unit, myPosition: LatLon? = null) {
+fun ReferenceScreen(onClose: () -> Unit, myPosition: LatLon? = null, start: Int = -1) {
     val x = LocalExtra.current
     // Opens on the band table; the keyboard keys come first in the row but matter only with a keyboard attached.
-    var tab by rememberSaveable { mutableIntStateOf(1) }
+    var tab by rememberSaveable(start) { mutableIntStateOf(if (start in 0..10) start else 1) }
     BackHandler(onBack = onClose)
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {

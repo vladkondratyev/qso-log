@@ -1,5 +1,6 @@
 package ru.r3xed.qsolog.ui
 
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.TooltipArea
 import androidx.compose.foundation.background
@@ -402,7 +403,7 @@ private fun MainFields(vm: AppState, focus: BlankFocus, w: Float, b: Float, onFo
     val h = Modifier.height(54.dp * b)
     val call = @Composable { m: Modifier ->
         Cell(
-            if (swl) tr("Слышал (позывной)") else tr("Позывной"), f.call, vm::setCall, m.then(focus.call), mono = true, key = key(KeyAction.FOCUS_CALL),
+            if (swl) tr("Слышал (позывной)") else tr("Позывной"), vm.callField, vm::setCallField, m.then(focus.call), mono = true, key = key(KeyAction.FOCUS_CALL),
             big = true, tint = dupeTint(vm.dupe),
             trailing = if (f.call.isNotEmpty()) { { SmallIcon(Icons.Filled.Close, tr("Очистить"), 16.dp) { vm.setCall(""); onFocusCall() } } } else null,
         )
@@ -655,10 +656,12 @@ private fun Worked(vm: AppState, b: Float, modifier: Modifier) {
         return
     }
     val ink = x.hlInk
-    Column(modifier.background(x.hl)) {
+    var all by remember(vm.form.call) { mutableStateOf(false) }
+    if (all) CallHistoryDialog(vm.form.call, h) { all = false }
+    Column(modifier.background(x.hl).focusProperties { canFocus = false }.clickable(onClickLabel = tr("Показать все связи")) { all = true }) {
         Box(Modifier.fillMaxWidth().height(HEAD * b).background(x.hlBorder.copy(alpha = 0.35f)).padding(horizontal = 7.dp), contentAlignment = Alignment.CenterStart) {
             Text(
-                if (vm.form.isNew) tr("Уже работали: %s QSO", h.count) else tr("Других QSO: %s", h.count),
+                (if (vm.form.isNew) tr("Уже работали: %s QSO", h.count) else tr("Других QSO: %s", h.count)) + " ›",
                 fontSize = 12.sp, fontWeight = FontWeight.Bold, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }

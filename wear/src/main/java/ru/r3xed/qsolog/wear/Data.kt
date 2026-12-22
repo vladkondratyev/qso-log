@@ -43,6 +43,18 @@ object Store {
             runCatching { Air.fetch("QSO-LOG/${BuildConfig.VERSION_NAME} (Wear OS)", old) }.getOrNull()?.let { save(c, it) }
     }
 
+    /** A confirmed contact: the data layer keeps it while the phone is away and delivers it later, once. */
+    fun log(c: Context, q: ru.r3xed.qsolog.data.WatchQso): Boolean = runCatching {
+        val r = com.google.android.gms.wearable.PutDataMapRequest.create("/qso/" + q.uid).apply { dataMap.putString("qso", q.encode()) }
+        com.google.android.gms.tasks.Tasks.await(Wearable.getDataClient(c).putDataItem(r.asPutDataRequest().setUrgent()), 5, java.util.concurrent.TimeUnit.SECONDS)
+    }.isSuccess
+
+    /** Contacts the phone has not taken yet. */
+    fun waiting(c: Context): Int = runCatching {
+        val b = com.google.android.gms.tasks.Tasks.await(Wearable.getDataClient(c).dataItems, 3, java.util.concurrent.TimeUnit.SECONDS)
+        try { b.count { it.uri.path.orEmpty().startsWith("/qso/") } } finally { b.release() }
+    }.getOrDefault(0)
+
     /** True when a phone with QSO-LOG is near. Not on the main thread. */
     fun ask(c: Context, path: String, data: String = ""): Boolean = runCatching {
         val nodes = com.google.android.gms.tasks.Tasks.await(Wearable.getNodeClient(c).connectedNodes, 3, java.util.concurrent.TimeUnit.SECONDS)

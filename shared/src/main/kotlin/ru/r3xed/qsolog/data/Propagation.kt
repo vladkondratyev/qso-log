@@ -75,9 +75,9 @@ object Propagation {
     const val KC2G = "https://prop.kc2g.com/api/stations.json"
     const val PSK = "https://retrieve.pskreporter.info/query"
 
-    /** How often each part may be asked again, ms. PSK Reporter asks for no more than once every 5 minutes. */
+    /** How often each part may be asked again, ms. hamqsl.com asks for no more than once an hour, PSK Reporter — every 5 minutes. */
     val PERIOD = mapOf(
-        "hamqsl" to 30 * 60_000L, "kp" to 30 * 60_000L, "flux" to 3 * 3_600_000L, "flares" to 15 * 60_000L,
+        "hamqsl" to 60 * 60_000L, "kp" to 30 * 60_000L, "flux" to 3 * 3_600_000L, "flares" to 15 * 60_000L,
         "drap" to 15 * 60_000L, "aurora" to 30 * 60_000L, "kc2g" to 15 * 60_000L, "psk" to 5 * 60_000L,
     )
 

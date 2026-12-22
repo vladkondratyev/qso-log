@@ -15,6 +15,9 @@ data class DesktopRelease(val version: String, val notes: String, val downloadUr
 object DesktopUpdates {
     private const val REPO = "https://github.com/vladkondratyev/qso-log"
 
+    /** How the program was installed: "setup", "rpm", "flatpak", "aur" (updated by the system); null — a ZIP, a DEB, a DMG. */
+    val PACKAGE: String? get() = System.getProperty("qsolog.package")
+
     fun latest(): DesktopRelease {
         val conn = URL("$REPO/releases.atom").openConnection() as HttpURLConnection
         conn.setRequestProperty("User-Agent", USER_AGENT)
@@ -32,7 +35,7 @@ object DesktopUpdates {
             if (!tag.startsWith("desktop-v")) continue
             val version = tag.removePrefix("desktop-v")
             val html = unescape(Regex("<content[^>]*>(.*?)</content>", RegexOption.DOT_MATCHES_ALL).find(body)?.groupValues?.get(1).orEmpty())
-            return DesktopRelease(version, htmlToText(html), "$REPO/releases/download/$tag/${fileName(version)}", "$REPO/releases/tag/$tag")
+            return DesktopRelease(version, htmlToText(html), if (PACKAGE == "aur") "$REPO/releases/tag/$tag" else "$REPO/releases/download/$tag/${fileName(version)}", "$REPO/releases/tag/$tag")
         }
         throw IllegalStateException(tr("в ленте релизов нет версии для компьютера"))
     }
@@ -46,7 +49,7 @@ object DesktopUpdates {
         // Raspberry Pi and other 64-bit ARM Linux computers (3.4 and newer have their own package).
         else -> "QSO-LOG-$version-linux-" + (if (System.getProperty("os.arch") == "aarch64") "arm64" else "amd64") +
             // The RPM package (ALT Linux, Fedora) says so in its launcher settings, see desktop/linux/build-linux.sh.
-            (if (System.getProperty("qsolog.package") == "rpm") ".rpm" else ".deb")
+            when (PACKAGE) { "rpm" -> ".rpm"; "flatpak" -> ".flatpak"; else -> ".deb" }
     }
 
     /** True when [candidate] ("1.3.0") is newer than [current] ("1.2.0"). Missing parts count as 0. */

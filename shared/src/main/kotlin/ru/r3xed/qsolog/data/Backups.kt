@@ -22,7 +22,8 @@ enum class BackupPeriod(val days: Int) {
 
 /**
  * The copies are "QSO-LOG-backup-2026-11-08-1530.adi" (UTF-8 ADIF of the whole log); the newest [KEEP] stay, older
- * ones are deleted. A copy is made at start when the last one is older than the period, and by "Сделать копию сейчас".
+ * ones are deleted. The folder the user picked (a flash drive, a cloud's folder) gets a copy of its own.
+ * A copy is made at start when the last one is older than the period, and by "Сделать копию сейчас".
  */
 object Backups {
     const val KEEP = 10
@@ -36,6 +37,18 @@ object Backups {
     /** A new copy is due: the period is on and the last copy is older than it (or there is none). */
     fun due(period: BackupPeriod, lastMs: Long, nowMs: Long = System.currentTimeMillis()): Boolean =
         period != BackupPeriod.OFF && (lastMs <= 0 || nowMs - lastMs >= period.days * 86_400_000L - 3_600_000L)
+
+    /**
+     * The copies have not been made for long though they are switched on: twice the period and a day over. [lastMs] 0 — never made,
+     * nothing to compare with yet.
+     */
+    fun overdue(period: BackupPeriod, lastMs: Long, nowMs: Long = System.currentTimeMillis()): Boolean =
+        period != BackupPeriod.OFF && lastMs > 0 && nowMs - lastMs > (period.days * 2 + 1) * 86_400_000L
+
+    /** "QSO-LOG-backup-2026-11-08-1530.adi" → "08.11.2026 15:30 UTC". */
+    fun shownName(name: String): String = runCatching {
+        LocalDateTime.parse(name.removePrefix(PREFIX).removeSuffix(".adi"), NAME_TIME).format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")) + " UTC"
+    }.getOrDefault(name)
 
     /** Copies beyond the newest [keep]: to be deleted. Names sort by time. */
     fun excess(names: List<String>, keep: Int = KEEP): List<String> = names.filter(::isBackup).sortedDescending().drop(keep)

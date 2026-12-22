@@ -235,6 +235,7 @@ fun DxClusterPane(vm: AppState) {
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     DxClusterSettings(vm.dxConfig, vm.settings.myCall, vm::changeDxConfig)
+                    OwnMarkSettings(vm.ownMarkMinutes, vm::changeOwnMarkMinutes)
                 }
             },
             confirmButton = { TextButton(onClick = { settingsDialog = false }) { Text(tr("Готово")) } },

@@ -51,10 +51,10 @@ import ru.r3xed.qsolog.tr
  * reading callsigns. Three tabs; the tables come from [Reference].
  */
 @Composable
-fun ReferencePane(onClose: () -> Unit, myPosition: LatLon? = null) {
+fun ReferencePane(onClose: () -> Unit, myPosition: LatLon? = null, start: Int = -1) {
     val x = LocalExtra.current
     // Opens on the band table; the keys come first in the row.
-    var tab by rememberSaveable { mutableIntStateOf(1) }
+    var tab by rememberSaveable(start) { mutableIntStateOf(if (start in 0..10) start else 1) }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose, modifier = Modifier.size(56.dp)) {

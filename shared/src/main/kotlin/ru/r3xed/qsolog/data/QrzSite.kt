@@ -16,6 +16,8 @@ class QrzSite(private val credentials: () -> Pair<String, String>) {
     private val gate = Mutex()
     private val web = WebSession("QRZ.ru")
     private var loggedIn = false
+    /** A login that failed is not repeated with every callsign: the page is read without one meanwhile. */
+    private var retryAt = 0L
 
     /** Logs in; throws [QrzException] with a readable message on a wrong e-mail or password. */
     suspend fun login() = gate.withLock { loginLocked() }
@@ -23,20 +25,33 @@ class QrzSite(private val credentials: () -> Pair<String, String>) {
     /** Null when the site does not know the callsign. */
     suspend fun lookup(call: String): QrzInfo? = gate.withLock {
         val (email, _) = credentials()
-        if (email.isNotBlank() && !loggedIn) loginLocked()
+        if (email.isNotBlank() && !loggedIn) tryLogin()
         var html = get("$BASE/db/${enc(call.uppercase())}")
         // Session expired: log in again once.
-        if (email.isNotBlank() && needsLogin(html)) {
+        if (loggedIn && needsLogin(html)) {
             loggedIn = false
-            loginLocked()
-            html = get("$BASE/db/${enc(call.uppercase())}")
+            if (tryLogin()) html = get("$BASE/db/${enc(call.uppercase())}")
         }
         parse(html, call)
+    }
+
+    /** A login for a lookup: without it the page still has the name, the town and RDA, so a refusal does not fail the lookup. */
+    private suspend fun tryLogin(): Boolean {
+        if (System.currentTimeMillis() < retryAt) return false
+        return try {
+            loginLocked()
+            true
+        } catch (e: QrzException) {
+            retryAt = System.currentTimeMillis() + RETRY_MS
+            web.clear()
+            false
+        }
     }
 
     fun reset() {
         web.clear()
         loggedIn = false
+        retryAt = 0L
         synchronized(rdaCache) { rdaCache.clear() }
     }
 
@@ -63,9 +78,9 @@ class QrzSite(private val credentials: () -> Pair<String, String>) {
         val (email, password) = credentials()
         if (email.isBlank() || password.isBlank()) throw QrzException(403, tr("Укажите e-mail и пароль сайта QRZ.ru"))
         web.clear()
-        get("$BASE/passport/login") // session cookie first, as a browser would
-        val form = "Form%5Bemail%5D=${enc(email.trim())}&Form%5Bpassword%5D=${enc(password)}&Form%5BrememberMe%5D=1"
-        val page = post("$BASE/passport/login", form)
+        // The form's one-time token goes back together with the cookie the same answer set.
+        val token = csrf(get("$BASE/passport/login")) ?: throw QrzException(0, tr("Сайт QRZ.ru изменил страницу входа"))
+        val page = post("$BASE/passport/login", loginForm(token, email, password))
         if (page.contains("id=\"login-form\"")) throw QrzException(403, tr("Сайт QRZ.ru не принял e-mail или пароль"))
         loggedIn = true
     }
@@ -78,6 +93,22 @@ class QrzSite(private val credentials: () -> Pair<String, String>) {
         private val LOCATOR = Regex("\\b([A-R]{2}\\d{2}(?:[A-X]{2})?)\\b", RegexOption.IGNORE_CASE)
 
         private fun enc(s: String) = WebSession.enc(s)
+
+        private const val RETRY_MS = 10 * 60_000L
+        private const val CSRF = "_csrf-qrzru"
+
+        /** The token of the login page: the form's hidden field, else the page's meta tag. */
+        internal fun csrf(html: String): String? {
+            fun attr(tag: String, name: String) = Regex("\\b$name\\s*=\\s*([\"'])(.*?)\\1", RegexOption.IGNORE_CASE).find(tag)?.groupValues?.get(2)
+            val tags = Regex("<(?:input|meta)\\b[^>]*>", RegexOption.IGNORE_CASE).findAll(html).map { it.value }.toList()
+            val found = tags.firstNotNullOfOrNull { t -> attr(t, "value")?.takeIf { attr(t, "name") == CSRF } }
+                ?: tags.firstNotNullOfOrNull { t -> attr(t, "content")?.takeIf { attr(t, "name") == "csrf-token" } }
+            return found?.let(::text)?.takeIf { it.isNotBlank() }
+        }
+
+        /** The login form as the site has had it since December 2026. */
+        internal fun loginForm(token: String, email: String, password: String): String =
+            "$CSRF=${enc(token)}&login=${enc(email.trim())}&password=${enc(password)}&redirect=&remember=1"
 
         /** The page offers "авторизоваться" instead of the details. */
         fun needsLogin(html: String) = html.contains("id=\"detailInfo\"") && html.substringAfter("id=\"detailInfo\"").take(600).contains("/passport/login")

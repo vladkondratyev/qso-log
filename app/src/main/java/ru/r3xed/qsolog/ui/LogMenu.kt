@@ -19,20 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.EmojiEvents
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Flag
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Headphones
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.ImportExport
 import androidx.compose.material.icons.filled.MoreHoriz
-import androidx.compose.material.icons.filled.Public
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -59,31 +46,23 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import ru.r3xed.qsolog.AppViewModel
-import ru.r3xed.qsolog.Screen
-import ru.r3xed.qsolog.data.SheetSync
 import ru.r3xed.qsolog.keys.KeyAction
 import ru.r3xed.qsolog.keys.KeyMap
+import ru.r3xed.qsolog.menu.MenuEntry
+import ru.r3xed.qsolog.menu.MenuFn
+import ru.r3xed.qsolog.menu.MenuLayout
 import ru.r3xed.qsolog.tr
 
-/** The lines of the log's ⋮ menu. */
-enum class LogMenuItem { CONTEST_MODE, AIR, EXCHANGE, MORE, CONTESTS, RIG, PROPAGATION, FT8, REMOTE, TRANSFER, SHEET, WIFI, AWARDS, HISTORY, REFERENCE, HELP, DONATE, SETTINGS }
-
 /**
- * What the menu shows: never more than five lines on a level ([group] — the open group, null — the menu itself).
- * In CONTEST MODE only what a contest needs stays, the rest comes back when the mode is off. «Простой интерфейс» has
- * only the help group. The keys open the hidden sections all the same.
+ * What the menu shows: the user's own arrangement or the usual one, never more than five lines on a level there. In
+ * CONTEST MODE only what a contest needs stays, the rest comes back when the mode is off. The keys open the hidden
+ * sections all the same.
  */
-fun logMenu(group: LogMenuItem?, simple: Boolean, contest: Boolean, rig: Boolean, sheet: Boolean, remote: Boolean): List<LogMenuItem> = when (group) {
-    LogMenuItem.AIR -> listOfNotNull(LogMenuItem.RIG.takeIf { rig }, LogMenuItem.PROPAGATION, LogMenuItem.FT8, LogMenuItem.REMOTE)
-    LogMenuItem.EXCHANGE -> listOfNotNull(LogMenuItem.TRANSFER, LogMenuItem.SHEET.takeIf { sheet }, LogMenuItem.WIFI, LogMenuItem.AWARDS, LogMenuItem.HISTORY)
-    LogMenuItem.MORE -> listOfNotNull(LogMenuItem.TRANSFER, LogMenuItem.PROPAGATION, LogMenuItem.SHEET.takeIf { sheet }, LogMenuItem.REFERENCE, LogMenuItem.REMOTE.takeIf { remote })
-    LogMenuItem.HELP -> listOf(LogMenuItem.REFERENCE, LogMenuItem.DONATE)
-    else -> when {
-        contest -> listOfNotNull(LogMenuItem.CONTEST_MODE, LogMenuItem.CONTESTS, LogMenuItem.RIG.takeIf { rig }, LogMenuItem.MORE, LogMenuItem.SETTINGS)
-        simple -> listOfNotNull(LogMenuItem.TRANSFER, LogMenuItem.SHEET.takeIf { sheet }, LogMenuItem.HELP, LogMenuItem.RIG.takeIf { rig }, LogMenuItem.SETTINGS)
-        else -> listOf(LogMenuItem.CONTEST_MODE, LogMenuItem.AIR, LogMenuItem.EXCHANGE, LogMenuItem.HELP, LogMenuItem.SETTINGS)
-    }
-}
+fun logMenu(layout: MenuLayout, contest: Boolean): List<MenuEntry> =
+    if (!contest) layout.entries
+    else listOf(MenuEntry("contest"), MenuEntry("contests"), MenuEntry("rig"), MenuEntry(MORE, items = listOf("transfer", "propagation", "sheet", "reference", "remote").map { MenuEntry(it) }), MenuEntry(MenuFn.SETTINGS))
+
+private const val MORE = "more"
 
 /**
  * The ⋮ menu over the log: the whole width of the phone from [top] (px on the screen, the bottom of its button) down, everything
@@ -110,61 +89,58 @@ fun LogMenuWindow(vm: AppViewModel, top: Int, close: () -> Unit) {
 /** The content of the ⋮ menu: a group opens in the same window, its first line and "Back" lead up again. */
 @Composable
 private fun LogMenu(vm: AppViewModel, close: () -> Unit) {
-    var group by remember { mutableStateOf<LogMenuItem?>(null) }
-    val go = { open: () -> Unit -> close(); open() }
+    var group by remember { mutableStateOf<String?>(null) }
+    val top = logMenu(vm.menuNow, vm.contestMode)
+    val open = top.firstOrNull { it.isGroup && it.id == group }
+    // Hidden until its feature is set up: «Пульт» without CAT; the remote station among the contest's few lines.
+    fun shown(e: MenuEntry) = vm.lackOf(e.id) == null && !(vm.contestMode && e.id == "remote" && vm.remoteAddress.isBlank())
     Column(Modifier.fillMaxWidth()) {
-        group?.let { g ->
+        if (open != null) {
             BackHandler { group = null }
-            MenuRow(Icons.AutoMirrored.Filled.ArrowBack, groupTitle(g), iconText = tr("Назад"), bold = true) { group = null }
+            MenuRow(Icons.AutoMirrored.Filled.ArrowBack, groupTitle(open), iconText = tr("Назад"), bold = true) { group = null }
             HorizontalDivider()
         }
-        val rig = vm.catConfig.enabled || vm.rig != null
-        logMenu(group, vm.simpleUi, vm.contestMode, rig, SheetSync.isScriptUrl(vm.sheetUrl), vm.remoteAddress.isNotBlank()).forEach { item ->
-            when (item) {
+        (open?.items ?: top).filter(::shown).forEach { e ->
+            val go = { close(); vm.runFn(e.id) }
+            val key = KEYS[e.id]?.let { keyLabel(it, vm) }.orEmpty()
+            val icon = if (e.id == MORE) Icons.Filled.MoreHoriz else menuIcon(e.id)
+            when {
+                e.isGroup -> e.items!!.filter(::shown).let { inside ->
+                    if (inside.isNotEmpty()) GroupLine(icon, groupTitle(e), groupAbout(e, inside)) { group = e.id }
+                }
                 // The whole row switches contest mode; the menu stays open and shows what the mode leaves.
-                LogMenuItem.CONTEST_MODE -> MenuRow(
-                    Icons.Filled.Flag, "CONTEST MODE", key = keyLabel(KeyAction.CONTEST_MODE, vm),
-                    trailing = { Switch(checked = vm.contestMode, onCheckedChange = null) },
-                ) { vm.toggleContestMode() }
-                LogMenuItem.AIR -> GroupLine(Icons.Filled.Public, groupTitle(item), tr("Прохождение, FT8, удалённая станция")) { group = item }
-                LogMenuItem.EXCHANGE -> GroupLine(Icons.Filled.ImportExport, groupTitle(item), tr("Экспорт, импорт, Wi-Fi, дипломы")) { group = item }
-                LogMenuItem.MORE -> GroupLine(Icons.Filled.MoreHoriz, groupTitle(item), tr("Экспорт отчёта, прохождение, справка")) { group = item }
-                LogMenuItem.HELP -> GroupLine(Icons.AutoMirrored.Filled.MenuBook, groupTitle(item), tr("Справка, поддержать проект")) { group = item }
-                LogMenuItem.DONATE -> Line(Icons.Filled.FavoriteBorder, ru.r3xed.qsolog.Donate.title) { go { vm.showDonate = true } }
-                LogMenuItem.CONTESTS -> Line(Icons.Filled.EmojiEvents, tr("Справочник контестов")) { go(vm::openContests) }
-                LogMenuItem.RIG -> Line(Icons.Filled.Tune, tr("Пульт трансивера"), KeyAction.RIG_PANEL, vm) { go { vm.showRigPanel = true } }
-                LogMenuItem.PROPAGATION -> Line(Icons.Filled.Public, tr("Прохождение"), KeyAction.PROPAGATION, vm) { go(vm::openPropagation) }
-                LogMenuItem.FT8 -> Line(Icons.Filled.GraphicEq, "FT8 / FT4") { go { vm.screen = Screen.Ft8 } }
-                LogMenuItem.REMOTE -> Line(Icons.Filled.Headphones, tr("Удалённая станция")) { go { vm.screen = Screen.Remote } }
-                LogMenuItem.TRANSFER -> Line(Icons.Filled.ImportExport, tr("Экспорт и импорт…")) { go { vm.showTransfer = true } }
-                LogMenuItem.SHEET -> MenuRow(
-                    Icons.Filled.Sync, if (vm.sheetSyncing) tr("Синхронизация…") else tr("Синхронизировать"),
-                    key = keyLabel(KeyAction.SYNC, vm), enabled = !vm.sheetSyncing,
-                ) { go { vm.syncSheet() } }
-                LogMenuItem.WIFI -> Line(Icons.Filled.Wifi, tr("Синхронизация по Wi-Fi…")) { go { vm.showLanSync = true } }
-                LogMenuItem.AWARDS -> Line(Icons.Filled.EmojiEvents, tr("Дипломы"), KeyAction.AWARDS, vm) { go(vm::openAwards) }
-                LogMenuItem.HISTORY -> MenuRow(
-                    Icons.Filled.History, tr("История поиска"), key = keyLabel(KeyAction.HISTORY, vm),
-                    // Only opens the screen: the history is switched on and off there, not by a switch hidden in a menu row.
-                    trailing = { if (!vm.historyOn) Text(tr("выкл."), fontSize = 16.sp, color = LocalExtra.current.muted) },
-                ) { go { vm.openHistory() } }
-                LogMenuItem.REFERENCE -> Line(Icons.AutoMirrored.Filled.MenuBook, tr("Справка и калькуляторы"), KeyAction.REFERENCE, vm) { go { vm.openReference() } }
-                LogMenuItem.SETTINGS -> Line(Icons.Filled.Settings, tr("Настройки"), KeyAction.SETTINGS, vm) { go { vm.openSettings() } }
+                e.id == "contest" -> MenuRow(icon, e.title, key = key, trailing = { Switch(checked = vm.contestMode, onCheckedChange = null) }) { group = null; vm.toggleContestMode() }
+                e.id == "sheet" -> MenuRow(icon, if (vm.sheetSyncing) tr("Синхронизация…") else e.title, key = key, enabled = !vm.sheetSyncing, onClick = go)
+                // Only opens the screen: the history is switched on and off there, not by a switch hidden in a menu row.
+                e.id == "history" -> MenuRow(
+                    icon, e.title, key = key, trailing = { if (!vm.historyOn) Text(tr("выкл."), fontSize = 16.sp, color = LocalExtra.current.muted) }, onClick = go,
+                )
+                else -> MenuRow(icon, e.title, key = key, onClick = go)
             }
         }
     }
 }
 
-private fun groupTitle(g: LogMenuItem) = when (g) {
-    LogMenuItem.AIR -> tr("Эфир")
-    LogMenuItem.EXCHANGE -> tr("Журнал и обмен")
-    LogMenuItem.HELP -> tr("Помощь")
-    else -> tr("Ещё")
+private fun groupTitle(g: MenuEntry) = if (g.id == MORE) tr("Ещё") else g.title
+
+/** What is in a group, in a line under its name: the usual words, or the first lines of one arranged by the user. */
+private fun groupAbout(g: MenuEntry, shown: List<MenuEntry>): String {
+    val usual = MenuLayout.usual(phone = true, simple = false).entries.firstOrNull { it.id == g.id }?.items
+    return when {
+        g.id == MORE -> tr("Экспорт отчёта, прохождение, справка")
+        usual != g.items -> shown.take(3).joinToString(", ") { it.title.trimEnd('…') }
+        g.id == "air" -> tr("Прохождение, FT8, удалённая станция")
+        g.id == "exchange" -> tr("Экспорт, импорт, Wi-Fi, дипломы")
+        else -> tr("Справка, поддержать проект")
+    }
 }
 
-@Composable
-private fun Line(icon: ImageVector, text: String, key: KeyAction? = null, vm: AppViewModel? = null, onClick: () -> Unit) =
-    MenuRow(icon, text, key = if (key != null && vm != null) keyLabel(key, vm) else "", onClick = onClick)
+private val KEYS = mapOf(
+    "contest" to KeyAction.CONTEST_MODE, "rig" to KeyAction.RIG_PANEL, "propagation" to KeyAction.PROPAGATION, "sheet" to KeyAction.SYNC,
+    "awards" to KeyAction.AWARDS, "history" to KeyAction.HISTORY, "reference" to KeyAction.REFERENCE, MenuFn.SETTINGS to KeyAction.SETTINGS,
+    "dashboard" to KeyAction.DASHBOARD, "map" to KeyAction.MAP, "dx" to KeyAction.DX_CLUSTER, "online" to KeyAction.ONLINE_LOGS,
+    "backup" to KeyAction.BACKUP, "station" to KeyAction.NEXT_STATION,
+)
 
 @Composable
 private fun GroupLine(icon: ImageVector, text: String, what: String, onClick: () -> Unit) =
@@ -198,7 +174,7 @@ private fun MenuRow(
         Icon(icon, iconText, Modifier.size(30.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
             Text(text, fontSize = 22.sp, lineHeight = 27.sp, fontWeight = if (bold) FontWeight.Bold else FontWeight.Medium)
-            if (what != null) Text(what, fontSize = 16.sp, lineHeight = 20.sp, color = muted)
+            if (what != null) Text(what, fontSize = 16.sp, lineHeight = 20.sp, color = muted, maxLines = 2)
         }
         if (key.isNotEmpty()) Text(key, fontFamily = Mono, fontSize = 15.sp, color = muted)
         trailing?.invoke()

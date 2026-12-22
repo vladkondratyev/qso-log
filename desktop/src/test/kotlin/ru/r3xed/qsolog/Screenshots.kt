@@ -51,6 +51,9 @@ fun main(args: Array<String>) {
             state.changeLanguage(Lang.RU)
             // "Что нового" opens on the first start of a new version: its own shot below, not over every one.
             state.closeWhatsNew()
+            // 3.8 offers the «Выгрузка» column once: taken here, so the table shows where the contacts went.
+            state.changeTableColumns(ru.r3xed.qsolog.ui.TableColumn.entries.filter { it in state.tableColumns || it == ru.r3xed.qsolog.ui.TableColumn.UPLOAD })
+            state.offerAnswered()
             val files = Exports({}, {}, {}, {}, {}, { _, _, _, _, _ -> }, {}, { _, _ -> })
             var dark by mutableStateOf(false)
             // Sized in pixels: the default 1024×700 window at 2× (Retina) scale.
@@ -457,6 +460,14 @@ internal fun seed(dir: File) {
         if (q.timeUtc < at(0, "00:00")) m = ExportFormat.ADIF.mark(m, day)
         if (q.timeUtc < at(3, "00:00")) m = ExportFormat.CSV.mark(m, day)
         if (q.call == "R9DEMO" && q.timeUtc > at(0, "00:00")) m = ExportFormat.ADIF.mark(ExportFormat.CONTEST.mark(m, day.minusDays(1).withHour(14)), day.minusDays(1).withHour(14))
+        // Older contacts went to the online logbooks: LoTW and Club Log all, eQSL and QRZ.com most, HAMLOG the Russian ones.
+        if (q.timeUtc < at(0, "00:00")) {
+            val d = day.toLocalDate().toString().replace("-", "")
+            val sent = mutableListOf(ru.r3xed.qsolog.data.OnlineLog.LOTW, ru.r3xed.qsolog.data.OnlineLog.CLUBLOG)
+            if (q.call != "JA1DEMO") sent += listOf(ru.r3xed.qsolog.data.OnlineLog.EQSL, ru.r3xed.qsolog.data.OnlineLog.QRZCOM)
+            if (q.country == "Россия") sent += ru.r3xed.qsolog.data.OnlineLog.HAMLOG
+            m = m.copy(adif = m.adif + sent.flatMap { listOf(it.statusField to "Y", it.dateField to d) })
+        }
         m
     }.forEach { db.save(it) }
 

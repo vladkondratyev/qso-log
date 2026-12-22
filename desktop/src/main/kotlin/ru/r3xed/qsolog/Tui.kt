@@ -543,7 +543,7 @@ class Tui(private val data: TuiData, private val now: () -> Long = System::curre
         }
         private val STRETCH = setOf(TableColumn.NAME, TableColumn.QTH, TableColumn.COUNTRY, TableColumn.COMMENT)
         private val LEAVE = listOf(
-            TableColumn.COMMENT, TableColumn.QSL_SENT, TableColumn.QSL_RCVD, TableColumn.POWER, TableColumn.MY_CALL, TableColumn.ITUZ, TableColumn.CQZ, TableColumn.IOTA, TableColumn.DISTANCE,
+            TableColumn.UPLOAD, TableColumn.COMMENT, TableColumn.QSL_SENT, TableColumn.QSL_RCVD, TableColumn.POWER, TableColumn.MY_CALL, TableColumn.ITUZ, TableColumn.CQZ, TableColumn.IOTA, TableColumn.DISTANCE,
             TableColumn.STATE, TableColumn.RDA, TableColumn.LOCATOR, TableColumn.COUNTRY, TableColumn.NO, TableColumn.QTH, TableColumn.SENT_NR, TableColumn.RCVD_NR, TableColumn.NAME,
         )
         private val STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneOffset.UTC)

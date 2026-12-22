@@ -1,6 +1,7 @@
 package ru.r3xed.qsolog.ui
 
 
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.material.icons.filled.CloudUpload
 import ru.r3xed.qsolog.keys.KeyAction
 import ru.r3xed.qsolog.keys.KeyMap
@@ -182,14 +183,14 @@ fun EditScreen(vm: AppViewModel, hasMicPermission: () -> Boolean, requestMicPerm
     val freqView = remember { BringIntoViewRequester() }
     val rstView = remember { BringIntoViewRequester() }
     fun valueOf(t: KeyTarget) = when (t) {
-        KeyTarget.CALL -> vm.form.call
+        KeyTarget.CALL -> vm.callField
         KeyTarget.FREQ -> vm.form.freq
         KeyTarget.RST_SENT -> vm.form.rstSent
         KeyTarget.RST_RCVD -> if (ru.r3xed.qsolog.data.Swl.isSwl(vm.form.adif)) ru.r3xed.qsolog.data.Swl.with(vm.form.adif) else vm.form.rstRcvd
     }
     fun setValue(t: KeyTarget, v: String) {
         when (t) {
-            KeyTarget.CALL -> { error = null; vm.setCall(v) }
+            KeyTarget.CALL -> { error = null; vm.setCallField(v) }
             KeyTarget.FREQ -> vm.setFreq(v)
             KeyTarget.RST_SENT -> vm.update(vm.form.copy(rstSent = v))
             // A listener's report: the field is whom the heard station was working.
@@ -333,14 +334,14 @@ fun EditScreen(vm: AppViewModel, hasMicPermission: () -> Boolean, requestMicPerm
                 val tint = dupeTint(dupe)
                 Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (keypad) KeyField(
-                        (if (ru.r3xed.qsolog.data.Swl.isSwl(f.adif)) tr("Слышал (позывной)") else tr("Позывной корреспондента")), f.call, active == KeyTarget.CALL, replace && active == KeyTarget.CALL,
+                        (if (ru.r3xed.qsolog.data.Swl.isSwl(f.adif)) tr("Слышал (позывной)") else tr("Позывной корреспондента")), vm.callField, active == KeyTarget.CALL, replace && active == KeyTarget.CALL,
                         error == CALL_ERROR, Modifier.weight(1f), big = true, caret = caret,
                         onClear = { setValue(KeyTarget.CALL, ""); caret = null; replace = false; active = KeyTarget.CALL },
                         tint = tint,
                     ) { activate(KeyTarget.CALL) }
                     else OutlinedTextField(
-                        value = f.call,
-                        onValueChange = { error = null; vm.setCall(it) },
+                        value = vm.callField,
+                        onValueChange = { error = null; vm.setCallField(it) },
                         modifier = Modifier.weight(1f).focusRequester(callFocus).onFocusChanged { callFocused = it.isFocused },
                         label = { Text((if (ru.r3xed.qsolog.data.Swl.isSwl(f.adif)) tr("Слышал (позывной)") else tr("Позывной корреспондента")), fontSize = 16.sp) },
                         isError = error == CALL_ERROR,
@@ -540,7 +541,7 @@ fun EditScreen(vm: AppViewModel, hasMicPermission: () -> Boolean, requestMicPerm
                 Keypad(
                     compact = compact,
                     onKey = { c ->
-                        val max = if (target == KeyTarget.CALL) 15 else if (target == KeyTarget.FREQ) 12 else 6
+                        val max = if (target == KeyTarget.CALL) 60 else if (target == KeyTarget.FREQ) 12 else 6
                         val (v, at) = if (replace) c to null else typeAt(valueOf(target), caret, c, max)
                         replace = false
                         caret = at
@@ -749,11 +750,11 @@ private fun StationCard(vm: AppViewModel) {
           if (photo.isNotBlank()) CallPhoto(photo, Modifier.padding(start = 8.dp, end = 12.dp).size(width = 96.dp, height = 120.dp), name = f.call, onSave = vm::savePhotoTo)
         } else if (photo.isNotBlank()) CallPhoto(photo, Modifier.size(width = 96.dp, height = 120.dp), name = f.call, onSave = vm::savePhotoTo)
         // A saved contact without a photo (logged before 2.9.6, or the callbook had none then): fetched on request.
-        if (!editing && !f.isNew && photo.isBlank() && f.call.length >= 3 && vm.hasQrzAccount) {
+        if (!editing && !f.isNew && photo.isBlank() && f.call.length >= 3) {
             TextButton(onClick = { vm.fetchSavedPhoto(f.id, f.call) }, enabled = !vm.photoLoading, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
                 if (vm.photoLoading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = ink)
-                else Icon(Icons.Filled.AccountBox, null, tint = ink)
-                Text(if (vm.photoLoading) tr("Ищу фото…") else tr("Загрузить фото"), fontSize = 18.sp, color = ink, modifier = Modifier.padding(start = 8.dp))
+                else Icon(Icons.Filled.Refresh, null, tint = ink)
+                Text(if (vm.photoLoading) tr("Ищу фото…") else tr("Найти фото"), fontSize = 18.sp, color = ink, modifier = Modifier.padding(start = 8.dp))
             }
         }
         // No QTH from the callbooks: the town can be found on the map, its square goes into the locator.
@@ -839,8 +840,14 @@ private fun HistoryCard(vm: AppViewModel) {
     }
     val last = h.last!!
     val t = utc(last.timeUtc)
+    var all by remember(vm.form.call) { mutableStateOf(false) }
+    if (all) CallHistoryDialog(vm.form.call, h) { all = false }
     Row(
         Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            // Not a stop for Tab: the keyboard goes through the fields as before.
+            .focusProperties { canFocus = false }
+            .clickable(onClickLabel = tr("Показать все связи")) { all = true }
             .background(x.hl, RoundedCornerShape(14.dp))
             .border(2.dp, x.hlBorder, RoundedCornerShape(14.dp))
             .padding(horizontal = 16.dp, vertical = 12.dp),
@@ -849,7 +856,7 @@ private fun HistoryCard(vm: AppViewModel) {
         Text("${h.count}", fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 40.sp, color = x.hlInk)
         Spacer(Modifier.width(14.dp))
         Column {
-            Text(if (vm.form.isNew) tr("Уже работали: %s QSO", h.count) else tr("Других QSO: %s", h.count), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = x.hlInk)
+            Text((if (vm.form.isNew) tr("Уже работали: %s QSO", h.count) else tr("Других QSO: %s", h.count)) + " ›", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = x.hlInk)
             Text(
                 tr("Последняя %s %s UTC", DATE_FMT.format(t), TIME_FMT.format(t)),
                 fontSize = 17.sp, color = x.hlInk,

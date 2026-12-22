@@ -30,8 +30,8 @@ object SettingsSync {
     ) + OnlineConfig.SECRET_KEYS
 
     private val LOCAL_KEYS = setOf(
-        "ui_scale", "ui_simple", "launch_count", "welcome_done", "whats_new_seen", "update_dismissed", "cat_device", "cw_device",
-        "cw_ptt_device", "tqsl_path", "start_apps", "start_apps_return", "backup_last", "last_band", "last_freq",
+        "ui_scale", "ui_simple", "ui_menu", "ui_buttons", "ui_map_chips", "ui_offer", "ui_fresh", "launch_count", "welcome_done", "whats_new_seen", "update_dismissed", "cat_device", "cw_device",
+        "cw_ptt_device", "tqsl_path", "start_apps", "start_apps_return", "backup_last", "backup_folder", "backup_problem", "last_band", "last_freq",
         "last_mode", "last_power", "contest_serial", "settings", "secret_fallback", "last_dir",
         // The SDR beside this computer's transceiver.
         "cat_sdr_sync", "cat_sdr_host", "cat_sdr_port",

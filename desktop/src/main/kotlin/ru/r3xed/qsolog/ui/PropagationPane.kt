@@ -51,6 +51,7 @@ import ru.r3xed.qsolog.data.Beacons
 import ru.r3xed.qsolog.data.Geo
 import ru.r3xed.qsolog.data.LatLon
 import ru.r3xed.qsolog.data.Propagation
+import ru.r3xed.qsolog.data.PropSource
 import ru.r3xed.qsolog.data.PropagationData
 import ru.r3xed.qsolog.data.Sun
 import ru.r3xed.qsolog.tr
@@ -120,6 +121,7 @@ internal fun PropagationBody(d: PropagationData, myLocator: String, myCall: Stri
                         val strong = d.flares.firstOrNull { it.strong && now - it.time < 3_600_000L }
                         if (strong != null && !a.night) Line(tr("Вспышка"), tr("%s в %s UTC: возможен провал КВ на дневной стороне", strong.cls, utcHm(strong.time)), warn = true)
                     }
+                    Sources(PropSource.KC2G, PropSource.DRAP, PropSource.AURORA, PropSource.FLARES)
                 }
             }
         }
@@ -137,6 +139,7 @@ internal fun PropagationBody(d: PropagationData, myLocator: String, myCall: Stri
                         }
                     }
                 }
+                Sources(PropSource.HAMQSL)
             }
         }
         // --- the numbers ---
@@ -154,18 +157,21 @@ internal fun PropagationBody(d: PropagationData, myLocator: String, myCall: Stri
                         }, warn = (k ?: 0.0) >= 5)
                         if (s.xray.isNotBlank()) Line(tr("Рентген"), s.xray)
                     }
+                    Sources(PropSource.HAMQSL)
                 }
             }
         }
         if (d.kp.isNotEmpty()) item {
             ChartCard(tr("Kp: сутки назад и прогноз на 3 дня"), tr("NOAA SWPC; бледные столбцы — прогноз, 5 и выше — буря")) {
                 KpBars(d.kp.filter { it.time > now - 86_400_000L }, now)
+                Sources(PropSource.KP)
             }
         }
         if (d.flux.size > 2) item {
             val last = d.flux.takeLast(30)
             ChartCard(tr("Поток F10.7 за 30 дней"), tr("сейчас %s · от %s до %s", last.last().second.toInt(), last.minOf { it.second }.toInt(), last.maxOf { it.second }.toInt())) {
                 Spark(last.map { it.second })
+                Sources(PropSource.FLUX)
             }
         }
         val dayFlares = d.flares.filter { now - it.time < 86_400_000L }
@@ -180,6 +186,7 @@ internal fun PropagationBody(d: PropagationData, myLocator: String, myCall: Stri
                         )
                     }
                 }
+                Sources(PropSource.FLARES)
             }
         }
         // --- what is really heard: PSK Reporter ---
@@ -188,6 +195,7 @@ internal fun PropagationBody(d: PropagationData, myLocator: String, myCall: Stri
             ChartCard(tr("Что слышно у вас"), tr("приёмники в квадрате %s за 15 мин (PSK Reporter): сколько станций с каждого направления", myLocator.take(2).uppercase())) {
                 if (act.isEmpty()) Text(tr("Данных нет — PSK Reporter ещё не ответил или в квадрате нет приёмников."), color = x.muted)
                 else Heat(act)
+                Sources(PropSource.PSK)
             }
         }
         if (qth != null) item {
@@ -198,6 +206,7 @@ internal fun PropagationBody(d: PropagationData, myLocator: String, myCall: Stri
                     heard.forEach { (band, n, far) -> Line(band, tr("приёмников: %s · дальше всех — %s", n, formatKm(far))) }
                     TextButton(onClick = onMap) { Icon(Icons.Filled.Map, null); Text(tr("Показать на карте"), Modifier.padding(start = 6.dp)) }
                 }
+                Sources(PropSource.PSK)
             }
         }
         // --- the beacons, now ---
@@ -222,18 +231,41 @@ internal fun PropagationBody(d: PropagationData, myLocator: String, myCall: Stri
                         }
                     }
                 }
+                Sources(PropSource.NCDXF)
             }
         }
         if (d.vhf.isNotEmpty()) item {
             ChartCard(tr("УКВ"), tr("аврора и спорадический E (N0NBH)")) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { d.vhf.forEach { (what, v) -> val (t, text) = Propagation.vhfText(what, v); Line(t, text, warn = !v.contains("Closed", true)) } }
+                Sources(PropSource.HAMQSL)
             }
         }
         item {
             Text(
-                tr("Источники: hamqsl.com (N0NBH), NOAA SWPC, prop.kc2g.com (ионозонды GIRO), PSK Reporter, расписание NCDXF/IARU. Данные обновляются сами: солнце раз в 30 минут, ионозонды и поглощение раз в 15, PSK Reporter не чаще раза в 5 минут.") +
+                tr("Источники: hamqsl.com (N0NBH), NOAA SWPC, prop.kc2g.com (ионозонды GIRO и INGV), PSK Reporter, расписание NCDXF/IARU. Данные обновляются сами: солнце раз в час, ионозонды и поглощение раз в 15, PSK Reporter не чаще раза в 5 минут.") +
                     (if (d.problems.isNotEmpty()) "\n" + tr("Не ответили: %s", d.problems.keys.joinToString(", ")) else ""),
                 style = MaterialTheme.typography.bodySmall, color = x.muted,
+            )
+        }
+    }
+}
+
+/** The sources of a card, each in an outline: a tap opens its page. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun Sources(vararg list: PropSource) {
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    val shape = RoundedCornerShape(8.dp)
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        list.forEach { p ->
+            Text(
+                p.label + " ↗", fontSize = 13.sp, maxLines = 1, color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clip(shape).border(1.dp, MaterialTheme.colorScheme.primary, shape)
+                    // Nothing on the device may open a web page: then nothing happens.
+                    .clickable(onClickLabel = tr("Открыть источник"), role = androidx.compose.ui.semantics.Role.Button) { runCatching { uri.openUri(p.url) } }
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
             )
         }
     }

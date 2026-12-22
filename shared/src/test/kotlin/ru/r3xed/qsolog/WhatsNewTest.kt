@@ -26,14 +26,13 @@ class WhatsNewTest {
 
     @Test
     fun computerAndPhonePoints() {
-        // 3.7: FT8, the terminal and the installer are the computer's; the menu and the watch are the phone's.
+        // 3.8: the table's column, the bandmap and the terminal are the computer's; the widget and the watch are the phone's.
         I18n.chosen = Lang.RU
         try {
-            assertTrue(WhatsNew.items(desktop = true).first().startsWith("FT8 и FT4 на компьютере"))
-            assertTrue(WhatsNew.items(desktop = true).any { "qso-log-cli tui" in it } && WhatsNew.items(desktop = true).any { "установщик" in it })
-            assertTrue(WhatsNew.items(desktop = true).none { "Wear OS" in it || "⋮" in it })
-            assertTrue(WhatsNew.items(desktop = false).any { "Wear OS" in it } && WhatsNew.items(desktop = false).none { "COM-порт" in it || "qso-log-cli" in it })
-            assertTrue(listOf(true, false).all { d -> WhatsNew.items(d).any { "Club Log" in it } && WhatsNew.items(d).any { it.startsWith("Карта QSO") } })
+            assertTrue(listOf(true, false).all { d -> WhatsNew.items(d).first().startsWith("Своё меню") && WhatsNew.items(d).any { "QRZ.ru" in it } && WhatsNew.items(d).any { it.startsWith("Автокопия") } })
+            assertTrue(WhatsNew.items(desktop = true).any { "«Выгрузка»" in it } && WhatsNew.items(desktop = true).any { "Flatpak" in it })
+            assertTrue(WhatsNew.items(desktop = true).none { "Wear OS" in it || "Виджет" in it })
+            assertTrue(WhatsNew.items(desktop = false).any { "Wear OS" in it } && WhatsNew.items(desktop = false).none { "qso-log-cli" in it || "бендмап" in it })
         } finally {
             I18n.chosen = Lang.SYSTEM
         }

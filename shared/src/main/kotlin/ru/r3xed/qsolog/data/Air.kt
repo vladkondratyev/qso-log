@@ -11,10 +11,13 @@ data class Air(
     val at: Long = 0,
     val today: Int = 0,
     val spot: String = "", val spotAt: Long = 0,
+    /** The newest contacts of the log, at most three. */
+    val last: List<LastQso> = emptyList(),
 ) {
     fun encode(): String = MiniJson.encode(
         mapOf(
             "sfi" to sfi, "a" to a, "k" to k, "at" to at.toString(), "today" to today.toString(), "spot" to spot, "spotAt" to spotAt.toString(),
+            "last" to LastQso.encode(last),
             "bands" to bands.joinToString(";") { "${it.bands}|${it.day}|${it.night}" },
         ),
     )
@@ -28,7 +31,7 @@ data class Air(
             Air(
                 s("sfi"), s("a"), s("k"),
                 s("bands").split(';').mapNotNull { b -> b.split('|').takeIf { it.size == 3 }?.let { BandCondition(it[0], it[1], it[2]) } },
-                s("at").toLongOrNull() ?: 0, s("today").toIntOrNull() ?: 0, s("spot"), s("spotAt").toLongOrNull() ?: 0,
+                s("at").toLongOrNull() ?: 0, s("today").toIntOrNull() ?: 0, s("spot"), s("spotAt").toLongOrNull() ?: 0, LastQso.decode(s("last")),
             )
         }.getOrDefault(Air())
 

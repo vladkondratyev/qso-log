@@ -1,6 +1,7 @@
 package ru.r3xed.qsolog.ui
 
 import androidx.compose.foundation.ScrollState
+import kotlinx.coroutines.launch
 import ru.r3xed.qsolog.SettingsPage
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.Router
@@ -287,6 +288,7 @@ fun SettingsPane(
                     ) {
                         SwitchRow(tr("Простой интерфейс"), vm.simpleUi) { vm.changeSimpleUi(it) }
                         Note(tr("Простой интерфейс: в меню только частые пункты. Пункт возвращается, когда его функция включена: «Пульт трансивера» — с CAT, «Следующая своя станция» — когда станций несколько, ЕРМАК / Cabrillo — в режиме контеста. Клавиши и «Команды…» (Ctrl+K, ⌘K) находят всё. Действует только на этом компьютере; меняется и в меню «Вид»."))
+                        MenuSetupLines(vm.menuNow.missing(phone = false).size, onMenu = { vm.openMenuSetup() }, onMissing = { vm.openMenuSetup(ru.r3xed.qsolog.menu.MenuSetupAt.MISSING) }, onButtons = { vm.editButtons = true })
                         // The windows apart are found here too, not only in the CAT settings (user, 08.12.2026).
                         SwitchRow(tr("Отдельное окно: карточка QSO"), vm.separateCard) { vm.toggleSeparateCard() }
                         SwitchRow(tr("Отдельное окно: DX-кластер"), vm.separateDx) { vm.toggleSeparateDx() }
@@ -377,6 +379,7 @@ fun SettingsPane(
                         }
                     }
                     UpdateCheck(vm)
+                    if (ru.r3xed.qsolog.IS_MAC) MacCommandButton(vm)
                     Spacer(Modifier.height(24.dp))
                 }
                 SettingsPage.HARDWARE -> {
@@ -614,6 +617,7 @@ fun SettingsPane(
 
                     SettingsBlock(tr("DX-кластер"), dxSummary(vm.dxConfig, s.myCall), open = vm.settingsReturn == ru.r3xed.qsolog.Pane.DxCluster) {
                         DxClusterSettings(vm.dxConfig, s.myCall, vm::changeDxConfig)
+                        OwnMarkSettings(vm.ownMarkMinutes, vm::changeOwnMarkMinutes)
                         DxAlertSettings(vm)
                     }
 
@@ -645,6 +649,26 @@ fun SettingsPane(
 }
 
 private const val PROJECT_URL = "https://github.com/vladkondratyev/qso-log"
+
+/** The command `qso-log-cli` for the Mac's Terminal, see [ru.r3xed.qsolog.MacCommand]. */
+@Composable
+private fun MacCommandButton(vm: AppState) {
+    var on by remember { mutableStateOf(ru.r3xed.qsolog.MacCommand.installed()) }
+    var busy by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (on) Text(tr("Команда qso-log-cli для Терминала установлена"), style = MaterialTheme.typography.bodyMedium, color = LocalExtra.current.muted)
+        else TextButton(enabled = !busy, onClick = {
+            busy = true
+            scope.launch {
+                val said = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ru.r3xed.qsolog.MacCommand.install() }
+                on = ru.r3xed.qsolog.MacCommand.installed()
+                busy = false
+                vm.say(said)
+            }
+        }) { Text(tr("Установить команду qso-log-cli для Терминала")) }
+    }
+}
 
 /** "Проверить обновления": asks GitHub for the latest release; a newer one opens a dialog with its changes and a download. */
 @Composable

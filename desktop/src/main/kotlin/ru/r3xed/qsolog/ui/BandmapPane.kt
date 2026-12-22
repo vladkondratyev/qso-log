@@ -101,6 +101,9 @@ fun BandmapPane(vm: AppState) {
         // One label for a station: its newest spot.
         .groupBy { it.call }.map { (_, l) -> l.maxBy { it.timeUtc } }
         .sortedBy { it.khz }
+    // One's own marks stand apart from the cluster's spots: they have a time of their own.
+    val own = ru.r3xed.qsolog.data.OwnMarks.unworked(ru.r3xed.qsolog.data.OwnMarks.alive(vm.ownMarks, vm.ownMarkMinutes, now), all).map { it.spot }.filter { it.khz in lowKhz..highKhz }
+    val shown = (spots.filterNot { s -> own.any { it.call == s.call } } + own).sortedBy { it.khz }
     val marks = remember(spots, index) { index?.let { ix -> spots.associateWith { ix.mark(it) } } ?: emptyMap() }
     val counts = remember(vm.dxSpots, now) {
         vm.dxSpots.filter { it.timeUtc >= now - keepMs }.groupBy { s -> BANDMAP_BANDS.firstOrNull { s.khz in it.second..it.third }?.first }
@@ -145,7 +148,7 @@ fun BandmapPane(vm: AppState) {
         val rowH = 20f
         val scaleW = 64f
         fun yOf(khz: Double) = pad + ((khz - lowKhz) * zoom).toFloat()
-        val placed = placeLabels(spots.map { it to yOf(it.khz) - rowH / 2 }, rowH)
+        val placed = placeLabels(shown.map { it to yOf(it.khz) - rowH / 2 }, rowH)
         val lastY = placed.lastOrNull()?.second ?: 0f
         val heightDp = maxOf(yOf(highKhz) + pad, lastY + rowH + pad)
 
@@ -224,7 +227,8 @@ fun BandmapPane(vm: AppState) {
                     for ((s, y) in placed) {
                         val mark = marks[s] ?: DxMark.NONE
                         val age = ((now - s.timeUtc).toFloat() / keepMs.coerceAtLeast(1)).coerceIn(0f, 1f)
-                        val color = when (mark) {
+                        val mine = s.spotter == ru.r3xed.qsolog.data.OwnMark.SPOTTER
+                        val color = if (mine) MaterialTheme.colorScheme.tertiary else when (mark) {
                             DxMark.NEW_COUNTRY -> MaterialTheme.colorScheme.error
                             DxMark.NEW_REGION, DxMark.NEW_RDA, DxMark.NEW_BAND -> Color(0xFFE67E00)
                             DxMark.NEW_MODE -> MaterialTheme.colorScheme.primary
@@ -233,23 +237,23 @@ fun BandmapPane(vm: AppState) {
                         }
                         Row(
                             Modifier.offset(x = (scaleW + 12).dp, y = y.dp).height(rowH.dp).fillMaxWidth()
-                                .alpha(if (LocalContrast.current) 1f else (1f - age * 0.55f) * (if (mark == DxMark.WORKED) 0.7f else 1f))
+                                .alpha(if (LocalContrast.current || mine) 1f else (1f - age * 0.55f) * (if (mark == DxMark.WORKED) 0.7f else 1f))
                                 .clickable { vm.workSpot(s) }.padding(end = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                s.call, color = color, fontFamily = Mono, fontSize = 13.sp, maxLines = 1,
-                                fontWeight = if (mark == DxMark.NEW_COUNTRY || mark == DxMark.NEW_REGION || mark == DxMark.NEW_RDA || mark == DxMark.NEW_BAND) FontWeight.Bold else FontWeight.Normal,
+                                if (mine) "◆ " + s.call else s.call, color = color, fontFamily = Mono, fontSize = 13.sp, maxLines = 1,
+                                fontWeight = if (mine || mark == DxMark.NEW_COUNTRY || mark == DxMark.NEW_REGION || mark == DxMark.NEW_RDA || mark == DxMark.NEW_BAND) FontWeight.Bold else FontWeight.Normal,
                             )
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                khzText(s.khz) + " " + s.mode, color = muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                khzText(s.khz) + " " + (if (mine) tr("своя") else s.mode), color = muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
                 }
             }
-            if (spots.isEmpty()) {
+            if (shown.isEmpty()) {
                 Text(
                     tr("На %s спотов пока нет", bandName), color = muted, style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.align(Alignment.Center).padding(24.dp),

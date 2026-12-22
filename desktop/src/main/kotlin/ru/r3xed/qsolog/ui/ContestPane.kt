@@ -245,8 +245,8 @@ fun ContestPane(vm: AppState) {
             ) {
                 val callError = error != null && error != CONTEST_RCVD_ERROR
                 OutlinedTextField(
-                    value = f.call,
-                    onValueChange = { error = null; vm.setCall(it) },
+                    value = vm.callField,
+                    onValueChange = { error = null; vm.setCallField(it) },
                     modifier = Modifier.fillMaxWidth().focusRequester(callFocus).onFocusChanged { if (it.isFocused) focused = Target.CALL },
                     label = { Text(tr("Позывной"), fontSize = 16.sp) },
                     // ⌫ wipes the whole callsign, the cursor stays in the field.

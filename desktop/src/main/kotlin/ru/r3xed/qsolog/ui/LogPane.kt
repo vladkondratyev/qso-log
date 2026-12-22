@@ -131,6 +131,10 @@ import ru.r3xed.qsolog.data.Qso
 import ru.r3xed.qsolog.utc
 import ru.r3xed.qsolog.data.approxPosition
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.isSecondaryPressed
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.horizontalScroll
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -172,81 +176,14 @@ fun LogPane(state: AppState, shortcut: String, onExportSelected: () -> Unit, mod
             var menu by remember { mutableStateOf(false) }
             Box {
                 Tip(tr("Меню")) {
-                    FilledTonalIconButton(onClick = { menu = true }, modifier = Modifier.size(52.dp)) {
-                        Icon(Icons.Filled.MoreVert, contentDescription = tr("Меню"), modifier = Modifier.size(28.dp))
-                    }
+                    Box(
+                        // A right click or a long press: "Настройка меню".
+                        Modifier.size(52.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.secondaryContainer)
+                            .rightClick { state.openMenuSetup() }.combinedClickable(onLongClick = { state.openMenuSetup() }) { menu = true },
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.Filled.MoreVert, contentDescription = tr("Меню"), modifier = Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer) }
                 }
-                // Grouped: the log's views, files, help, the contest mode, then the keys and the settings.
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { MenuText(tr("Дашборд"), KeyMap.label(KeyAction.DASHBOARD, IS_MAC)) },
-                        leadingIcon = { Icon(Icons.Filled.BarChart, null) },
-                        onClick = { menu = false; state.openDashboard() },
-                    )
-                    DropdownMenuItem(
-                        text = { MenuText(tr("Карта QSO"), KeyMap.label(KeyAction.MAP, IS_MAC)) },
-                        leadingIcon = { Icon(Icons.Filled.Map, null) },
-                        onClick = { menu = false; state.openMap() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text(tr("DX-кластер"), fontSize = 17.sp) },
-                        leadingIcon = { Icon(Icons.Filled.CellTower, null) },
-                        onClick = { menu = false; state.openDxCluster() },
-                    )
-                    HistoryMenuItem(state) { menu = false; state.openHistory() }
-                    HorizontalDivider()
-                    DropdownMenuItem(
-                        text = { Text(tr("Экспорт и импорт…"), fontSize = 17.sp) },
-                        leadingIcon = { Icon(Icons.Filled.ImportExport, null) },
-                        onClick = { menu = false; state.showTransfer = true },
-                    )
-                    // Shown once the table is set up in the settings; the sync runs only from here or there.
-                    if (SheetSync.isScriptUrl(state.sheetUrl)) {
-                        DropdownMenuItem(
-                            text = { MenuText(if (state.sheetSyncing) tr("Синхронизация…") else tr("Синхронизировать"), KeyMap.label(KeyAction.SYNC, IS_MAC)) },
-                            leadingIcon = { Icon(Icons.Filled.Sync, null) },
-                            enabled = !state.sheetSyncing,
-                            onClick = { menu = false; state.syncSheet() },
-                        )
-                    }
-                    DropdownMenuItem(
-                        text = { Text(tr("Синхронизация по Wi-Fi…"), fontSize = 17.sp) },
-                        leadingIcon = { Icon(Icons.Filled.Wifi, null) },
-                        onClick = { menu = false; state.showLanSync = true },
-                    )
-                    HorizontalDivider()
-                    DropdownMenuItem(
-                        text = { Text(tr("Справка и калькуляторы"), fontSize = 17.sp) },
-                        leadingIcon = { Icon(Icons.AutoMirrored.Filled.MenuBook, null) },
-                        onClick = { menu = false; state.openReference() },
-                    )
-                    HorizontalDivider()
-                    // The whole row switches contest mode; the menu stays open so the contest book shows up under it.
-                    DropdownMenuItem(
-                        text = { MenuText("CONTEST MODE", KeyMap.label(KeyAction.CONTEST_MODE, IS_MAC)) },
-                        leadingIcon = { Icon(Icons.Filled.Flag, null) },
-                        trailingIcon = { Switch(checked = state.contestMode, onCheckedChange = null) },
-                        onClick = { state.toggleContestMode() },
-                    )
-                    if (state.contestMode) {
-                        DropdownMenuItem(
-                            text = { Text(tr("Справочник контестов"), fontSize = 17.sp) },
-                            leadingIcon = { Icon(Icons.Filled.EmojiEvents, null) },
-                            onClick = { menu = false; state.openContests() },
-                        )
-                    }
-                    HorizontalDivider()
-                    DropdownMenuItem(
-                        text = { MenuText(tr("Клавиши"), "F1") },
-                        leadingIcon = { Icon(Icons.Filled.Keyboard, null) },
-                        onClick = { menu = false; state.showKeys = true },
-                    )
-                    DropdownMenuItem(
-                        text = { MenuText(tr("Настройки"), KeyMap.label(KeyAction.SETTINGS, IS_MAC)) },
-                        leadingIcon = { Icon(Icons.Filled.Settings, null) },
-                        onClick = { menu = false; state.openSettings() },
-                    )
-                }
+                LogMenu(state, menu) { menu = false }
             }
         }
 
@@ -847,6 +784,62 @@ fun Tip(text: String, content: @Composable () -> Unit) {
 }
 
 /** A menu line with its key at the end. */
+private val MENU_KEYS = mapOf(
+    "dashboard" to KeyAction.DASHBOARD, "map" to KeyAction.MAP, "dx" to KeyAction.DX_CLUSTER, "history" to KeyAction.HISTORY, "sheet" to KeyAction.SYNC,
+    "reference" to KeyAction.REFERENCE, "contest" to KeyAction.CONTEST_MODE, "keys" to KeyAction.KEYS_HELP, "settings" to KeyAction.SETTINGS, "rig" to KeyAction.RIG_PANEL,
+    "propagation" to KeyAction.PROPAGATION, "awards" to KeyAction.AWARDS, "online" to KeyAction.ONLINE_LOGS, "backup" to KeyAction.BACKUP, "station" to KeyAction.NEXT_STATION, "table" to KeyAction.LOG_VIEW,
+)
+
+/** The ⋮ menu: the usual one with its lines in sections, or as the user arranged it, a group opening in the same window. */
+@Composable
+private fun LogMenu(state: AppState, open: Boolean, close: () -> Unit) {
+    var group by remember(open) { mutableStateOf<String?>(null) }
+    DropdownMenu(expanded = open, onDismissRequest = close) {
+        val top = state.menuNow.entries
+        val inside = top.firstOrNull { it.isGroup && it.id == group }
+        if (inside != null) {
+            DropdownMenuItem(
+                text = { Text(inside.title, fontSize = 17.sp, fontWeight = FontWeight.Bold) },
+                leadingIcon = { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Назад")) }, onClick = { group = null },
+            )
+            HorizontalDivider()
+        }
+        (inside?.items ?: top).filter { e -> state.lackOf(e.id) == null && e.items?.all { state.lackOf(it.id) != null } != true }.forEach { e ->
+            val on = e.id == "contest"
+            DropdownMenuItem(
+                text = { MenuText(if (e.id == "sheet" && state.sheetSyncing) tr("Синхронизация…") else e.title, MENU_KEYS[e.id]?.let { KeyMap.label(it, IS_MAC) }.orEmpty()) },
+                leadingIcon = { Icon(menuIcon(e.id), null) },
+                enabled = e.id != "sheet" || !state.sheetSyncing,
+                trailingIcon = when {
+                    on -> { { Switch(checked = state.contestMode, onCheckedChange = null) } }
+                    e.isGroup -> { { Text("▸", fontSize = 18.sp) } }
+                    e.id == "history" && !state.historyOn -> { { Text(tr("выкл."), fontSize = 14.sp, color = LocalExtra.current.muted) } }
+                    else -> null
+                },
+                // CONTEST MODE: the menu stays open so the contest book shows up under it.
+                onClick = { if (e.isGroup) group = e.id else { if (!on) close(); state.runFn(e.id) } },
+            )
+            if (on && state.contestMode && "contests" !in state.menuNow) DropdownMenuItem(
+                text = { Text(tr("Справочник контестов"), fontSize = 17.sp) }, leadingIcon = { Icon(menuIcon("contests"), null) }, onClick = { close(); state.openContests() },
+            )
+            if (state.menuLayout == null && e.id in setOf("history", "wifi", "reference", "contest")) HorizontalDivider()
+        }
+    }
+}
+
+/** The right button of the mouse, before the click reaches what is under. */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+internal fun Modifier.rightClick(run: () -> Unit): Modifier = this.then(
+    Modifier.pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) {
+                val e = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                if (e.type == androidx.compose.ui.input.pointer.PointerEventType.Press && e.buttons.isSecondaryPressed) { e.changes.forEach { it.consume() }; run() }
+            }
+        }
+    },
+)
+
 @Composable
 private fun MenuText(text: String, key: String) {
     // The keys in a column of their own at the right, never squeezed onto a second line (the row with the switch was).

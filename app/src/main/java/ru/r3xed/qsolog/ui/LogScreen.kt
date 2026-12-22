@@ -202,8 +202,15 @@ fun LogScreen(
                 var menu by remember { mutableStateOf(false) }
                 var menuTop by remember { mutableStateOf(0) }
                 Box(Modifier.onGloballyPositioned { menuTop = it.positionOnScreen().y.toInt() + it.size.height }) {
-                    FilledTonalIconButton(onClick = { menu = true }, modifier = Modifier.size(50.dp)) {
-                        Icon(Icons.Filled.MoreVert, contentDescription = tr("Меню"), modifier = Modifier.size(27.dp))
+                    // A long press: "Настройка меню".
+                    Box(
+                        Modifier.size(50.dp).clip(androidx.compose.foundation.shape.CircleShape).background(MaterialTheme.colorScheme.secondaryContainer)
+                            .combinedClickable(
+                                role = androidx.compose.ui.semantics.Role.Button, onLongClickLabel = tr("Настройка меню"), onLongClick = { vm.openMenuSetup() },
+                            ) { menu = true },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Filled.MoreVert, contentDescription = tr("Меню"), modifier = Modifier.size(27.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
                     }
                     if (menu) LogMenuWindow(vm, menuTop) { menu = false }
                 }
@@ -901,7 +908,7 @@ private fun QsoRow(
  * (narrow phones, large system font). Only below [minSize] is it cut with an ellipsis.
  */
 @Composable
-private fun OneLineText(text: String, maxSize: TextUnit, minSize: TextUnit, color: Color = Color.Unspecified) {
+internal fun OneLineText(text: String, maxSize: TextUnit, minSize: TextUnit, color: Color = Color.Unspecified) {
     val measurer = rememberTextMeasurer()
     // Measured with the style the text is drawn with (the text field's placeholder style: font, letter spacing).
     val base = LocalTextStyle.current
@@ -914,7 +921,8 @@ private fun OneLineText(text: String, maxSize: TextUnit, minSize: TextUnit, colo
             ) sp -= 0.5f
             sp.sp
         }
-        Text(text, style = base.copy(fontSize = size), color = color, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        // The whole width: the style's textAlign (the bottom buttons centre their labels) has an effect only then.
+        Text(text, Modifier.fillMaxWidth(), style = base.copy(fontSize = size), color = color, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
     }
 }
 

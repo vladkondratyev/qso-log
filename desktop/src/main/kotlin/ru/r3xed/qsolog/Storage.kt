@@ -303,7 +303,11 @@ class QsoDb(file: File = File(AppDirs.data, "qsolog.db")) : SyncStore {
         }
 
     @Synchronized
-    fun insertAll(list: List<Qso>): Int {
+    fun insertAll(list: List<Qso>): Int = insertAll(list.asSequence())
+
+    /** Adds the contacts not yet in the log, taking them one by one; all or none. */
+    @Synchronized
+    fun insertAll(list: Sequence<Qso>): Int {
         conn.autoCommit = false
         try {
             var added = 0

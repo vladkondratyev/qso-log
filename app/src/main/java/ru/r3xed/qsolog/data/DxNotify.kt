@@ -51,6 +51,20 @@ object DxNotify {
         }
     }
 
+    /** Dictated on the watch and not understood: a notification that opens a new card with the words. */
+    fun watchNote(ctx: Context, w: WatchQso) {
+        if (Build.VERSION.SDK_INT >= 26) ctx.getSystemService(NotificationManager::class.java)
+            .createNotificationChannel(NotificationChannel("watch", tr("Записи с часов"), NotificationManager.IMPORTANCE_DEFAULT))
+        val id = w.uid.hashCode()
+        val go = PendingIntent.getActivity(
+            ctx, id, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("open", "note").putExtra("heard", w.heard).putExtra("at", w.timeUtc),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val n = NotificationCompat.Builder(ctx, "watch").setSmallIcon(R.drawable.ic_stat_dx).setContentTitle(tr("С часов: позывной не разобран"))
+            .setContentText(w.heard).setContentIntent(go).setAutoCancel(true).build()
+        try { NotificationManagerCompat.from(ctx).notify(id, n) } catch (e: SecurityException) { /* not allowed (Android 13+) */ }
+    }
+
     fun serviceNotification(ctx: Context): Notification {
         channels(ctx)
         return NotificationCompat.Builder(ctx, CHANNEL_SERVICE)

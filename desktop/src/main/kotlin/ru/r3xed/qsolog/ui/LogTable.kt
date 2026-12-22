@@ -85,6 +85,7 @@ import ru.r3xed.qsolog.DATE_FMT
 import ru.r3xed.qsolog.Pane
 import ru.r3xed.qsolog.data.BANDS
 import ru.r3xed.qsolog.data.ContestMode
+import ru.r3xed.qsolog.data.OnlineLog
 import ru.r3xed.qsolog.data.Qso
 import ru.r3xed.qsolog.data.approxPosition
 import ru.r3xed.qsolog.tr
@@ -126,6 +127,7 @@ enum class TableColumn(private val ru: String, val width: Int, val group: Boolea
     ITUZ("ITU", 44), // no-tr
     SENT_NR("№ отпр.", 70), // no-tr
     RCVD_NR("№ прин.", 70), // no-tr
+    UPLOAD("Выгрузка", 92), // no-tr
     COMMENT("Комментарий", 220), // no-tr
     ;
 
@@ -158,6 +160,8 @@ enum class TableColumn(private val ru: String, val width: Int, val group: Boolea
         ITUZ -> q.adif["ITUZ"].orEmpty()
         SENT_NR -> q.adif[ContestMode.SENT].orEmpty()
         RCVD_NR -> q.adif[ContestMode.RCVD].orEmpty()
+        // Here only what has gone: the table itself shows the connected logbooks too (see UploadLetters).
+        UPLOAD -> OnlineLog.letters(q.adif) { false }.replace(" ", "")
         COMMENT -> q.comment
     }
 
@@ -449,7 +453,8 @@ private fun TableRow(state: AppState, q: Qso, no: Int, cols: List<TableColumn>, 
             if (c == TableColumn.NO) Row(cellWidth(state.tableWidth(c), wide).padding(horizontal = gapH, vertical = gapV), verticalAlignment = Alignment.CenterVertically) {
                 Text(c.text(q, no), color = x.muted, maxLines = 1, fontSize = TableGap.FONT, lineHeight = TableGap.LINE)
                 ExportDots(q.adif, size = 7.dp, modifier = Modifier.padding(start = 6.dp), hamlogOnly = true)
-            } else Text(
+            } else if (c == TableColumn.UPLOAD) UploadLetters(state, q, ink, cellWidth(state.tableWidth(c), wide).padding(horizontal = gapH, vertical = gapV))
+            else Text(
                 c.text(q, no), color = if (c == TableColumn.NO) x.muted else ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 fontSize = TableGap.FONT, lineHeight = TableGap.LINE, fontFamily = if (c == TableColumn.CALL || c == TableColumn.FREQ || c == TableColumn.LOCATOR) Mono else null,
                 fontWeight = if (c == TableColumn.CALL) FontWeight.Bold else null,
@@ -486,6 +491,34 @@ internal fun DialogMark(state: AppState) {
         onDispose { state.paneDialogs-- }
     }
 }
+
+/** «Выгрузка»: L E C Q H — sent, "·" — not yet; only the logbooks that are connected or have the contact already. */
+@Composable
+private fun UploadLetters(state: AppState, q: Qso, ink: Color, modifier: Modifier) {
+    val on: (OnlineLog) -> Boolean = { it in state.connectedLogs }
+    val muted = LocalExtra.current.muted
+    val letters = OnlineLog.letters(q.adif, on)
+    if (letters.isBlank()) return Box(modifier)
+    Box(modifier) {
+        Tip(OnlineLog.lettersTip(q.adif, on).joinToString("\n")) {
+            Text(
+                androidx.compose.ui.text.buildAnnotatedString {
+                    letters.forEach { c ->
+                        pushStyle(androidx.compose.ui.text.SpanStyle(color = if (c.isUpperCase()) ink else muted, fontWeight = if (c.isUpperCase()) FontWeight.Bold else null))
+                        append(c); pop()
+                    }
+                },
+                maxLines = 1, fontSize = TableGap.FONT, lineHeight = TableGap.LINE, fontFamily = Mono, letterSpacing = 1.5.sp,
+            )
+        }
+    }
+}
+
+/** The column in «Новое в этой версии». */
+internal fun uploadColumnOffer(state: AppState) = ColumnOffer(
+    tr("Колонка таблицы: «Выгрузка»"),
+    tr("Куда уже отправлена связь: L — LoTW, E — eQSL, C — Club Log, Q — QRZ.com, H — HAMLOG. Точка — ещё не отправлена. При наведении видны даты."),
+) { state.changeTableColumns(TableColumn.entries.filter { it in state.tableColumns || it == TableColumn.UPLOAD }) }
 
 /** «Колонки»: which columns the table shows, in the order of the list. */
 @Composable

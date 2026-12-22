@@ -1,5 +1,10 @@
 package ru.r3xed.qsolog
 
+import ru.r3xed.qsolog.menu.MenuButtons
+import ru.r3xed.qsolog.menu.MenuFn
+import ru.r3xed.qsolog.menu.MenuLayout
+import ru.r3xed.qsolog.menu.MenuOffer
+import ru.r3xed.qsolog.menu.MenuSetupAt
 import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -236,9 +241,15 @@ class AppState {
             val problem = withContext(Dispatchers.IO) {
                 try {
                     val uid = db.get(id)?.uid.orEmpty()
-                    val url = qrzLookup(call)?.photo.orEmpty()
+                    // What this device has first: the search history, another contact with the station.
+                    val home = Callsign.home(call.uppercase())
+                    val here = historyPhotos.file(call.uppercase()) ?: historyPhotos.file(home)
+                        ?: allQsos.asSequence().filter { it.id != id && Callsign.home(it.call.uppercase()) == home }.firstNotNullOfOrNull { photos.file(it.uid) }
+                    val url = if (here != null || !hasQrzAccount) "" else qrzLookup(call)?.photo.orEmpty()
                     when {
                         uid.isBlank() -> tr("Связь не найдена в журнале")
+                        here != null -> { photos.save(uid, here.readBytes()); null }
+                        !hasQrzAccount -> tr("На этом устройстве фото %s нет. Чтобы искать в справочниках, войдите в QRZ.ru, QRZ.com или HamQTH в настройках", call)
                         url.isBlank() -> tr("В справочниках нет фото %s", call)
                         else -> ru.r3xed.qsolog.data.QsoPhotos.download(url)?.let { photos.save(uid, it); null }
                             ?: tr("Фото не скачалось, попробуйте позже")
@@ -636,6 +647,114 @@ class AppState {
         prefs.simpleUi = on
     }
 
+    /** "Настройка меню": the ⋮ menu arranged by the user; null — the usual one (short in «Простой интерфейс»). */
+    var menuLayout by mutableStateOf(MenuLayout.decode(prefs.text("ui_menu"))); private set
+    val menuNow: MenuLayout get() = menuLayout ?: MenuLayout.usual(phone = false, simple = simpleUi)
+
+    fun changeMenu(l: MenuLayout?) {
+        menuLayout = l
+        prefs.putText("ui_menu", l?.encode().orEmpty())
+    }
+
+    /** The setup is open: at its top or at «Нет в меню». */
+    /** «Возможности»: what the program can do. */
+    var showFeatures by mutableStateOf(false)
+
+    var menuSetup by mutableStateOf<MenuSetupAt?>(null)
+        private set
+    /** New functions are marked in «Нет в меню» until the list has been looked at. */
+    var menuFresh by mutableStateOf(emptySet<String>()); private set
+
+    fun openMenuSetup(at: MenuSetupAt = MenuSetupAt.TOP) {
+        menuFresh = MenuOffer.functions(false, menuNow, false, prefs.text("ui_fresh")).map { it.id }.toSet()
+        prefs.putText("ui_fresh", MenuOffer.DONE)
+        menuSetup = at
+    }
+    fun closeMenuSetup() { menuSetup = null }
+
+    /** The bottom line's own buttons (none to begin with), and whether they are being arranged now. */
+    var buttons by mutableStateOf(MenuButtons.decode(prefs.text("ui_buttons"), phone = false)); private set
+    var editButtons by mutableStateOf(false)
+
+    /** Null — the usual buttons. */
+    fun changeButtons(ids: List<String>?) {
+        buttons = ids ?: emptyList()
+        prefs.putText("ui_buttons", MenuButtons.encode(buttons))
+    }
+
+    /** A button of the bottom line; false — it is one of the commands, the caller runs it. */
+    fun runButton(id: String): Boolean {
+        if (id.startsWith(MenuFn.CMD)) return false
+        lackOf(id)?.let { why -> say(why); configureFn(id); return true }
+        runFn(id)
+        return true
+    }
+
+    /** The tab «Справка» opens at; -1 — its usual one. */
+    var referenceTab by mutableStateOf(-1); private set
+
+    /** Does what a menu line or a bottom button says. */
+    fun runFn(id: String) {
+        MenuFn.referenceTab(id)?.let { outsideCard { referenceTab = it; pane = Pane.Reference }; return }
+        when (id) {
+            "contest" -> toggleContestMode()
+            "contests" -> outsideCard(::openContests)
+            "dashboard" -> openDashboard()
+            "map" -> openMap()
+            "dx" -> openDxCluster()
+            "bandmap" -> openBandmap()
+            "rig" -> showRigPanel = true
+            "propagation" -> openPropagation()
+            "ft8" -> openFt8()
+            "transfer" -> showTransfer = true
+            "online" -> openUpload(selectedOnly = false)
+            "sheet" -> if (!sheetSyncing) syncSheet()
+            "wifi" -> showLanSync = true
+            "backup" -> backupNow()
+            "awards" -> openAwards()
+            "history" -> openHistory()
+            "station" -> nextStation()
+            "keys" -> showKeys = true
+            "commands" -> showPalette = true
+            "table" -> toggleTableMode()
+            "reference" -> openReference()
+            MenuFn.FEATURES -> showFeatures = true
+            MenuFn.DONATE -> showDonate = true
+            MenuFn.SETTINGS -> openSettings()
+        }
+    }
+
+    /** What a function waits for before it can work, in words; null — it is ready. */
+    fun lackOf(id: String): String? = when (id) {
+        "rig" -> if (catConfig.enabled || rig != null) null else tr("Появится, когда подключите трансивер (CAT)")
+        "sheet" -> if (SheetSync.isScriptUrl(sheetUrl)) null else tr("Появится, когда укажете адрес Google Таблицы")
+        "station" -> if (stations.size > 1) null else tr("Появится, когда «Моих станций» станет две")
+        else -> null
+    }
+
+    fun configureFn(id: String) {
+        closeMenuSetup()
+        when (id) {
+            "rig" -> openSettings(page = SettingsPage.HARDWARE)
+            "station" -> openSettings(stations = true)
+            else -> { openSettings(); settingsFocus = "Журнал связей" } // no-tr
+        }
+    }
+
+    /** «Новое в этой версии», after «Что нового»: see [MenuOffer]. The new column of the table is told to everybody who updated. */
+    var menuOffer by mutableStateOf(emptyList<MenuFn>()); private set
+    var columnOffer by mutableStateOf(false); private set
+
+    private fun offerNewFunctions(firstInstall: Boolean) {
+        val state = prefs.text("ui_offer")
+        if (firstInstall) { prefs.putText("ui_offer", MenuOffer.DONE); prefs.putText("ui_fresh", MenuOffer.DONE); return }
+        menuOffer = MenuOffer.functions(false, menuLayout, simpleUi, state)
+        columnOffer = MenuOffer.due(state) && ru.r3xed.qsolog.ui.TableColumn.UPLOAD !in tableColumns
+        if (menuOffer.isEmpty() && !columnOffer && MenuOffer.due(state)) prefs.putText("ui_offer", MenuOffer.DONE)
+    }
+    fun offerAnswered() { menuOffer = emptyList(); columnOffer = false; prefs.putText("ui_offer", MenuOffer.DONE) }
+    fun offerClosed() { menuOffer = emptyList(); columnOffer = false; prefs.putText("ui_offer", MenuOffer.closed(prefs.text("ui_offer"))) }
+
     /** «Первые шаги» in the dashboard, closed by the user for good. */
     var firstStepsHidden by mutableStateOf(prefs.text("first_steps_hidden", "false") == "true"); private set
 
@@ -907,6 +1026,7 @@ class AppState {
 
     /** The reference (bands, Morse, spelling alphabets, calculators): opened from the log's ⋮ menu or the "Файл" menu. */
     fun openReference() {
+        referenceTab = -1
         pane = Pane.Reference
     }
 
@@ -983,6 +1103,7 @@ class AppState {
         if (prefs.whatsNewSeen != APP_VERSION) {
             if (firstInstall) prefs.whatsNewSeen = APP_VERSION else showWhatsNew = true
         }
+        offerNewFunctions(firstInstall)
         reload()
         scope.launch { retryPendingLookups() }
         KeyMap.custom = KeyMap.decode(prefs.keymap)
@@ -1519,6 +1640,7 @@ class AppState {
     }
 
     fun newQso(audio: String = "") {
+        callRest = ""
         lookupJob?.cancel() // a lookup for another card must not land in this one
         if (pane == Pane.Edit && form.isNew) closeEditor()
         cardFromLog = false
@@ -1559,6 +1681,7 @@ class AppState {
     }
 
     fun edit(qso: Qso, from: Pane = Pane.Empty) {
+        callRest = ""
         openedByKeys = false
         cardHasFocus = false // the new card has no field in use until one takes the cursor
         catWrote = null // a saved contact keeps its frequency and mode
@@ -1659,12 +1782,45 @@ class AppState {
         form = form.copy(locator = loc, lat = null, lon = null, infoFromQrz = false, adif = form.adif - HamQth.POSITION_FIELD)
     }
 
+    /**
+     * «Очередь позывных»: what follows the callsign in its field ([CallQueue]). Shown in the field after the card's callsign;
+     * saving the card opens the next one with it.
+     */
+    var callRest by mutableStateOf(""); private set
+    val callField: String get() = form.call + callRest
+    /** The waiting callsigns of the card just saved: the next card takes them once the saving is done. */
+    private var queuedNext = ""
+
+    /** The callsign field typed: the card's callsign and the queue after it. */
+    fun setCallField(raw: String) {
+        val (call, rest) = ru.r3xed.qsolog.data.CallQueue.split(raw)
+        callRest = rest
+        setCall(call)
+    }
+
+    /** After a saved new contact: the next card with the waiting callsigns — the card already opened, or a new one. */
+    private fun openQueued(saved: Form) {
+        val next = queuedNext
+        queuedNext = ""
+        if (next.isBlank()) return
+        val open = ((pane == Pane.Edit || pane == Pane.Contest)) && form.isNew && form.call.isBlank()
+        if (!open) {
+            addQso()
+            if (!contestMode) {
+                form = form.copy(band = saved.band, mode = saved.mode, freq = normalizeFreq(saved.freq), rstSent = defaultRst(saved.mode), rstRcvd = defaultRst(saved.mode))
+                formOriginal = form
+            }
+        }
+        setCallField(next)
+    }
+
     fun setCall(raw: String) {
         // Latin letters whatever the layout (ЙЦУКЕН → QWERTY); Ё wipes the callsign (KeyAction.CLEAR_CALL), its letter is dropped.
         val call = ru.r3xed.qsolog.data.Callsign.typed(raw)
         if (formError == tr("Введите позывной")) formError = null
         val f = form
         if (call != f.call) cardFromLog = false
+        callHz = if (call.isBlank()) null else catRig?.freqHz
         form = if (f.infoFromQrz || (f.name.isBlank() && f.qth.isBlank() && locatorFree(f))) {
             f.copy(call = call, name = "", qth = "", country = "", locator = "", lat = null, lon = null, infoFromQrz = false, adif = f.adif - HISTORY_FIELDS)
         } else f.copy(call = call)
@@ -1945,6 +2101,9 @@ class AppState {
             time = ru.r3xed.qsolog.data.DateTimeInput.finishTime(f1.time.trim()),
         )
         if (f.call.length < 3) return tr("Введите позывной")
+        // The queue goes with a new contact only; an edited one drops it.
+        queuedNext = if (f.isNew) ru.r3xed.qsolog.data.CallQueue.next(callRest) else ""
+        callRest = ""
         val date = try { LocalDate.parse(f.date.trim(), DATE_FMT) } catch (e: Exception) { return tr("Дата в формате ДД.ММ.ГГГГ") }
         val time = try { LocalTime.parse(f.time.trim(), TIME_FMT) } catch (e: Exception) { return tr("Время в формате ЧЧ:ММ") }
         val ts = LocalDateTime.of(date, time).toInstant(ZoneOffset.UTC).toEpochMilli()
@@ -1995,6 +2154,8 @@ class AppState {
         }
         pane = editReturn
         returnToNewCard(f.isNew)
+        // After "＋ Следующая" or the contest's next card have opened theirs.
+        if (queuedNext.isNotBlank()) javax.swing.SwingUtilities.invokeLater { openQueued(f) }
         return null
     }
 
@@ -3292,6 +3453,8 @@ class AppState {
         catRig?.let { r ->
             noteCatMode(r)
             rememberBand(r)
+            // Before the card follows the radio: its mode is still that of the station left behind.
+            markWhenLeft(r)
             applyRig(r)
         }
         if (catConfig.bridgeSdr) catRig?.let(rigBridge::fromRadio) ?: rigBridge.radioLost()
@@ -3382,6 +3545,46 @@ class AppState {
     var dxSpotDialog by mutableStateOf(false)
     var dxCommandDialog by mutableStateOf(false)
     var dxSettingsDialog by mutableStateOf(false)
+
+    /** "Свои отметки": see [OwnMarks]. They live while the program runs; 0 minutes — switched off. */
+    var ownMarks by mutableStateOf<List<ru.r3xed.qsolog.data.OwnMark>>(emptyList()); private set
+    var ownMarkMinutes by mutableStateOf(prefs.text("bandmap_own_minutes").toIntOrNull() ?: ru.r3xed.qsolog.data.OwnMarks.DEFAULT_MINUTES); private set
+
+    fun changeOwnMarkMinutes(m: Int) {
+        ownMarkMinutes = m
+        prefs.putText("bandmap_own_minutes", m.toString())
+        if (m == 0) ownMarks = emptyList()
+    }
+
+    /** Where the radio was when the callsign of the open card was typed, Hz. */
+    private var callHz: Long? = null
+
+    /**
+     * The callsign of the open new card becomes a mark at [callHz]. Nothing else of the contact may have been typed: a number
+     * received, a comment, a name by hand mean the contact is going on.
+     */
+    private fun markCall(): Boolean {
+        val hz = callHz ?: return false
+        val f = form
+        if (ownMarkMinutes == 0 || !bandmapOpen || (pane != Pane.Edit && pane != Pane.Contest) || !f.isNew || !ru.r3xed.qsolog.data.OwnMarks.worth(f.call)) return false
+        if (!f.adif[ContestMode.RCVD].isNullOrBlank() || f.comment.isNotBlank() || f.audio.isNotBlank()) return false
+        if (!f.infoFromQrz && (f.name.isNotBlank() || f.qth.isNotBlank())) return false
+        if (f.rstRcvd.isNotBlank() && f.rstRcvd != defaultRst(f.mode)) return false
+        ownMarks = ru.r3xed.qsolog.data.OwnMarks.add(ownMarks, ru.r3xed.qsolog.data.OwnMark(f.call, hz, f.mode, System.currentTimeMillis()), ownMarkMinutes)
+        callHz = null
+        return true
+    }
+
+    /** The radio has left the frequency of an unlogged callsign: it stays on the bandmap, the field is free for the next one. */
+    private fun markWhenLeft(r: RigState) {
+        val at = callHz ?: return
+        val now = r.freqHz ?: return
+        if (System.currentTimeMillis() < rigHoldUntil || r.tx == true || !ru.r3xed.qsolog.data.OwnMarks.left(at, now, form.mode)) return
+        val call = form.call
+        if (!markCall()) return
+        setCall("")
+        say(tr("%s — отметка на бендмапе", call)) { if (form.isNew && form.call.isBlank() && (pane == Pane.Edit || pane == Pane.Contest)) setCall(call) }
+    }
 
     fun dxSpotKey(s: ru.r3xed.qsolog.data.DxSpot) = s.call + "|" + s.khz + "|" + s.timeUtc
 
@@ -3561,6 +3764,8 @@ class AppState {
     fun workSpot(s: DxSpot, tune: Boolean = true) {
         // From the cluster's pane closing the card goes back to it; from its own window or the bandmap — to the log.
         val fromList = pane == Pane.DxCluster && !dxWindowOpen
+        if (form.call != s.call) markCall()
+        ownMarks = ownMarks.filterNot { it.call == s.call && it.hz == s.hz }
         newQso()
         editReturn = if (fromList) Pane.DxCluster else Pane.Empty
         val mhz = String.format(java.util.Locale.ROOT, "%.4f", s.khz / 1000).trimEnd('0').trimEnd('.')
@@ -3569,6 +3774,7 @@ class AppState {
         setCall(s.call)
         if (tune && dxConfig.tune && rigControllable) {
             rigTune(s.hz)
+            callHz = s.hz
             CatModes.toRadio(s.mode, s.hz)?.let(::rigSend)
             say(tr("Трансивер: %s %s", String.format(java.util.Locale.ROOT, "%.1f", s.khz), s.mode))
         }
@@ -3962,6 +4168,16 @@ class AppState {
     var backupLast by mutableStateOf(prefs.text("backup_last", "0").toLongOrNull() ?: 0L); private set
     val backupDir: File get() = File(AppDirs.data, "backups").apply { mkdirs() }
 
+    /** A second folder for the copies, picked by the user (a flash drive, a cloud's folder); blank — only the program's own. */
+    var backupExtra by mutableStateOf(prefs.text("backup_folder")); private set
+    /** Why the last copy did not reach [backupExtra]; blank — it did. */
+    var backupProblem by mutableStateOf(prefs.text("backup_problem")); private set
+
+    private fun noteBackupProblem(text: String) {
+        backupProblem = text
+        prefs.putText("backup_problem", text)
+    }
+
     fun changeBackupPeriod(p: ru.r3xed.qsolog.data.BackupPeriod) {
         backupPeriod = p
         prefs.putText("backup_period", p.name)
@@ -3979,9 +4195,13 @@ class AppState {
                 } ?: return@launch
                 backupLast = System.currentTimeMillis()
                 prefs.putText("backup_last", backupLast.toString())
+                // The program's own folder has it by now; the picked one may be away (a flash drive taken out).
+                val extra = withContext(Dispatchers.IO) { copyToExtra(name) }
+                noteBackupProblem(extra.orEmpty())
+                if (extra != null) { say(extra); return@launch }
                 tr("Копия журнала сохранена: %s", name)
             } catch (e: Exception) {
-                tr("Не удалось сохранить копию журнала: %s", e.message ?: e.javaClass.simpleName)
+                tr("Не удалось сохранить копию журнала: %s", e.message ?: e.javaClass.simpleName).also { noteBackupProblem(it); if (auto) say(it) }
             }
             if (!auto) say(msg)
         }
@@ -3994,8 +4214,45 @@ class AppState {
         return n
     }
 
+    /** "Папка для копий": null — only the program's own folder. */
+    fun pickBackupFolder(dir: File?) {
+        backupExtra = dir?.absolutePath.orEmpty()
+        prefs.putText("backup_folder", backupExtra)
+        noteBackupProblem("")
+        if (dir != null) backupNow()
+    }
+    val backupExtraName: String get() = backupExtra
+
+    /** The copy [name] into the picked folder, the old ones there away; what went wrong, or null. A missing folder is not made anew: the drive is out. */
+    private fun copyToExtra(name: String): String? {
+        if (backupExtra.isBlank()) return null
+        return try {
+            val dir = File(backupExtra)
+            if (!dir.isDirectory) error(tr("папка недоступна"))
+            File(backupDir, name).copyTo(File(dir, name), overwrite = true)
+            ru.r3xed.qsolog.data.Backups.excess(dir.list()?.toList().orEmpty()).forEach { File(dir, it).delete() }
+            null
+        } catch (e: Exception) {
+            tr("Копия журнала не попала в выбранную папку: %s", e.message ?: e.javaClass.simpleName)
+        }
+    }
+
+    /** Copies in the folder, newest first. */
+    fun backupFiles(): List<File> = backupDir.listFiles()?.filter { ru.r3xed.qsolog.data.Backups.isBackup(it.name) }?.sortedByDescending { it.name }.orEmpty()
+
+    /** "Восстановить из копии": the contacts the log does not have are added, the ones it has stay as they are. */
+    fun restoreBackup(f: File) {
+        scope.launch {
+            val bytes = withContext(Dispatchers.IO) { runCatching { f.readBytes() } }
+            bytes.onSuccess { importAdif(it, Charsets.UTF_8) }.onFailure { say(tr("Не удалось прочитать файл: %s", it.message)) }
+        }
+    }
+
     fun checkBackup() {
+        if (ru.r3xed.qsolog.data.Backups.overdue(backupPeriod, backupLast) && allQsos.isNotEmpty()) say(tr("Копии журнала давно не было, делаю сейчас"))
         if (ru.r3xed.qsolog.data.Backups.due(backupPeriod, backupLast)) backupNow(auto = true)
+        // Nothing is due, yet the picked folder did not get the last copy: once more.
+        else if (backupProblem.isNotBlank() && backupExtra.isNotBlank()) backupNow(auto = true)
     }
 
     fun openBackupFolder() {
@@ -4112,6 +4369,23 @@ class AppState {
     var mapFilter by mutableStateOf(ru.r3xed.qsolog.data.MapFilter.decode(prefs.text("map_filter"))); private set
 
     fun changeMapFilter(f: ru.r3xed.qsolog.data.MapFilter) { mapFilter = f; prefs.putText("map_filter", f.encode()) }
+    /** The buttons over the QSO map, as the user arranged them. */
+    var mapChips by mutableStateOf(ru.r3xed.qsolog.menu.MapChips.decode(prefs.text("ui_map_chips"))); private set
+
+    /** A button taken away leaves its layer off, and the contacts without a filter: there is nothing left to change them with. */
+    fun changeMapChips(ids: List<String>) {
+        (mapChips - ids.toSet()).forEach { id ->
+            when (id) {
+                ru.r3xed.qsolog.menu.MapChips.CONTACTS -> changeMapFilter(ru.r3xed.qsolog.data.MapFilter())
+                ru.r3xed.qsolog.menu.MapChips.SPOTS -> changeMapSpots(false)
+                ru.r3xed.qsolog.menu.MapChips.GREY -> changeMapGreyLine(false)
+                else -> if (id in mapLayers) toggleMapLayer(id)
+            }
+        }
+        mapChips = ids
+        prefs.putText("ui_map_chips", ru.r3xed.qsolog.menu.MapChips.encode(ids))
+    }
+
     fun changeMapSpots(on: Boolean) { mapSpots = on; prefs.putText("map_spots", on.toString()) }
     fun changeMapGreyLine(on: Boolean) { mapGreyLine = on; prefs.putText("map_grey", on.toString()) }
 
@@ -4174,6 +4448,9 @@ class AppState {
 
     fun uploadCandidates(log: ru.r3xed.qsolog.data.OnlineLog, only: Set<Long>?, onlyNew: Boolean): List<Qso> =
         allQsos.filter { (only == null || it.id in only) && (!onlyNew || !log.isSent(it)) && !ru.r3xed.qsolog.data.Swl.isSwl(it) }
+
+    /** The logbooks this computer can send to now: the table's «Выгрузка» shows what has not gone to them. */
+    val connectedLogs: Set<ru.r3xed.qsolog.data.OnlineLog> by androidx.compose.runtime.derivedStateOf { ru.r3xed.qsolog.data.OnlineLog.entries.filter { uploadProblem(it) == null }.toSet() }
 
     fun uploadProblem(log: ru.r3xed.qsolog.data.OnlineLog): String? =
         if (log == ru.r3xed.qsolog.data.OnlineLog.LOTW) (if (lotwCert != null) null else lotwProblem) else online.problem(log, settings.myCall)
@@ -4854,14 +5131,19 @@ class AppState {
         scope.launch {
             val msg = try {
                 val (added, dup, bad) = withContext(Dispatchers.IO) {
-                    val r = Adif.import(bytes, charset)
-                    // A voice note name only means something if the file is on this computer.
-                    val rows = r.rows.map { q ->
+                    // One contact at a time, straight into the log: a large file does not fit a phone's memory as a list.
+                    var read = 0
+                    var bad = 0
+                    val rows = Adif.records(bytes, charset).mapNotNull { r ->
+                        val q = Adif.toQso(r)
+                        if (q == null) { bad++; return@mapNotNull null }
+                        read++
+                        // A voice note name only means something if the file is on this computer.
                         val withAudio = if (q.audio.isNotBlank() && !voice.file(q.audio).exists()) q.copy(audio = "") else q
                         withAudio.withDistance(settings.myPosition)
                     }
                     val added = db.insertAll(rows)
-                    Triple(added, rows.size - added, r.skipped)
+                    Triple(added, read - added, bad)
                 }
                 buildString {
                     append(tr("Импортировано из ADIF: %s", added))

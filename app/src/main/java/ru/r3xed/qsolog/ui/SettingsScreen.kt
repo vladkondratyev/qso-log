@@ -306,6 +306,7 @@ fun SettingsScreen(
                     ) {
                         SwitchLine(tr("Простой интерфейс"), vm.simpleUi) { vm.changeSimpleUi(it) }
                         Note(tr("Простой интерфейс: в меню ⋮ только частые пункты. CONTEST MODE возвращается, когда режим контеста включён. Вкладки внизу и клавиши внешней клавиатуры работают как раньше. Действует только на этом телефоне."))
+                        MenuSetupLines(vm.menuNow.missing(phone = true).size, onMenu = { vm.openMenuSetup() }, onMissing = { vm.openMenuSetup(ru.r3xed.qsolog.menu.MenuSetupAt.MISSING) }, onButtons = { vm.closeSettings(); vm.screen = ru.r3xed.qsolog.Screen.Log; vm.editButtons = true })
                         Text(tr("Язык / Language"), style = MaterialTheme.typography.titleSmall)
                         // Same row of options as the theme; the chosen one is filled.
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

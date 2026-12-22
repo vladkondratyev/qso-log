@@ -1,9 +1,9 @@
 // QSO-LOG Web: the app's files are kept for offline use; a new version is fetched in the background.
-const CACHE = 'qsolog-web-2.9.7';
-const FILES = ['./', 'index.html', 'app.js', 'style.css', 'cty.dat', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'qsolog-web-3.8';
+const FILES = ['./', 'index.html', 'app.js', 'callbooks.js', 'style.css', 'cty.dat', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))));
 });
 
 self.addEventListener('activate', e => {

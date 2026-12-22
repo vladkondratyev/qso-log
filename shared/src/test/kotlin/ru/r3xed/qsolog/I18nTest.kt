@@ -1,5 +1,6 @@
 package ru.r3xed.qsolog
 
+import ru.r3xed.qsolog.menu.MenuFn
 import java.io.File
 import ru.r3xed.qsolog.data.Reference
 import kotlin.test.AfterTest
@@ -23,6 +24,15 @@ class I18nTest {
         I18n.chosen = Lang.RU
         assertEquals("Сохранить", tr("Сохранить"))
         assertEquals("Связь с R0DEMO записана", tr("Связь с %s записана", "R0DEMO"))
+    }
+
+    /** The menu's catalogue is not written as tr("…"): its names and descriptions are checked here. */
+    @Test
+    fun menuFunctionsAreTranslated() {
+        I18n.chosen = Lang.EN
+        val ru = { s: String -> s.any { it in 'А'..'я' } }
+        val missing = (MenuFn.ALL + MenuFn.REFERENCE).flatMap { listOf(it.title, it.short, it.about) }.filter(ru).distinct()
+        assertTrue(missing.isEmpty(), "no English text:\n" + missing.joinToString("\n"))
     }
 
     /** Every tr("…") in the Android and desktop code has an English text with the same placeholders. */

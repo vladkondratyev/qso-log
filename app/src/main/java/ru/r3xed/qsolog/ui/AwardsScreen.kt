@@ -56,10 +56,10 @@ import ru.r3xed.qsolog.tr
 /** "Дипломы": DXCC, WAZ, WAS, regions of Russia and RDA counted from the log, worked and confirmed, by band. */
 @Composable
 fun AwardsScreen(vm: AppViewModel) {
-    BackHandler { vm.screen = Screen.Dashboard }
+    BackHandler { vm.backTo(Screen.Dashboard) }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { vm.screen = Screen.Dashboard }, modifier = Modifier.size(56.dp)) {
+            IconButton(onClick = { vm.backTo(Screen.Dashboard) }, modifier = Modifier.size(56.dp)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Назад"), Modifier.size(30.dp))
             }
             Text(tr("Дипломы"), style = MaterialTheme.typography.headlineSmall)

@@ -288,6 +288,8 @@ class MainActivity : ComponentActivity() {
         when (what) {
             "remote" -> vm.screen = Screen.Remote
             "new" -> { vm.screen = Screen.Log; vm.addQso() }
+            "qso" -> vm.openFromWidget(intent.getLongExtra("qso", 0))
+            "note" -> { vm.screen = Screen.Log; vm.newQsoFromWatch(intent.getStringExtra("heard").orEmpty(), intent.getLongExtra("at", 0)) }
             "search" -> { vm.screen = Screen.Log; vm.requestSearchFocus() }
         }
     }
@@ -295,10 +297,13 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         vm.wifiStart()
+        ru.r3xed.qsolog.data.CatKeepService.stop(this)
     }
 
     override fun onStop() {
         vm.wifiStop()
+        // Out of sight with CAT on (not just turning the screen): the transceiver stays connected.
+        if (!isChangingConfigurations && vm.catConfig.enabled && !ru.r3xed.qsolog.data.RemotePhone.active) ru.r3xed.qsolog.data.CatKeepService.start(this, vm.catConfig.rig)
         super.onStop()
     }
 
@@ -410,7 +415,7 @@ class MainActivity : ComponentActivity() {
                 Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
                     Box(Modifier.fillMaxSize()) {
                         // Журнал · Кластер · Карта · Статистика: the bottom bar on these four screens (hidden with the keyboard).
-                        val tabs = vm.screen in ru.r3xed.qsolog.ui.BOTTOM_TABS && !androidx.compose.foundation.layout.WindowInsets.isImeVisible
+                        val tabs = (vm.screen in ru.r3xed.qsolog.ui.BOTTOM_TABS || vm.openedByButton) && !androidx.compose.foundation.layout.WindowInsets.isImeVisible
                         Column(Modifier.fillMaxSize()) {
                             Box(Modifier.weight(1f).fillMaxWidth().then(if (tabs) Modifier.consumeWindowInsets(androidx.compose.foundation.layout.WindowInsets.Companion.navigationBars) else Modifier)) {
                                     val logScreen: @Composable () -> Unit = {
@@ -447,7 +452,7 @@ class MainActivity : ComponentActivity() {
                                         Screen.Log -> logScreen()
                                         Screen.Map -> MapScreen(vm)
                                         Screen.Welcome -> WelcomeScreen(vm)
-                                        Screen.Reference -> ReferenceScreen(onClose = vm::closeReference, myPosition = vm.settings.myPosition)
+                                        Screen.Reference -> ReferenceScreen(onClose = vm::closeReference, myPosition = vm.settings.myPosition, start = vm.referenceTab)
                                         // A fresh card (also "＋ Следующая") starts with fresh fields, focus and scroll.
                                         Screen.Edit -> key(vm.editSession) { EditScreen(
                                             vm,
@@ -499,6 +504,26 @@ class MainActivity : ComponentActivity() {
                         // Not over the first-start setup: it waits until the log.
                         if (vm.showDonate) ru.r3xed.qsolog.ui.DonateDialog { vm.showDonate = false }
                         if (vm.showWhatsNew && vm.screen != Screen.Welcome) ru.r3xed.qsolog.ui.WhatsNewDialog(BuildConfig.VERSION_NAME, desktop = false, onClose = vm::closeWhatsNew)
+                        if (vm.menuOffer.isNotEmpty() && !vm.showWhatsNew && vm.screen == Screen.Log) ru.r3xed.qsolog.ui.NewFunctionsDialog(
+                            vm.menuOffer, emptyList(), buttonsFull = vm.buttons.size >= ru.r3xed.qsolog.menu.MenuButtons.max(phone = true),
+                            onMenu = { vm.changeMenu(vm.menuNow.add(it)) }, onButton = { vm.changeButtons(vm.buttons + it) },
+                            onAnswered = vm::offerAnswered, onClose = vm::offerClosed,
+                        )
+                        if (vm.showFeatures) androidx.compose.ui.window.Dialog({ vm.showFeatures = false }, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+                            Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                                ru.r3xed.qsolog.ui.FeaturesView(true, vm::lackOf, onOpen = { vm.showFeatures = false; vm.runButton(it) }, onClose = { vm.showFeatures = false })
+                            }
+                        }
+                        vm.menuSetup?.let { at ->
+                            androidx.compose.ui.window.Dialog(vm::closeMenuSetup, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+                                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                                    ru.r3xed.qsolog.ui.MenuSetup(
+                                        ru.r3xed.qsolog.ui.MenuHost(true, vm.menuNow, vm.menuLayout != null, vm.buttons, vm::lackOf, vm::configureFn, vm.menuFresh, vm::changeMenu),
+                                        atMissing = at == ru.r3xed.qsolog.menu.MenuSetupAt.MISSING, onClose = vm::closeMenuSetup,
+                                    )
+                                }
+                            }
+                        }
                         if (vm.historyAsk) HistoryOnDialog(onConfirm = { vm.changeHistoryOn(true) }, onDismiss = { vm.historyAsk = false })
                         vm.contestTarget?.let { target ->
                             ContestExportDialog(

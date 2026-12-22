@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>QSO-LOG Web</title>
 <meta name="description" content="Аппаратный журнал радиолюбителя в браузере: работает без интернета, устанавливается на телефон и компьютер.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: blob: data:; connect-src 'self' https:; object-src 'none'; base-uri 'none'">
 <meta name="theme-color" content="#0A5C8A">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -33,6 +34,10 @@
       <select id="fband" aria-label="Диапазон"></select>
       <select id="fmode" aria-label="Вид"></select>
     </div>
+    <div id="backup" class="backup" hidden>
+      <span id="backup-text"></span>
+      <span class="row"><button id="backup-do" class="small" data-i18n="Экспорт ADIF">Экспорт ADIF</button><button id="backup-later" class="ghost small" data-i18n="Позже">Позже</button></span>
+    </div>
     <div id="count" class="muted"></div>
     <ul id="list" class="list"></ul>
     <div id="empty" class="empty" hidden>
@@ -54,6 +59,11 @@
       <label><span data-i18n="Тема">Тема</span>
         <select id="s-theme"><option value="" data-i18n="Как в системе">Как в системе</option><option value="light" data-i18n="Светлая">Светлая</option><option value="dark" data-i18n="Тёмная">Тёмная</option></select></label>
     </div>
+
+    <h2 data-i18n="Справочники">Справочники</h2>
+    <p class="muted" data-i18n="Имя, QTH, локатор и фото появятся в новой карточке сами. Нужен ваш аккаунт: на HamQTH он бесплатный, QRZ.com без подписки XML даёт только имя и страну.">Имя, QTH, локатор и фото появятся в новой карточке сами. Нужен ваш аккаунт: на HamQTH он бесплатный, QRZ.com без подписки XML даёт только имя и страну.</p>
+    <div id="books"></div>
+    <p class="muted small" data-i18n="Логин и пароль хранятся в этом браузере без шифрования и отправляются только самому справочнику. Не вводите их на чужом компьютере.">Логин и пароль хранятся в этом браузере без шифрования и отправляются только самому справочнику. Не вводите их на чужом компьютере.</p>
 
     <h2 data-i18n="Обмен данными">Обмен данными</h2>
     <div class="row wrap">
@@ -86,7 +96,7 @@
     <div class="row wrap"><button id="wipe" class="danger ghost" data-i18n="Удалить весь журнал">Удалить весь журнал</button></div>
 
     <h2 data-i18n="О программе">О программе</h2>
-    <p class="muted"><span data-i18n="QSO-LOG Web — облегчённая версия для браузера. Всё хранится только в этом браузере, на сервер ничего не уходит. Полная версия с поиском по QRZ.ru, онлайн-журналами, WSJT-X, DX-кластером и голосовыми заметками — для Android, Windows, macOS и Linux:">QSO-LOG Web — облегчённая версия для браузера. Всё хранится только в этом браузере, на сервер ничего не уходит. Полная версия с поиском по QRZ.ru, онлайн-журналами, WSJT-X, DX-кластером и голосовыми заметками — для Android, Windows, macOS и Linux:</span>
+    <p class="muted"><span data-i18n="QSO-LOG Web — облегчённая версия для браузера. Журнал хранится только в этом браузере; наружу уходит лишь позывной — в справочники, которые вы сами включили. Полная версия с поиском по QRZ.ru, онлайн-журналами, WSJT-X, DX-кластером и голосовыми заметками — для Android, Windows, macOS и Linux:">QSO-LOG Web — облегчённая версия для браузера. Журнал хранится только в этом браузере; наружу уходит лишь позывной — в справочники, которые вы сами включили. Полная версия с поиском по QRZ.ru, онлайн-журналами, WSJT-X, DX-кластером и голосовыми заметками — для Android, Windows, macOS и Linux:</span>
       <a href="https://qso-log.ru/" target="_blank" rel="noopener">qso-log.ru</a> · <a href="https://github.com/vladkondratyev/qso-log" target="_blank" rel="noopener">GitHub</a></p>
     <p class="muted" id="version"></p>
   </section>
@@ -100,8 +110,11 @@
       <input id="f-call" class="call" placeholder="ПОЗЫВНОЙ" data-i18n-ph="ПОЗЫВНОЙ" autocapitalize="characters" spellcheck="false" required>
       <button type="button" id="f-close" class="ghost icon" title="Закрыть (Esc)" data-i18n-title="Закрыть (Esc)">✕</button>
     </div>
-    <div id="f-info" class="info"></div>
-    <div id="f-dupe" class="dupe" hidden></div>
+    <div class="info-row">
+      <div class="grow"><div id="f-info" class="info"></div><div id="f-book" class="info" role="status" hidden></div></div>
+      <button type="button" id="f-photo" class="thumb" title="Фото" data-i18n-title="Фото" hidden><img alt=""></button>
+    </div>
+    <button type="button" id="f-dupe" class="dupe" hidden></button>
     <div class="grid3">
       <label><span data-i18n="Дата UTC">Дата UTC</span><input id="f-date" type="date" required></label>
       <label><span data-i18n="Время UTC">Время UTC</span><input id="f-time" type="time" step="60" required></label>
@@ -133,7 +146,11 @@
   </form>
 </dialog>
 
+<dialog id="past" class="card past"><h2 id="past-title"></h2><div id="past-list"></div><button type="button" id="past-close" data-i18n>Закрыть</button></dialog>
+<dialog id="photo" class="photo"><img alt=""></dialog>
+
 <div id="toast" class="toast" role="status" hidden></div>
+<script src="callbooks.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
