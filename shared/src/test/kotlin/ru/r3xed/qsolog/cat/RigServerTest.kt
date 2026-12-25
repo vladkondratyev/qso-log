@@ -32,6 +32,18 @@ class RigServerTest {
         assertEquals("RPRT -5\n", server(null, sent).answer("f"))
     }
 
+    @Test
+    fun volume() {
+        val sent = CopyOnWriteArrayList<CatCommand>()
+        val s = server(RigState(freqHz = 14_074_000, afPct = 40), sent)
+        assertEquals("0.40\n", s.answer("l AF"))
+        assertEquals("RPRT 0\n", s.answer("L AF 0.55"))
+        assertEquals("RPRT -1\n", s.answer("L AF 7"))
+        assertEquals(listOf<CatCommand>(CatCommand.Af(55)), sent.toList())
+        // A radio that does not tell its volume.
+        assertEquals("RPRT -11\n", server(RigState(freqHz = 14_074_000), sent).answer("l AF"))
+    }
+
     /** A radio without a transmit state: the program sees its own order, also after the hold time. */
     @Test
     fun pttOfARadioThatDoesNotTell() {

@@ -5,7 +5,7 @@
  * What a browser allows of the full app: the log and the card, the country by prefix (cty.dat by AD1C), distance and
  * bearing by locator, repeat contacts, ADIF import and export, CSV, statistics, CAT over Web Serial, offline work.
  */
-const VERSION = '3.8.1';
+const VERSION = '3.8.3';
 
 // ---------- texts ----------
 
@@ -113,7 +113,7 @@ const BANDS = [
   ['12m', 24.89, 24.99], ['10m', 28.0, 29.7], ['6m', 50, 54], ['4m', 70, 70.5], ['2m', 144, 148], ['70cm', 430, 440], ['23cm', 1240, 1300],
 ];
 const SHOWN_BANDS = ['160m', '80m', '40m', '30m', '20m', '17m', '15m', '12m', '10m', '6m', '2m', '70cm'];
-const MODES = ['SSB', 'CW', 'FT8', 'FT4', 'RTTY', 'PSK31', 'AM', 'FM', 'DIGI', 'JT65', 'JS8', 'Q65', 'OLIVIA', 'SSTV', 'C4FM', 'DMR', 'DSTAR'];
+const MODES = ['SSB', 'CW', 'FT8', 'FT4', 'RTTY', 'PSK31', 'AM', 'FM', 'DIGI', 'JT65', 'JS8', 'Q65', 'OLIVIA', 'SSTV', 'C4FM', 'DMR', 'DSTAR', 'DIGITALVOICE'];
 const SHOWN_MODES = ['SSB', 'CW', 'FT8', 'FT4', 'RTTY', 'PSK31', 'AM', 'FM'];
 // Modes written to ADIF as MODE + SUBMODE.
 const SUBMODES = { FT4: 'MFSK', JS8: 'MFSK', Q65: 'MFSK', PSK31: 'PSK', C4FM: 'DIGITALVOICE', DMR: 'DIGITALVOICE', DSTAR: 'DIGITALVOICE' };

@@ -45,6 +45,22 @@ class LotwTest {
     }
 
     @Test
+    fun readsFilesSavedWithoutAPassword() {
+        // Made-up UA3DEMO, OpenSSL: the newer format (Android's keystore: "password empty") and the older one.
+        for (name in listOf("/p12-empty-pbes2.p12", "/p12-empty-3des.p12")) {
+            val bytes = javaClass.getResourceAsStream(name)!!.readBytes()
+            for (typed in listOf("", "typed by mistake")) {
+                val c = Pkcs12.readAny(bytes, typed)
+                assertEquals(1, c.keys.size, name)
+                assertEquals(1, c.certs.size, name)
+            }
+        }
+        val closed = javaClass.getResourceAsStream("/lotw-test-pbes2.p12")!!.readBytes()
+        assertFailsWith<Pkcs12.WrongPassword> { Pkcs12.readAny(closed, "") }
+        assertFailsWith<Pkcs12.WrongPassword> { Pkcs12.readAny(closed, "wrong") }
+    }
+
+    @Test
     fun pbkdf2MatchesRfc6070() {
         val k = Pkcs12.pbkdf2("HmacSHA1", "password".toByteArray(), "salt".toByteArray(), 2, 20)
         assertEquals("ea6c014dc72d6f8ccd1ed92ace1d41f0d8de8957", k.joinToString("") { "%02x".format(it) })

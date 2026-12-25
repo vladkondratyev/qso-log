@@ -28,6 +28,14 @@ object Pkcs12 {
 
     data class Content(val keys: List<Pair<PrivateKey, ByteArray?>>, val certs: List<Pair<X509Certificate, ByteArray?>>)
 
+    /** [read] with [password]; a file saved without a password opens too, whatever was typed. */
+    fun readAny(bytes: ByteArray, password: String): Content = try {
+        read(bytes, password)
+    } catch (e: WrongPassword) {
+        if (password.isEmpty()) throw e
+        read(bytes, "")
+    }
+
     /** The keys and certificates of [bytes]; each with its localKeyId, which pairs a key with its certificate. */
     fun read(bytes: ByteArray, password: String): Content {
         val keys = ArrayList<Pair<PrivateKey, ByteArray?>>()
@@ -168,8 +176,9 @@ object Pkcs12 {
     /** PBKDF2 (RFC 8018, 5.2) over the HMAC [macName]. */
     fun pbkdf2(macName: String, password: ByteArray, salt: ByteArray, iterations: Int, length: Int): ByteArray {
         val mac = Mac.getInstance(macName)
-        // An empty password is a valid one, but SecretKeySpec does not take empty bytes.
-        mac.init(if (password.isEmpty()) EmptyKey(macName) else SecretKeySpec(password, macName))
+        // An empty password is a valid one, but SecretKeySpec does not take empty bytes; HMAC pads the key with zeros,
+        // so one zero byte is the same key.
+        mac.init(SecretKeySpec(if (password.isEmpty()) ByteArray(1) else password, macName))
         val hLen = mac.macLength
         val out = ByteArray(length)
         var block = 1
@@ -188,12 +197,6 @@ object Pkcs12 {
             block++
         }
         return out
-    }
-
-    private class EmptyKey(private val alg: String) : javax.crypto.SecretKey {
-        override fun getAlgorithm() = alg
-        override fun getFormat() = "RAW"
-        override fun getEncoded() = ByteArray(0)
     }
 
     /** The PKCS#12 PBE of the older files: SHA-1 key derivation (RFC 7292, appendix B) and 3DES or RC2 in CBC. */

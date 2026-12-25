@@ -266,6 +266,26 @@ class AppState {
         }
     }
 
+    /**
+     * One's own picture as the station's photo ([read] gives it, made smaller): kept like a found one, on this device
+     * only — with the saved contact [id], or by the callsign for a new one.
+     */
+    fun ownPhoto(id: Long, call: String, read: () -> ByteArray?) {
+        if (call.isBlank()) return
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val bytes = read() ?: return@runCatching false
+                    val uid = if (id == 0L) "" else db.get(id)?.uid.orEmpty()
+                    if (uid.isNotBlank()) photos.save(uid, bytes) else historyPhotos.save(call.uppercase(), bytes)
+                    true
+                }.getOrDefault(false)
+            }
+            savedPhotoTick++
+            say(if (ok) tr("Фото добавлено") else tr("Не удалось открыть этот файл как фото"))
+        }
+    }
+
     /** The callsign whose photo was looked for last without success, and what to write in the photo's place. */
     var photoNote by mutableStateOf<Pair<String, String>?>(null); private set
 
@@ -3826,6 +3846,8 @@ class AppState {
         rigHoldUntil = System.currentTimeMillis() + RIG_HOLD_MS
     }
 
+    fun rigVolume(pct: Int) { catSession?.send(CatCommand.Af(pct)) }
+
     private fun rigSend(m: RadioMode) {
         catSession?.send(CatCommand.Mode(m))
         rigHoldUntil = System.currentTimeMillis() + RIG_HOLD_MS
@@ -4402,7 +4424,7 @@ class AppState {
 
     private fun alertSpot(s: ru.r3xed.qsolog.data.DxSpot) {
         val c = dxAlerts
-        if (!c.enabled) return
+        if (!c.enabled || ru.r3xed.qsolog.data.DxAlerts.isNight(c, java.time.LocalTime.now())) return
         val idx = dxAlertIndex?.takeIf { it.first === allQsos }?.second ?: ru.r3xed.qsolog.data.DxLogIndex(allQsos).also { dxAlertIndex = allQsos to it }
         val why = ru.r3xed.qsolog.data.DxAlerts.reason(s, idx.mark(s), c) ?: return
         val key = s.call.uppercase() + "|" + s.band

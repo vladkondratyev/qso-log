@@ -65,8 +65,52 @@ object DateTimeInput {
         return shown.length
     }
 
+    /**
+     * One edit of the field: [old] is what it showed, [raw] what the keyboard made of it, [cursor] the cursor in [raw].
+     * Returns the new text and cursor. Typing at the end runs on as bare digits; an edit in the middle stays inside its
+     * own part: a digit rubbed out of the month leaves the year alone, a digit typed over a full part replaces the next one.
+     */
+    fun edit(old: String, raw: String, cursor: Int, date: Boolean): Pair<String, Int> {
+        val at = cursor.coerceIn(0, raw.length)
+        val live: (String) -> String = if (date) ::liveDate else ::liveTime
+        val sep = if (date) '.' else ':'
+        val tail = raw.substring(at)
+        val headFull = raw.split(sep).dropLast(1).all { it.length >= 2 }
+        if (!old.endsWith(tail) || (tail.none { it in '0'..'9' } && headFull)) {
+            val text = live(raw)
+            return text to cursor(raw, at, text, live)
+        }
+        val before = old.dropLast(tail.length)
+        val from = before.commonPrefixWith(raw.take(at)).length
+        // What was rubbed out goes, the separators stay.
+        val parts = (old.take(from) + before.drop(from).filter { it == sep } + tail).split(sep).toMutableList()
+        var part = old.take(from).count { it == sep }
+        var pos = from - (old.take(from).lastIndexOf(sep) + 1)
+        for (c in digits(raw.substring(from, at))) {
+            val full = if (part == 2) 4 else 2
+            if (pos >= full) {
+                if (part == parts.lastIndex) break
+                part++
+                pos = 0
+            }
+            val p = parts[part]
+            val size = if (part == 2) 4 else 2
+            var next = p.take(pos) + c + p.drop(if (p.length >= size) pos + 1 else pos)
+            pos++
+            if (part < 2 && pos == 1) {
+                val range = if (date) (if (part == 0) 1..31 else 1..12) else (if (part == 0) 0..23 else 0..59)
+                if (c.digitToInt() * 10 > range.last) { next = "0$c"; pos = 2 }
+                else if (next.length == 2 && next.toInt() !in range) next = c.toString()
+            }
+            parts[part] = next
+        }
+        return parts.joinToString(sep.toString()) to parts.take(part).sumOf { it.length + 1 } + pos
+    }
+
     /** The time completed: 1234 → 12:34, 123 → 01:23, 093 → 09:30, 9 → 09:00; null when it is no time. */
     fun parseTime(text: String): LocalTime? {
+        // The hour rubbed out: the minutes must not become the hour.
+        if (text.trim().startsWith(":")) return null
         val d = timeDigits(text)
         val full = when (d.length) {
             0 -> return null
@@ -81,6 +125,13 @@ object DateTimeInput {
 
     /** The date completed: the month and the year of [today] when left out, 26 → 2026; null when it is no date. */
     fun parseDate(text: String, today: LocalDate): LocalDate? {
+        // All three parts are there: each is read on its own, 14.1.2026 → 14.01.2026.
+        val parts = text.trim().split('.')
+        if (parts.size == 3) {
+            val y = parts[2]
+            val year = when (y.length) { 0 -> today.year; 2 -> y.toIntOrNull()?.plus(2000); 4 -> y.toIntOrNull(); else -> null }
+            return runCatching { LocalDate.of(year!!, parts[1].toInt(), parts[0].toInt()) }.getOrNull()
+        }
         val d = dateDigits(text)
         val day = d.take(2).toIntOrNull() ?: return null
         val month = if (d.length > 2) d.substring(2, minOf(4, d.length)).toInt() else today.monthValue

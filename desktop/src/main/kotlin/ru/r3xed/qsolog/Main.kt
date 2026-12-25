@@ -571,6 +571,9 @@ fun androidx.compose.ui.window.FrameWindowScope.AppMenuBar(state: AppState, m: M
             Item(tr("DX-кластер"), shortcut = menuShortcut(KeyAction.DX_CLUSTER), onClick = { state.openDxClusterAnywhere() })
             if (full || state.bandmapOpen) CheckboxItem(tr("Бендмап"), checked = state.bandmapOpen, onCheckedChange = { if (it) state.openBandmap() else state.closeBandmap() })
             Separator()
+            CheckboxItem("CONTEST MODE", checked = state.contestMode, onCheckedChange = state::changeContestMode)
+            Item(tr("Справочник контестов"), onClick = { state.outsideCard(state::openContests) })
+            Separator()
             Item(tr("Онлайн-журналы: LoTW, eQSL, Club Log, QRZ.com, HAMLOG…"), shortcut = menuShortcut(KeyAction.ONLINE_LOGS), onClick = { state.openUpload(selectedOnly = false) })
             if (menuShows(state, KeyAction.LOTW_SYNC)) Item(tr("Подтверждения LoTW"), shortcut = menuShortcut(KeyAction.LOTW_SYNC), onClick = state::syncLotw)
             val sheet = ru.r3xed.qsolog.data.SheetSync.isScriptUrl(state.sheetUrl)
@@ -734,13 +737,18 @@ fun App(state: AppState, files: Exports) {
                     Pane.Contest -> ru.r3xed.qsolog.ui.TableCardOverlay { key(state.editSession) { ContestPane(state) } }
                     else -> {}
                 }
-            } else Row(Modifier.weight(1f).fillMaxWidth()) {
+            } else androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) { val room = maxWidth; Row(Modifier.fillMaxSize()) {
                 if (!state.tableMode) {
                     val boost = ru.r3xed.qsolog.ui.LocalTextBoost.current
-                    LogPane(state, NEW_SHORTCUT, files.exportSelected, Modifier.width(state.logPaneWidth.dp * boost).fillMaxHeight())
+                    // In a small window the log gives way to the card (it had a few dp left, and its field crashed the
+                    // window: "maxWidth(-44)"); the kept width comes back with the room.
+                    val logWidth = minOf(state.logPaneWidth.dp * boost, maxOf(room * 0.45f, room - 420.dp * boost))
+                    LogPane(state, NEW_SHORTCUT, files.exportSelected, Modifier.width(logWidth).fillMaxHeight())
+                    // PaneDivider keeps its first callback: the width as shown now is read through a state.
+                    val currentLogWidth by androidx.compose.runtime.rememberUpdatedState(logWidth)
                     // The divider is dragged to give the log or the card more room; a double click brings back 460.
                     ru.r3xed.qsolog.ui.PaneDivider(
-                        onDrag = { dx -> state.changeLogPaneWidth(state.logPaneWidth + Math.round(dx / boost), keep = false) },
+                        onDrag = { dx -> state.changeLogPaneWidth(minOf(state.logPaneWidth, Math.round(currentLogWidth.value / boost)) + Math.round(dx / boost), keep = false) },
                         onDragEnd = { state.changeLogPaneWidth(state.logPaneWidth, keep = true) },
                         onReset = { state.changeLogPaneWidth(460, keep = true) },
                     )
@@ -764,7 +772,7 @@ fun App(state: AppState, files: Exports) {
                         Pane.Ft8 -> ru.r3xed.qsolog.ui.Ft8Pane(state)
                     }
                 }
-            }
+            } }
             // The status bar: the radio, the cluster, the station in work, today's contacts, the band conditions.
             ru.r3xed.qsolog.ui.StatusBar(state) { paletteCommands(state, files) }
             }

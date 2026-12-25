@@ -40,6 +40,7 @@ import ru.r3xed.qsolog.data.defaultRst
 import kotlinx.coroutines.launch
 import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -56,6 +57,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -77,6 +79,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Map
@@ -396,11 +399,20 @@ fun EditScreen(vm: AppViewModel, hasMicPermission: () -> Boolean, requestMicPerm
             }
             val body: @Composable ColumnScope.() -> Unit = {
                 // --- date/time ---
+                var pickDate by remember { mutableStateOf(false) }
+                var pickTime by remember { mutableStateOf(false) }
+                if (pickDate) DateTimePick(f.date, true, { vm.update(vm.form.copy(date = it)) }) { pickDate = false }
+                if (pickTime) DateTimePick(f.time, false, { vm.update(vm.form.copy(time = it)) }) { pickTime = false }
                 if (editTime) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         DateTimeField(tr("Дата UTC"), f.date, { vm.update(f.copy(date = it)) }, Modifier.weight(1.3f), date = true)
                         DateTimeField(tr("Время UTC"), f.time, { vm.update(f.copy(time = it)) }, Modifier.weight(1f), date = false)
                         IconButton(onClick = vm::setNow, modifier = Modifier.size(52.dp)) { Icon(Icons.Filled.Refresh, tr("Текущее время")) }
+                    }
+                    // Chosen instead of typed: the same as a long press on the field.
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { pickDate = true }) { Icon(Icons.Filled.DateRange, null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Календарь")) }
+                        TextButton(onClick = { pickTime = true }) { Icon(Icons.Filled.Schedule, null, Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Часы")) }
                     }
                 } else {
                     Row(
@@ -443,9 +455,10 @@ fun EditScreen(vm: AppViewModel, hasMicPermission: () -> Boolean, requestMicPerm
                 val modes = MODES.filter { it in vm.enabledModes || it == f.mode } + listOfNotNull(f.mode.takeIf { it.isNotBlank() && it !in MODES })
                 val bands = BANDS.filter { it in vm.enabledBands || it == f.band } + listOfNotNull(f.band.takeIf { it.isNotBlank() && it !in BANDS })
                 Label(tr("Вид связи"), f.mode)
-                if (modes != listOf(f.mode)) ChipRow(modes, f.mode, vm::setMode)
+                val moreModes = ru.r3xed.qsolog.data.moreModes(vm.enabledModes, f.mode)
+                if (modes != listOf(f.mode) || moreModes.isNotEmpty()) ChipRow(modes, f.mode, moreModes, vm::setMode)
                 Label(tr("Диапазон"), f.band)
-                if (bands != listOf(f.band)) ChipRow(bands, f.band, vm::setBand)
+                if (bands != listOf(f.band)) ChipRow(bands, f.band, onPick = vm::setBand)
 
                 // Reports: the usual values one tap away, digits keyboard unless the mode reports in dB.
                 val quick = quickReports(f.mode)
@@ -675,6 +688,7 @@ fun EditScreen(vm: AppViewModel, hasMicPermission: () -> Boolean, requestMicPerm
 }
 
 /** Name, city and locator of the other station, in large type. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun StationCard(vm: AppViewModel) {
     val f = vm.form
@@ -751,10 +765,24 @@ private fun StationCard(vm: AppViewModel) {
         } else if (photo.isNotBlank()) CallPhoto(photo, Modifier.size(width = 96.dp, height = 120.dp), name = f.call, onSave = vm::savePhotoTo)
         // A saved contact without a photo (logged before 2.9.6, or the callbook had none then): fetched on request.
         if (!editing && !f.isNew && photo.isBlank() && f.call.length >= 3) {
-            TextButton(onClick = { vm.fetchSavedPhoto(f.id, f.call) }, enabled = !vm.photoLoading, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
-                if (vm.photoLoading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = ink)
-                else Icon(Icons.Filled.Refresh, null, tint = ink)
-                Text(if (vm.photoLoading) tr("Ищу фото…") else tr("Найти фото"), fontSize = 18.sp, color = ink, modifier = Modifier.padding(start = 8.dp))
+            val context = LocalContext.current
+            // The system's photo picker: no permission is needed, the app sees only the picture chosen.
+            val gallery = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+                if (uri != null) vm.ownPhoto(f.id, f.call) { ownPhotoBytes(context.contentResolver, uri) }
+            }
+            FlowRow {
+                TextButton(onClick = { vm.fetchSavedPhoto(f.id, f.call) }, enabled = !vm.photoLoading, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
+                    if (vm.photoLoading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = ink)
+                    else Icon(Icons.Filled.Refresh, null, tint = ink)
+                    Text(if (vm.photoLoading) tr("Ищу фото…") else tr("Найти фото"), fontSize = 18.sp, color = ink, modifier = Modifier.padding(start = 8.dp))
+                }
+                TextButton(
+                    onClick = { runCatching { gallery.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) } },
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp),
+                ) {
+                    Icon(Icons.Filled.Image, null, tint = ink)
+                    Text(tr("Из галереи"), fontSize = 18.sp, color = ink, modifier = Modifier.padding(start = 8.dp))
+                }
             }
         }
         // No QTH from the callbooks: the town can be found on the map, its square goes into the locator.
@@ -1040,7 +1068,7 @@ private fun RstField(label: String, value: String, onChange: (String) -> Unit, m
 
 /** Chips in one horizontally scrolling row; the selected one is scrolled into view. */
 @Composable
-private fun ChipRow(items: List<String>, selected: String, onPick: (String) -> Unit) {
+private fun ChipRow(items: List<String>, selected: String, more: List<String> = emptyList(), onPick: (String) -> Unit) {
     val state = rememberLazyListState()
     LaunchedEffect(selected, items) {
         val i = items.indexOf(selected)
@@ -1048,6 +1076,7 @@ private fun ChipRow(items: List<String>, selected: String, onPick: (String) -> U
     }
     LazyRow(state = state, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         items(items) { item -> Chip(item, item == selected) { onPick(item) } }
+        if (more.isNotEmpty()) item { MoreModes(more, onPick) { open -> Chip("+", false, open) } }
     }
 }
 
@@ -1136,21 +1165,23 @@ private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
  */
 @Composable
 fun DateTimeField(label: String, value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, date: Boolean) {
-    val live: (String) -> String = if (date) ru.r3xed.qsolog.data.DateTimeInput::liveDate else ru.r3xed.qsolog.data.DateTimeInput::liveTime
     fun today() = java.time.LocalDate.now(java.time.ZoneOffset.UTC)
     fun finish(v: String) = if (date) ru.r3xed.qsolog.data.DateTimeInput.finishDate(v, today()) else ru.r3xed.qsolog.data.DateTimeInput.finishTime(v)
     var tf by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
+    var pick by remember { mutableStateOf(false) }
+    if (pick) DateTimePick(value, date, onChange) { pick = false }
     // Changed from outside (F6, the clock of a new card): the cursor to the end.
     val shown = if (tf.text == value) tf else TextFieldValue(value, TextRange(value.length))
     OutlinedTextField(
         value = shown,
         onValueChange = { v ->
-            val text = live(v.text)
-            val at = ru.r3xed.qsolog.data.DateTimeInput.cursor(v.text, v.selection.end, text, live)
-            tf = TextFieldValue(text, TextRange(at))
+            // Only the cursor or the selection moved.
+            val (text, at) = if (v.text == value) value to -1 else ru.r3xed.qsolog.data.DateTimeInput.edit(value, v.text, v.selection.end, date)
+            tf = if (at < 0) v else TextFieldValue(text, TextRange(at))
             if (text != value) onChange(text)
         },
         modifier = modifier
+            .onFieldLongPress { pick = true }
             .onFocusChanged { if (!it.isFocused) finish(value).let { v -> if (v != value) onChange(v) } }
             .onPreviewKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown || e.isCtrlPressed || e.isMetaPressed || e.isAltPressed) return@onPreviewKeyEvent false
@@ -1274,4 +1305,27 @@ internal fun RdaNote(vm: AppViewModel) {
     val f = vm.form
     val (text, bad) = ru.r3xed.qsolog.data.Rda.note(f.adif["CNTY"], f.band, vm.rdaWorked)?.takeIf { f.isNew || it.second } ?: return
     Text(text, color = if (bad) MaterialTheme.colorScheme.error else LocalExtra.current.ok, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+}
+
+/** The picture at [uri], turned as the camera held it and no larger than 1600 px a side, as JPEG; null when it is not a picture. */
+internal fun ownPhotoBytes(resolver: android.content.ContentResolver, uri: android.net.Uri): ByteArray? {
+    val max = 1600
+    val bitmap = if (android.os.Build.VERSION.SDK_INT >= 28) {
+        android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(resolver, uri)) { d, info, _ ->
+            d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+            val k = max.toFloat() / maxOf(info.size.width, info.size.height)
+            if (k < 1f) d.setTargetSize((info.size.width * k).toInt().coerceAtLeast(1), (info.size.height * k).toInt().coerceAtLeast(1))
+        }
+    } else {
+        val size = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        resolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, size) }
+        val o = android.graphics.BitmapFactory.Options().apply { inSampleSize = 1; while (maxOf(size.outWidth, size.outHeight) / inSampleSize > max) inSampleSize *= 2 }
+        val b = resolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it, null, o) } ?: return null
+        val turn = resolver.openInputStream(uri)?.use {
+            when (android.media.ExifInterface(it).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1)) { 3 -> 180f; 6 -> 90f; 8 -> 270f; else -> 0f }
+        } ?: 0f
+        if (turn == 0f) b else android.graphics.Bitmap.createBitmap(b, 0, 0, b.width, b.height, android.graphics.Matrix().apply { postRotate(turn) }, true)
+    }
+    val out = java.io.ByteArrayOutputStream()
+    return if (bitmap.compress(android.graphics.Bitmap.CompressFormat.JPEG, 88, out)) out.toByteArray() else null
 }

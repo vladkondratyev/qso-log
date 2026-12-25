@@ -137,6 +137,80 @@ class CatTest {
         assertEquals(3_650_000, s.freqHz)
     }
 
+    /** Polls [d] until its volume is known, sets [pct] and returns what the radio told, then what it was sent. */
+    private fun volume(d: RigDriver, radio: FakeRadio, pct: Int): Pair<Int?, Boolean> {
+        val io = CatIo(radio)
+        var s = RigState()
+        repeat(3) { s = d.poll(io, s) }
+        return s.afPct to d.setAf(io, pct)
+    }
+
+    private fun textRadio(vararg answers: Pair<String, String>, end: String = "?;") =
+        FakeRadio(::text) { c -> (answers.toMap()[String(c)] ?: end).toByteArray() }
+
+    @Test
+    fun volumeOfTextProtocols() {
+        val ts590 = textRadio("FA" to "FA00014025500;", "AG0" to "AG0128;")
+        assertEquals(50 to true, volume(KenwoodDriver("TS-590S / SG", false), ts590, 20))
+        assertEquals("AG0051", String(ts590.heard.last()))
+        val ts890 = textRadio("FA" to "FA00014025500;", "AG" to "AG255;")
+        assertEquals(100 to true, volume(KenwoodDriver("TS-890S", false), ts890, 0))
+        assertEquals("AG000", String(ts890.heard.last()))
+        // K4, KX2 and KX3 count to 60: 100 % must not go as 255.
+        val k4 = textRadio("FA" to "FA00014025500;", "AG" to "AG030;")
+        assertEquals(50 to true, volume(KenwoodDriver("Elecraft K4", true), k4, 100))
+        assertEquals("AG060", String(k4.heard.last()))
+        val flex = textRadio("FA" to "FA00014025500;", "ZZAG" to "ZZAG040;")
+        assertEquals(40 to true, volume(KenwoodDriver("FlexRadio (SmartSDR CAT)", false), flex, 70))
+        assertEquals("ZZAG070", String(flex.heard.last()))
+        val yaesu = textRadio("FA" to "FA014025500;", "AG0" to "AG0064;")
+        assertEquals(25 to true, volume(YaesuDriver("FT-991"), yaesu, 100))
+        assertEquals("AG0255", String(yaesu.heard.last()))
+        val hamlib = textRadio("f" to "14025500\n", "m" to "CW\n500\n", "l AF" to "0.300000\n", "L AF 0.45" to "RPRT 0\n", end = "RPRT -11\n")
+        assertEquals(30 to true, volume(RigctldDriver(), hamlib, 45))
+    }
+
+    @Test
+    fun volumeNotToldIsAskedThreeTimesOnly() {
+        val radio = textRadio("FA" to "FA00014025500;")
+        val d = KenwoodDriver("TS-2000", false)
+        val io = CatIo(radio)
+        var s = RigState()
+        repeat(60) { s = d.poll(io, s) }
+        assertNull(s.afPct)
+        assertEquals(3, radio.heard.count { String(it) == "AG0" })
+        assertEquals(false, d.setAf(io, 50))
+    }
+
+    @Test
+    fun volumeOfIcom() {
+        var level = byteArrayOf(0x01, 0x28)
+        val radio = FakeRadio(::whole) { f ->
+            when (f[4].toInt() and 0xFF) {
+                0x03 -> CivDriver.frame(0xE0, 0x94, 0x03, data = CivDriver.civFreqBytes(14_025_500))
+                0x14 -> if (f.size == 7) CivDriver.frame(0xE0, 0x94, 0x14, 0x01, level)
+                    else { level = f.copyOfRange(6, 8); CivDriver.frame(0xE0, 0x94, 0xFB) }
+                else -> CivDriver.frame(0xE0, 0x94, 0xFA)
+            }
+        }
+        val d = CivDriver(0x94)
+        val io = CatIo(radio)
+        var s = d.poll(io, RigState())
+        assertEquals(50, s.afPct)
+        assertTrue(d.setAf(io, 100))
+        assertEquals(listOf<Byte>(0x02, 0x55), level.toList())
+        // The next poll asks at once.
+        s = d.poll(io, s)
+        assertEquals(100, s.afPct)
+        // An old Icom refuses 14 01: no volume, the rest works.
+        val old = icom(0x58, { 7_010_000 })
+        var o = RigState()
+        val od = CivDriver(0x58)
+        repeat(30) { o = od.poll(CatIo(old), o) }
+        assertNull(o.afPct)
+        assertEquals(7_010_000, o.freqHz)
+    }
+
     @Test
     fun kenwood() {
         val radio = FakeRadio(::text) { c ->

@@ -504,20 +504,28 @@ private fun NoteLine(vm: AppState, callError: Boolean, b: Float) {
     }
 }
 
+private const val PLUS = "+"
+
 @Composable
 private fun BandsAndModes(vm: AppState, w: Float, b: Float) {
     val f = vm.form
     val modes = MODES.filter { it in vm.enabledModes || it == f.mode } + listOfNotNull(f.mode.takeIf { it.isNotBlank() && it !in MODES })
     val bands = BANDS.filter { it in vm.enabledBands || it == f.band } + listOfNotNull(f.band.takeIf { it.isNotBlank() && it !in BANDS })
     val h = Modifier.height(30.dp * b)
+    // "+": a mode that is off in the settings. Counts as one more button of the row.
+    val more = ru.r3xed.qsolog.data.moreModes(vm.enabledModes, f.mode)
+    val modeCells = if (more.isEmpty()) modes else modes + PLUS
+    val modeCell = @Composable { m: String, cell: Modifier ->
+        if (m == PLUS) MoreModes(more, vm::setMode, cell) { open -> Pick(PLUS, false, Modifier.fillMaxSize(), open) } else Pick(m, m == f.mode, cell) { vm.setMode(m) }
+    }
     val label = @Composable { text: String, width: Int, missing: Boolean ->
         Box(h.width(width.dp * b).background(LocalExtra.current.field).padding(horizontal = 7.dp), contentAlignment = Alignment.CenterStart) {
             Text(text, fontSize = 12.sp, maxLines = 1, color = if (missing) MaterialTheme.colorScheme.error else LocalExtra.current.muted)
         }
     }
-    if ((w - 130) / (modes.size + bands.size) >= 43) Line {
+    if ((w - 130) / (modeCells.size + bands.size) >= 43) Line {
         label(tr("Вид"), 46, f.mode.isBlank())
-        modes.forEach { m -> Pick(m, m == f.mode, h.weight(1f)) { vm.setMode(m) } }
+        modeCells.forEach { m -> modeCell(m, h.weight(1f)) }
         label(tr("Диапазон"), 82, f.band.isBlank())
         bands.forEach { m -> Pick(m, m == f.band, h.weight(1f)) { vm.setBand(m) } }
     } else {
@@ -527,12 +535,12 @@ private fun BandsAndModes(vm: AppState, w: Float, b: Float) {
             items.chunked(per).forEachIndexed { i, part ->
                 Line {
                     label(if (i == 0) text else "", 82, value.isBlank())
-                    part.forEach { m -> Pick(m, m == value, h.weight(1f)) { set(m) } }
+                    part.forEach { m -> if (m == PLUS) modeCell(m, h.weight(1f)) else Pick(m, m == value, h.weight(1f)) { set(m) } }
                     if (i > 0) repeat(per - part.size) { Box(h.weight(1f).background(MaterialTheme.colorScheme.background)) }
                 }
             }
         }
-        rows(tr("Вид"), modes, f.mode, vm::setMode)
+        rows(tr("Вид"), modeCells, f.mode, vm::setMode)
         rows(tr("Диапазон"), bands, f.band, vm::setBand)
     }
 }
@@ -586,7 +594,7 @@ private fun Photo(vm: AppState, modifier: Modifier) {
     }
     val canLook = photo.isBlank() && f.call.length >= 3 && !vm.photoLoading
     Box(
-        modifier.background(x.field).then(if (canLook) Modifier.press(tr("Обновить фото")) { vm.refreshPhoto(f.id, f.call) } else Modifier),
+        modifier.background(x.field),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -596,10 +604,17 @@ private fun Photo(vm: AppState, modifier: Modifier) {
                 // Nothing found: it says so, and the same place asks again.
                 canLook -> Text(
                     vm.photoNote?.takeIf { it.first.equals(f.call, ignoreCase = true) }?.let { it.second + "\n" + tr("Запросить ещё раз") } ?: tr("Обновить фото"), fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(4.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.fillMaxWidth().press(tr("Обновить фото")) { vm.refreshPhoto(f.id, f.call) }.padding(4.dp),
                 )
                 else -> Text(tr("Фото"), fontSize = 11.sp, color = x.muted, maxLines = 1)
             }
+            // Or a picture of one's own.
+            if (canLook) Text(
+                tr("Из файла"), fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 1,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.fillMaxWidth().press(tr("Из файла")) { pickPhotoFile()?.let { file -> vm.ownPhoto(f.id, f.call) { ownPhotoBytes(file) } } }.padding(4.dp),
+            )
         }
         if (photo.isNotBlank()) androidx.compose.runtime.key(photo) { CallPhoto(photo, Modifier.fillMaxSize(), name = f.call, corner = 0.dp) }
     }

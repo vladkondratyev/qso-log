@@ -30,15 +30,15 @@ The app is free and open source. The interface is in Russian and English.
 
 | System | Version | File |
 |---|---|---|
-| Android 8.0 or newer | 3.8.1 | [QSO-LOG-3.8.1.apk](../../releases/tag/v3.8.1) |
+| Android 8.0 or newer | 3.8.3 | [QSO-LOG-3.8.3.apk](../../releases/tag/v3.8.3) |
 | Wear OS watch (Galaxy Watch 4 and newer, Pixel Watch, TicWatch) | 3.8.1 | [QSO-LOG-3.8.1-watch.apk](../../releases/tag/watch-v3.8.1) |
-| macOS 11 or newer, Apple silicon (M1 and newer) | 3.8.1 | [QSO-LOG-3.8.1-macos-arm64.dmg](../../releases/tag/desktop-v3.8.1) |
-| macOS 11 or newer, Intel | 3.8.1 | [QSO-LOG-3.8.1-macos-x64.dmg](../../releases/tag/desktop-v3.8.1) |
-| Windows 10 and 11, 64-bit | 3.8.1 | [installer](../../releases/tag/desktop-v3.8.1) `-setup.exe` or [QSO-LOG-3.8.1-windows-x64.zip](../../releases/tag/desktop-v3.8.1) |
-| Linux: Ubuntu 22.04+, Debian 12, Mint | 3.8.1 | [QSO-LOG-3.8.1-linux-amd64.deb](../../releases/tag/desktop-v3.8.1) |
-| Linux: ALT Linux, Fedora, openSUSE | 3.8.1 | [QSO-LOG-3.8.1-linux-amd64.rpm](../../releases/tag/desktop-v3.8.1) |
-| Raspberry Pi 3/4/5 and other ARM, 64-bit Linux | 3.8.1 | [QSO-LOG-3.8.1-linux-arm64.deb](../../releases/tag/desktop-v3.8.1), [QSO-LOG-3.8.1-linux-arm64.rpm](../../releases/tag/desktop-v3.8.1) |
-| Linux with Flatpak: any distribution, Steam Deck, Fedora Silverblue | 3.8.1 | [QSO-LOG-3.8.1-linux-amd64.flatpak](../../releases/tag/desktop-v3.8.1), on ARM `-linux-arm64.flatpak` |
+| macOS 11 or newer, Apple silicon (M1 and newer) | 3.8.3 | [QSO-LOG-3.8.3-macos-arm64.dmg](../../releases/tag/desktop-v3.8.3) |
+| macOS 11 or newer, Intel | 3.8.3 | [QSO-LOG-3.8.3-macos-x64.dmg](../../releases/tag/desktop-v3.8.3) |
+| Windows 10 and 11, 64-bit | 3.8.3 | [installer](../../releases/tag/desktop-v3.8.3) `-setup.exe` or [QSO-LOG-3.8.3-windows-x64.zip](../../releases/tag/desktop-v3.8.3) |
+| Linux: Ubuntu 22.04+, Debian 12, Mint | 3.8.3 | [QSO-LOG-3.8.3-linux-amd64.deb](../../releases/tag/desktop-v3.8.3) |
+| Linux: ALT Linux, Fedora, openSUSE | 3.8.3 | [QSO-LOG-3.8.3-linux-amd64.rpm](../../releases/tag/desktop-v3.8.3) |
+| Raspberry Pi 3/4/5 and other ARM, 64-bit Linux | 3.8.3 | [QSO-LOG-3.8.3-linux-arm64.deb](../../releases/tag/desktop-v3.8.3), [QSO-LOG-3.8.3-linux-arm64.rpm](../../releases/tag/desktop-v3.8.3) |
+| Linux with Flatpak: any distribution, Steam Deck, Fedora Silverblue | 3.8.3 | [QSO-LOG-3.8.3-linux-amd64.flatpak](../../releases/tag/desktop-v3.8.3), on ARM `-linux-arm64.flatpak` |
 
 How to install: [Android](#android) · [watch](#wear-os-watch) · [macOS](#macos) · [Windows](#windows) · [Linux](#linux).
 Nothing to install: [QSO-LOG Web](https://qso-log.ru/app/) is a light version in the browser (the log, country and distance, dupes, ADIF and CSV, statistics, CAT in Chrome and Edge); it works offline and installs to the home screen. The log stays in the browser only.
@@ -104,6 +104,9 @@ What helps while typing:
 
 - The date and time can be typed as bare digits (since 2.9.6): `1234` → 12:34, `931` → 09:31, `1411` → 14.11 of this
   year, `141126` → 14.11.2026 — the dots and the colon come by themselves. ↑ and ↓ in the field step a minute or a day.
+  On Android the date can be chosen in a calendar and the time on a clock face (since 3.8.3): a long press on the field or
+  the buttons under it.
+- The mode is not among the buttons — press "+" in the same row (since 3.8.3): the modes switched off in the settings.
 - From the second letter, callsigns from your log appear under the field. Pick one instead of typing it all.
 - From the fourth letter, the app looks the station up on QRZ.ru (and QRZ.com) and fills in name, city and locator.
 - A yellow box shows how many times you have worked this callsign and when last. If you worked it on several bands,
@@ -522,7 +525,9 @@ The same settings are in "Callbooks and online logs" → "DX cluster".
 
 **Notifications** (since 2.9.1, the cluster's gear → "Spot notifications"): callsigns on the watch list (`3Y0J VP8*`),
 a new country, a new region of Russia, a new band for a country. The spot list also marks "new region". The phone can
-keep the cluster in the background; on the computer the system shows the notification. **The QSO map** shows spots
+keep the cluster in the background; on the computer the system shows the notification. Since 3.8.3 you can
+choose the bands and modes and set quiet hours, and on Android "Tune to it" in the notification tunes the transceiver.
+**The QSO map** shows spots
 (at the country's centre) and the **grey line**, the night side of the Earth now.
 
 ## Propagation
@@ -1022,6 +1027,7 @@ them. The mark with date and time shows in the QSO card; take it off and the QSO
   signed right in QSO-LOG and go to LoTW at a tap — from the phone and the computer. The callsign and country come from
   the certificate, the locator from "My station", the CQ and ITU zones can be entered. QSOs with another station
   callsign (`/P`, say, which needs its own certificate) or outside the certificate's dates are not signed; the app says so.
+  A file saved in TQSL without a password loads on Android since 3.8.3.
 - **LoTW confirmations** (since 2.7.0): with the LoTW website login and password, ⋮ → "Export and import" → **"LoTW
   confirmations"** downloads the confirmations since the last time. Confirmed QSOs are marked (`LOTW_QSL_RCVD`, the date
   shows in the card) and **turn green in the log** with a ✓.
@@ -1242,7 +1248,7 @@ Install a new version over the old one; the log and settings are kept.
 
 ### Android
 
-Download `QSO-LOG-3.8.1.apk` from the [release page](../../releases/tag/v3.8.1) and open it on the phone; allow
+Download `QSO-LOG-3.8.3.apk` from the [release page](../../releases/tag/v3.8.3) and open it on the phone; allow
 installing from this source if Android asks.
 
 ### Wear OS watch
@@ -1270,14 +1276,14 @@ them the watch keeps the time, the conditions and the timer.
 
 ### macOS
 
-Download `QSO-LOG-3.8.1-macos-arm64.dmg` (Apple silicon) or `-macos-x64.dmg` (Intel) from the
-[release page](../../releases/tag/desktop-v3.8.1), open it and drag QSO-LOG to Applications. The app is not signed by
+Download `QSO-LOG-3.8.3-macos-arm64.dmg` (Apple silicon) or `-macos-x64.dmg` (Intel) from the
+[release page](../../releases/tag/desktop-v3.8.3), open it and drag QSO-LOG to Applications. The app is not signed by
 Apple: on the first start go to System Settings → Privacy & Security and click "Open Anyway".
 
 ### Windows
 
-Download `QSO-LOG-3.8.1-windows-x64.zip` from the [release page](../../releases/tag/desktop-v3.8.1), unpack the
-whole archive and run `QSO-LOG.exe` (Java is included). Or take the installer, `QSO-LOG-3.8.1-windows-x64-setup.exe` (since
+Download `QSO-LOG-3.8.3-windows-x64.zip` from the [release page](../../releases/tag/desktop-v3.8.3), unpack the
+whole archive and run `QSO-LOG.exe` (Java is included). Or take the installer, `QSO-LOG-3.8.3-windows-x64-setup.exe` (since
 3.7): no administrator rights, a Start menu entry, updates over the previous version; the log always stays. If SmartScreen warns, click "More info" → "Run anyway".
 
 **Windows 7** is not officially supported. A user reports that the program starts and works on 64-bit Windows 7, but it
@@ -1285,25 +1291,25 @@ has not been tested there, so problems are possible.
 
 ### Linux
 
-**Ubuntu, Debian, Mint (DEB).** Download `QSO-LOG-3.8.1-linux-amd64.deb` from the [release page](../../releases/tag/desktop-v3.8.1) and install it:
+**Ubuntu, Debian, Mint (DEB).** Download `QSO-LOG-3.8.3-linux-amd64.deb` from the [release page](../../releases/tag/desktop-v3.8.3) and install it:
 
 ```bash
-sudo apt install ./QSO-LOG-3.8.1-linux-amd64.deb
+sudo apt install ./QSO-LOG-3.8.3-linux-amd64.deb
 ```
 
-**ALT Linux, Fedora, openSUSE (RPM).** Download `QSO-LOG-3.8.1-linux-amd64.rpm` from the same page:
+**ALT Linux, Fedora, openSUSE (RPM).** Download `QSO-LOG-3.8.3-linux-amd64.rpm` from the same page:
 
 ```bash
-apt-get update && apt-get install /full/path/QSO-LOG-3.8.1-linux-amd64.rpm   # ALT Linux, as root
-sudo dnf install ./QSO-LOG-3.8.1-linux-amd64.rpm                             # Fedora
-sudo zypper install --allow-unsigned-rpm ./QSO-LOG-3.8.1-linux-amd64.rpm      # openSUSE
+apt-get update && apt-get install /full/path/QSO-LOG-3.8.3-linux-amd64.rpm   # ALT Linux, as root
+sudo dnf install ./QSO-LOG-3.8.3-linux-amd64.rpm                             # Fedora
+sudo zypper install --allow-unsigned-rpm ./QSO-LOG-3.8.3-linux-amd64.rpm      # openSUSE
 ```
 
 **Any Linux with Flatpak** (since 3.8): Steam Deck, Fedora Silverblue, Mint, Ubuntu and others. Download
-`QSO-LOG-3.8.1-linux-amd64.flatpak` (on ARM `-linux-arm64.flatpak`) and install it:
+`QSO-LOG-3.8.3-linux-amd64.flatpak` (on ARM `-linux-arm64.flatpak`) and install it:
 
 ```bash
-flatpak install --user QSO-LOG-3.8.1-linux-amd64.flatpak
+flatpak install --user QSO-LOG-3.8.3-linux-amd64.flatpak
 flatpak run ru.qso_log.QSOLOG              # or from the applications menu
 ```
 
@@ -1314,8 +1320,8 @@ programs with the log (TQSL, "Start programs"): they live outside it. Remove: `f
 The Update button in the program downloads the same kind of package it was installed from, DEB, RPM or Flatpak.
 
 **Raspberry Pi** (since 3.4): a Pi 3, 4 or 5 with 64-bit Raspberry Pi OS (or another 64-bit ARM Linux). Download
-`QSO-LOG-3.8.1-linux-arm64.deb` and install it the same way: `sudo apt install ./QSO-LOG-3.8.1-linux-arm64.deb`.
-For ALT Linux and Fedora on ARM there is `QSO-LOG-3.8.1-linux-arm64.rpm`.
+`QSO-LOG-3.8.3-linux-arm64.deb` and install it the same way: `sudo apt install ./QSO-LOG-3.8.3-linux-arm64.deb`.
+For ALT Linux and Fedora on ARM there is `QSO-LOG-3.8.3-linux-arm64.rpm`.
 There is no 32-bit package: Compose's graphics library exists for 64-bit only.
 
 ### Terminal mode

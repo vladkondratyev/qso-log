@@ -170,7 +170,15 @@ class RigServer(
             "S", "\\set_split_vfo" -> if (args.firstOrNull() == "1") NOT_AVAILABLE else OK
             "i", "\\get_split_freq" -> "${s?.freqHz ?: 0}\n"
             "l", "\\get_level" -> level(args.firstOrNull()?.uppercase(), s)
-            "L", "\\set_level" -> OK
+            "L", "\\set_level" -> {
+                // The volume goes to the radio; other levels are taken and left alone, as before.
+                if (args.firstOrNull()?.uppercase() == "AF") {
+                    val v = args.getOrNull(1)?.toDoubleOrNull()?.takeIf { it in 0.0..1.0 } ?: return BAD
+                    if (s?.afPct == null) return NOT_AVAILABLE
+                    send(CatCommand.Af(Math.round(v * 100).toInt()))
+                }
+                OK
+            }
             "u", "\\get_func" -> "0\n"
             "U", "\\set_func" -> OK
             "j", "\\get_rit", "z", "\\get_xit" -> "0\n"
@@ -184,6 +192,7 @@ class RigServer(
         "RFPOWER_METER" -> String.format(Locale.ROOT, "%.2f\n", (s?.powerPct ?: 0) / 100.0)
         "SWR" -> String.format(Locale.ROOT, "%.2f\n", s?.swr ?: 1.0)
         "ALC" -> String.format(Locale.ROOT, "%.2f\n", (s?.alcPct ?: 0) / 100.0)
+        "AF" -> s?.afPct?.let { String.format(Locale.ROOT, "%.2f\n", it / 100.0) } ?: NOT_AVAILABLE
         null -> BAD
         else -> "0\n"
     }

@@ -123,12 +123,16 @@ val BANDS = listOf(
 /** Bands switched on out of the box. */
 val DEFAULT_BANDS = listOf("160m", "80m", "60m", "40m", "30m", "20m", "17m", "15m", "12m", "10m", "6m", "2m", "70cm")
 
-/** Every mode the app knows (ADIF names; FT4, PSK31, JS8, Q65, C4FM, DMR, DSTAR are written as SUBMODE). */
+/** Every mode the app knows (ADIF names; FT4, PSK31, JS8, Q65, C4FM, DMR, DSTAR are written as SUBMODE; DIGITALVOICE alone — the kind not known). */
 val MODES = listOf(
     "SSB", "CW", "FT8", "FT4", "RTTY", "PSK31", "AM", "FM", "DIGI",
-    "JT65", "JS8", "Q65", "OLIVIA", "SSTV", "C4FM", "DMR", "DSTAR",
+    "JT65", "JS8", "Q65", "OLIVIA", "SSTV", "C4FM", "DMR", "DSTAR", "DIGITALVOICE",
 )
 val DEFAULT_MODES = listOf("SSB", "CW", "FT8", "FT4", "RTTY", "PSK31", "AM", "FM", "DIGI")
+
+/** The modes not switched on in the settings, for the card's "+": phone first, as it is the usual thing to miss. */
+fun moreModes(enabled: Collection<String>, current: String): List<String> =
+    (listOf("SSB", "AM", "FM", "CW") + MODES).distinct().filter { it !in enabled && it != current }
 
 /** Band for a frequency in MHz, or null when outside the amateur allocations. */
 fun bandForFreq(mhz: Double): String? = when (mhz) {

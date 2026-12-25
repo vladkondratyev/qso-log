@@ -31,6 +31,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
@@ -66,6 +67,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -322,11 +324,11 @@ fun EditPane(vm: AppState, blank: Boolean = false, fill: Boolean = true) {
                     }
                 }
             }
-            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            val callField = @Composable { m: Modifier ->
                 OutlinedTextField(
                     value = vm.callField,
                     onValueChange = vm::setCallField,
-                    modifier = Modifier.weight(1f).focusRequester(callFocus).onFocusChanged { callFocused = it.isFocused },
+                    modifier = m.focusRequester(callFocus).onFocusChanged { callFocused = it.isFocused },
                     label = { Text((if (ru.r3xed.qsolog.data.Swl.isSwl(f.adif)) tr("Слышал (позывной)") else tr("Позывной корреспондента")), fontSize = 16.sp) },
                     // ⌫ wipes the whole callsign, the cursor stays in the field.
                     trailingIcon = if (f.call.isNotEmpty()) { { ClearButton { vm.setCall(""); callFocus.requestFocus() } } } else null,
@@ -349,26 +351,41 @@ fun EditPane(vm: AppState, blank: Boolean = false, fill: Boolean = true) {
                         unfocusedContainerColor = tint.copy(alpha = 0.14f), focusedContainerColor = tint.copy(alpha = 0.14f),
                     ) else OutlinedTextFieldDefaults.colors(unfocusedBorderColor = MaterialTheme.colorScheme.primary),
                 )
+            }
+            val freqField = @Composable { m: Modifier ->
                 // Frequency next to the callsign: typing it picks the band below by itself.
-                Field(tr("Частота, МГц"), f.freq, vm::setFreq, Modifier.width(190.dp * LocalTextBoost.current).padding(top = 8.dp).focusRequester(freqFocus), KeyboardType.Decimal, mono = true, onNext = { rstFocus.requestFocus() })
-                if (f.audio.isNotBlank()) {
-                    AudioPlayButton(
-                        vm.voice.file(f.audio),
-                        onDelete = vm::removeAudio,
-                        onShare = {
-                            val form = vm.form
-                            shareForm(form, vm.myPositionFor(form), vm.voice.file(form.audio), vm::say)
-                        },
-                        modifier = Modifier.fillMaxHeight().padding(top = 8.dp),
-                    )
+                Field(tr("Частота, МГц"), f.freq, vm::setFreq, m.padding(top = 8.dp).focusRequester(freqFocus), KeyboardType.Decimal, mono = true, onNext = { rstFocus.requestFocus() })
+            }
+            BoxWithConstraints {
+                val freqWidth = 190.dp * LocalTextBoost.current
+                // A narrow card (a small window): the frequency goes under the callsign, which needs the room for itself.
+                val beside = maxWidth >= freqWidth * 2.2f
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        callField(Modifier.weight(1f))
+                        if (beside) freqField(Modifier.width(freqWidth))
+                        if (f.audio.isNotBlank()) {
+                            AudioPlayButton(
+                                vm.voice.file(f.audio),
+                                onDelete = vm::removeAudio,
+                                onShare = {
+                                    val form = vm.form
+                                    shareForm(form, vm.myPositionFor(form), vm.voice.file(form.audio), vm::say)
+                                },
+                                modifier = Modifier.fillMaxHeight().padding(top = 8.dp),
+                            )
+                        }
+                    }
+                    if (!beside) freqField(Modifier.fillMaxWidth())
                 }
+                // Here, not beside the box: the fields are composed only when the width is known, and an effect outside ran before them.
+                LaunchedEffect(vm.editSession) { if (f.isNew || vm.openedByKeys) callFocus.requestFocus() }
             }
             if (tint != null && error != CALL_ERROR) dupe.note(f.band, f.mode)?.let { Text(it, color = tint, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
             RdaNote(vm)
             if (f.isNew) CallPlaceLine(vm)
             RigLine(vm)
             CwBar(vm)
-            LaunchedEffect(vm.editSession) { if (f.isNew || vm.openedByKeys) callFocus.requestFocus() }
             // Callsigns from the log that start with what is typed: one click instead of the rest.
             if (f.isNew) CallSuggestions(vm) { call ->
                 vm.setCall(call)
@@ -388,12 +405,18 @@ fun EditPane(vm: AppState, blank: Boolean = false, fill: Boolean = true) {
             // value if that one is off. Nothing to choose from (one value on, and the record has it) — the label alone shows it.
             val modes = MODES.filter { it in vm.enabledModes || it == f.mode } + listOfNotNull(f.mode.takeIf { it.isNotBlank() && it !in MODES })
             val bands = BANDS.filter { it in vm.enabledBands || it == f.band } + listOfNotNull(f.band.takeIf { it.isNotBlank() && it !in BANDS })
-            ChoiceRow(tr("Вид связи"), modes, f.mode, vm::setMode)
-            ChoiceRow(tr("Диапазон"), bands, f.band, vm::setBand)
+            ChoiceRow(tr("Вид связи"), modes, f.mode, ru.r3xed.qsolog.data.moreModes(vm.enabledModes, f.mode), vm::setMode)
+            ChoiceRow(tr("Диапазон"), bands, f.band, onPick = vm::setBand)
 
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                sentReport(Modifier.weight(1f))
-                rcvdReport(Modifier.weight(1f))
+            BoxWithConstraints {
+                // Side by side the usual values have no room in a narrow card: one under the other then.
+                if (maxWidth >= rstWidth * 2 + 200.dp) Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    sentReport(Modifier.weight(1f))
+                    rcvdReport(Modifier.weight(1f))
+                } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    sentReport(Modifier.fillMaxWidth())
+                    rcvdReport(Modifier.fillMaxWidth())
+                }
             }
             // A contest contact: the exchanged numbers right under the reports, as in the contest card.
             val contest = ContestMode.isContest(f.adif)
@@ -477,6 +500,9 @@ fun EditPane(vm: AppState, blank: Boolean = false, fill: Boolean = true) {
             error?.takeIf { it != CALL_ERROR }?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(bottom = 8.dp))
             }
+            BoxWithConstraints {
+            // A narrow card: the buttons without their keys, so that both names fit.
+            val roomy = maxWidth >= 480.dp * LocalTextBoost.current
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (!f.isNew) {
                     // Bin icon only; the confirmation dialog still asks before anything is deleted.
@@ -502,22 +528,27 @@ fun EditPane(vm: AppState, blank: Boolean = false, fill: Boolean = true) {
                     onClick = { showSaveError(vm.saveAndNext()) },
                     modifier = Modifier.height(barHeight),
                     shape = RoundedCornerShape(16.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = if (roomy) 24.dp else 12.dp),
                 ) {
-                    Icon(Icons.Filled.Add, null, Modifier.size(24.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(tr("Следующая"), fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.width(8.dp))
-                    Text(listOf(KeyMap.label(KeyAction.SAVE_NEXT, ru.r3xed.qsolog.IS_MAC), NEXT_SHORTCUT).filter { it.isNotEmpty() }.joinToString(" · "), fontSize = 13.sp, color = LocalContentColor.current.copy(alpha = 0.7f))
+                    if (roomy) {
+                        Icon(Icons.Filled.Add, null, Modifier.size(24.dp))
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    Text(tr("Следующая"), fontSize = if (roomy) 18.sp else 16.sp, maxLines = 1, softWrap = false, fontWeight = FontWeight.Bold)
+                    if (roomy) Spacer(Modifier.width(8.dp))
+                    if (roomy) Text(listOf(KeyMap.label(KeyAction.SAVE_NEXT, ru.r3xed.qsolog.IS_MAC), NEXT_SHORTCUT).filter { it.isNotEmpty() }.joinToString(" · "), fontSize = 13.sp, color = LocalContentColor.current.copy(alpha = 0.7f))
                 }
                 Button(
                     onClick = { showSaveError(vm.trySave()) },
                     modifier = Modifier.weight(1f).height(barHeight),
                     shape = RoundedCornerShape(16.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = if (roomy) 24.dp else 8.dp),
                 ) {
-                    Text(tr("Сохранить"), fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.width(10.dp))
-                    Text(listOf(KeyMap.label(KeyAction.SAVE, ru.r3xed.qsolog.IS_MAC), SAVE_SHORTCUT).filter { it.isNotEmpty() }.joinToString(" · "), fontSize = 14.sp, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f))
+                    Text(tr("Сохранить"), fontSize = if (roomy) 21.sp else 16.sp, maxLines = 1, softWrap = false, fontWeight = FontWeight.Bold)
+                    if (roomy) Spacer(Modifier.width(10.dp))
+                    if (roomy) Text(listOf(KeyMap.label(KeyAction.SAVE, ru.r3xed.qsolog.IS_MAC), SAVE_SHORTCUT).filter { it.isNotEmpty() }.joinToString(" · "), fontSize = 14.sp, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f))
                 }
+            }
             }
         }
       }
@@ -623,6 +654,7 @@ private fun QthMapButton(ink: androidx.compose.ui.graphics.Color, onClick: () ->
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun StationCard(vm: AppState) {
     val f = vm.form
@@ -685,7 +717,13 @@ private fun StationCard(vm: AppState) {
           if (photo.isNotBlank()) CallPhoto(photo, Modifier.padding(start = 8.dp, end = 12.dp, top = 2.dp).size(width = 96.dp, height = 120.dp), name = f.call)
         } else if (photo.isNotBlank()) CallPhoto(photo, Modifier.size(width = 96.dp, height = 120.dp), name = f.call)
         // A saved contact without a photo (logged before 2.9.6, or the callbook had none then): fetched on request.
-        if (!editing && !f.isNew && photo.isBlank() && f.call.length >= 3) LoadPhotoButton(ink, vm.photoLoading) { vm.fetchSavedPhoto(f.id, f.call) }
+        if (!editing && !f.isNew && photo.isBlank() && f.call.length >= 3) FlowRow {
+            LoadPhotoButton(ink, vm.photoLoading) { vm.fetchSavedPhoto(f.id, f.call) }
+            TextButton(onClick = { pickPhotoFile()?.let { file -> vm.ownPhoto(f.id, f.call) { ownPhotoBytes(file) } } }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
+                Icon(Icons.Filled.Image, null, tint = ink)
+                Text(tr("Из файла"), fontSize = 16.sp, color = ink, modifier = Modifier.padding(start = 6.dp))
+            }
+        }
         // No QTH from the callbooks: the town can be found on the map, its square goes into the locator.
         if (!editing && f.qth.isBlank() && f.call.length >= 3 && lookup != Lookup.Loading && lookup != Lookup.Idle) QthMapButton(ink) { picker = true }
         when (lookup) {
@@ -970,7 +1008,7 @@ private fun RstField(label: String, value: String, onChange: (String) -> Unit, m
 
 /** Chips in one horizontally scrolling row; the selected one is scrolled into view. */
 @Composable
-private fun ChipRow(items: List<String>, selected: String, onPick: (String) -> Unit) {
+private fun ChipRow(items: List<String>, selected: String, more: List<String> = emptyList(), onPick: (String) -> Unit) {
     val state = rememberLazyListState()
     LaunchedEffect(selected, items) {
         val i = items.indexOf(selected)
@@ -978,12 +1016,13 @@ private fun ChipRow(items: List<String>, selected: String, onPick: (String) -> U
     }
     LazyRow(state = state, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         items(items) { item -> Chip(item, item == selected) { onPick(item) } }
+        if (more.isNotEmpty()) item { MoreModes(more, onPick) { open -> Chip("+", false, open) } }
     }
 }
 
 /** Label with the chosen value on the left, the chips to choose from on the same line. */
 @Composable
-private fun ChoiceRow(label: String, items: List<String>, selected: String, onPick: (String) -> Unit) {
+private fun ChoiceRow(label: String, items: List<String>, selected: String, more: List<String> = emptyList(), onPick: (String) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.width(120.dp)) {
             Text(label.uppercase(), style = MaterialTheme.typography.labelMedium, color = LocalExtra.current.muted, letterSpacing = 1.sp)
@@ -993,7 +1032,7 @@ private fun ChoiceRow(label: String, items: List<String>, selected: String, onPi
                 color = if (selected.isBlank()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
             )
         }
-        if (items != listOf(selected)) Box(Modifier.weight(1f)) { ChipRow(items, selected, onPick) }
+        if (items != listOf(selected) || more.isNotEmpty()) Box(Modifier.weight(1f)) { ChipRow(items, selected, more, onPick) }
     }
 }
 
@@ -1086,16 +1125,15 @@ fun DateTimeField(
     /** Draws the field in its own way (the blank's cells); null — outlined. */
     cell: (@Composable (TextFieldValue, (TextFieldValue) -> Unit, Modifier) -> Unit)? = null,
 ) {
-    val live: (String) -> String = if (date) ru.r3xed.qsolog.data.DateTimeInput::liveDate else ru.r3xed.qsolog.data.DateTimeInput::liveTime
     fun today() = java.time.LocalDate.now(java.time.ZoneOffset.UTC)
     fun finish(v: String) = if (date) ru.r3xed.qsolog.data.DateTimeInput.finishDate(v, today()) else ru.r3xed.qsolog.data.DateTimeInput.finishTime(v)
     var tf by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
     // Changed from outside (F6, the clock of a new card): the cursor to the end.
     val shown = if (tf.text == value) tf else TextFieldValue(value, TextRange(value.length))
     val edit = { v: TextFieldValue ->
-            val text = live(v.text)
-            val at = ru.r3xed.qsolog.data.DateTimeInput.cursor(v.text, v.selection.end, text, live)
-            tf = TextFieldValue(text, TextRange(at))
+            // Only the cursor or the selection moved.
+            val (text, at) = if (v.text == value) value to -1 else ru.r3xed.qsolog.data.DateTimeInput.edit(value, v.text, v.selection.end, date)
+            tf = if (at < 0) v else TextFieldValue(text, TextRange(at))
             if (text != value) onChange(text)
     }
     val keys = modifier

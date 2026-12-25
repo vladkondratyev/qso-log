@@ -22,6 +22,9 @@ object DxNotify {
     private const val CHANNEL_SERVICE = "dx_service"
     const val SERVICE_ID = 7301
 
+    /** The open app tunes the transceiver to a spot (Hz, the log's mode); null while it is not running. */
+    @Volatile var tune: ((Long, String) -> Unit)? = null
+
     private fun channels(ctx: Context) {
         if (Build.VERSION.SDK_INT < 26) return
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -34,7 +37,8 @@ object DxNotify {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
-    fun show(ctx: Context, text: String, id: Int) {
+    /** [rig] — the spot when a transceiver is there to be tuned: a button for it, which a paired watch shows as well. */
+    fun show(ctx: Context, text: String, id: Int, rig: DxSpot? = null) {
         channels(ctx)
         val n = NotificationCompat.Builder(ctx, CHANNEL_SPOTS)
             .setSmallIcon(R.drawable.ic_stat_dx)
@@ -43,6 +47,12 @@ object DxNotify {
             .setContentIntent(open(ctx))
             .setAutoCancel(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .apply {
+                if (rig != null) addAction(R.drawable.ic_stat_dx, tr("На частоту"), PendingIntent.getBroadcast(
+                    ctx, id, Intent(ctx, DxTune::class.java).putExtra("hz", rig.hz).putExtra("mode", rig.mode).putExtra("id", id),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                ))
+            }
             .build()
         try {
             NotificationManagerCompat.from(ctx).notify(id, n)
@@ -87,6 +97,14 @@ object DxNotify {
 
     fun stopService(ctx: Context) {
         ctx.stopService(Intent(ctx, DxService::class.java))
+    }
+}
+
+/** "На частоту" under a spot's notification. */
+class DxTune : android.content.BroadcastReceiver() {
+    override fun onReceive(c: Context, i: Intent) {
+        DxNotify.tune?.invoke(i.getLongExtra("hz", 0), i.getStringExtra("mode").orEmpty())
+        NotificationManagerCompat.from(c).cancel(i.getIntExtra("id", 0))
     }
 }
 

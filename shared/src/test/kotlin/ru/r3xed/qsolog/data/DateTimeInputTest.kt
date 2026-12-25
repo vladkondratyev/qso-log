@@ -72,4 +72,56 @@ class DateTimeInputTest {
         assertEquals(2, DateTimeInput.cursor("5", 1, "05", DateTimeInput::liveDate))
         assertEquals(5, DateTimeInput.cursor("05.11", 5, "05.11", DateTimeInput::liveDate))
     }
+
+    /** "|" is the cursor; keys: a digit types, "<" is Backspace. */
+    private fun keys(start: String, keys: String, date: Boolean = true): String {
+        var at = start.indexOf('|')
+        var text = start.replace("|", "")
+        for (k in keys) {
+            val raw = if (k == '<') text.removeRange(at - 1, at) else text.substring(0, at) + k + text.substring(at)
+            val r = DateTimeInput.edit(text, raw, if (k == '<') at - 1 else at + 1, date)
+            text = r.first
+            at = r.second
+        }
+        return text.substring(0, at) + "|" + text.substring(at)
+    }
+
+    @Test
+    fun editInTheMiddleLeavesTheOtherParts() {
+        assertEquals("14.1|.2026", keys("14.11|.2026", "<"))
+        assertEquals("14.12|.2026", keys("14.11|.2026", "<2"))
+        assertEquals("14.|.2026", keys("14.11|.2026", "<<"))
+        assertEquals("14.09|.2026", keys("14.11|.2026", "<<9"))
+        assertEquals("|.11.2026", keys("14|.11.2026", "<<"))
+        assertEquals("25|.11.2026", keys("14|.11.2026", "<<25"))
+        // Typed over, without rubbing out; on into the month.
+        assertEquals("25.12|.2026", keys("|14.11.2026", "2512"))
+        assertEquals("30|.11.2026", keys("|14.11.2026", "30"))
+        assertEquals("14.12|.2026", keys("14.|05.2026", "12"))
+        // The dot itself cannot be rubbed out, the cursor steps over it.
+        assertEquals("14|.11.2026", keys("14.|11.2026", "<"))
+        assertEquals("14.11.2025|", keys("14.11.2026|", "<5"))
+        assertEquals("14.1.2025|", keys("14.1.2026|", "<5"))
+        assertEquals("|", keys("14.11.2026|", "<<<<<<<<"))
+        assertEquals("14.11.2026|", keys("|", "14112026"))
+        assertEquals("15|:34", keys("12|:34", "<5", date = false))
+        assertEquals("09|:34", keys("12|:34", "<<9", date = false))
+    }
+
+    @Test
+    fun selectionReplaced() {
+        // The month selected and "3" typed over it; the whole date selected and "5" typed.
+        assertEquals("14.03.2026" to 5, DateTimeInput.edit("14.11.2026", "14.3.2026", 4, true))
+        assertEquals("05" to 2, DateTimeInput.edit("14.11.2026", "5", 1, true))
+        assertEquals("14.11.2026" to 10, DateTimeInput.edit("01.02.2025", "2026-11-14", 10, true))
+    }
+
+    @Test
+    fun partsCompletedOnTheirOwn() {
+        assertEquals("14.01.2026", DateTimeInput.finishDate("14.1.2026", today))
+        assertEquals("05.11.2025", DateTimeInput.finishDate("5.11.2025", today))
+        assertEquals("14..2026", DateTimeInput.finishDate("14..2026", today))
+        assertEquals("35.11.2026", DateTimeInput.finishDate("35.11.2026", today))
+        assertEquals(":34", DateTimeInput.finishTime(":34"))
+    }
 }

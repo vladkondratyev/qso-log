@@ -524,9 +524,7 @@ private fun BandModePicker(vm: AppState) {
             modifier = chip.clickable(onClickLabel = tr("Вид связи")) { modeMenu = true }.padding(horizontal = 12.dp, vertical = 6.dp),
         )
         DropdownMenu(expanded = modeMenu, onDismissRequest = { modeMenu = false }) {
-            MODES.filter { it in vm.enabledModes || it == f.mode }.forEach { m ->
-                DropdownMenuItem(text = { Text(m, fontFamily = Mono, fontSize = 18.sp) }, onClick = { modeMenu = false; vm.setMode(m) })
-            }
+            ContestModeItems(MODES.filter { it in vm.enabledModes || it == f.mode }, ru.r3xed.qsolog.data.moreModes(vm.enabledModes, f.mode)) { modeMenu = false; vm.setMode(it) }
         }
     }
 }

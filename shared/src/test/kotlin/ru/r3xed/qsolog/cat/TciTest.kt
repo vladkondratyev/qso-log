@@ -76,6 +76,26 @@ internal class FakeTci(private val answers: Boolean = true) {
 
 class TciTest {
     @Test
+    fun volumeInDecibels() {
+        val d = TciDriver()
+        val sent = mutableListOf<String>()
+        val io = CatIo(object : CatLink {
+            var first = true
+            override fun write(b: ByteArray) { sent += String(b) }
+            override fun read(buf: ByteArray, timeoutMs: Int): Int {
+                if (!first) return 0
+                first = false
+                return "vfo:0,0,14074000;volume:-15;".toByteArray().also { it.copyInto(buf) }.size
+            }
+            override fun close() = Unit
+        })
+        assertEquals(75, d.poll(io, RigState()).afPct)
+        d.setAf(io, 0)
+        d.setAf(io, 100)
+        assertEquals(listOf("volume:-60;", "volume:0;"), sent.takeLast(2))
+    }
+
+    @Test
     fun readsTunesAndTakesSpotClicks() {
         val fake = FakeTci()
         val link = WebSocketLink.open("127.0.0.1", fake.server.localPort)

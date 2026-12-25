@@ -80,12 +80,10 @@ object Lotw {
                 cert to key
             }
         } catch (e: Exception) {
-            val wrong = e.cause is javax.crypto.BadPaddingException || e.message.orEmpty().contains("password", ignoreCase = true) ||
-                e is java.io.IOException && e.cause is java.security.UnrecoverableKeyException
-            if (wrong) throw LotwException(tr("Неверный пароль файла .p12"))
-            // Older Android cannot open TQSL's newer files (PBES2: PBKDF2 + AES): read them ourselves.
+            // Never trust the system's word for a wrong password: Android says "password empty" of TQSL's newer files
+            // (PBES2) saved without one, and older Android cannot open them at all. Read the file ourselves.
             try {
-                ownPairs(Pkcs12.read(bytes, password))
+                ownPairs(Pkcs12.readAny(bytes, password))
             } catch (w: Pkcs12.WrongPassword) {
                 throw LotwException(tr("Неверный пароль файла .p12"))
             } catch (e2: Exception) {

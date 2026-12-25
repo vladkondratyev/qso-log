@@ -39,6 +39,7 @@ class CatSession(
     private var thread: Thread? = null
     private val freq = AtomicReference<CatCommand.Freq?>(null)
     private val mode = AtomicReference<CatCommand.Mode?>(null)
+    private val af = AtomicReference<CatCommand.Af?>(null)
     private val ptt = AtomicReference<CatCommand.Ptt?>(null)
     /** The radio was told to transmit and not yet told to stop: it is never left so, whatever happens to the link. */
     @Volatile private var keyed = false
@@ -57,6 +58,7 @@ class CatSession(
             is CatCommand.Freq -> freq.set(c)
             is CatCommand.Mode -> mode.set(c)
             is CatCommand.Ptt -> ptt.set(c)
+            is CatCommand.Af -> af.set(c)
             is CatCommand.Raw -> { if (raws.size < 2000) raws.add(c.text) }
         }
         wake.release()
@@ -119,6 +121,7 @@ class CatSession(
                 // Asked while there was no link: the user has moved on.
                 freq.set(null)
                 mode.set(null)
+                af.set(null)
                 // The link was lost on transmit: back to receive before anything else.
                 ptt.set(if (keyed) CatCommand.Ptt(false) else null)
                 connected = true
@@ -135,6 +138,7 @@ class CatSession(
                     // A transverter: the real frequency asked becomes the radio's IF.
                     if (!driver.settling) freq.getAndSet(null)?.let { io.clear(); driver.setFreq(io, config.rigHz(it.hz)) }
                     mode.getAndSet(null)?.let { io.clear(); driver.setMode(io, it.mode) }
+                    af.getAndSet(null)?.let { io.clear(); driver.setAf(io, it.pct) }
                     val wasHz = state.freqHz
                     state = driver.poll(io, state)
                     // The dial is turning: the next poll comes almost at once, so whoever follows it (the panel, an SDR

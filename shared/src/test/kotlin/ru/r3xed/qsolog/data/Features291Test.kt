@@ -89,6 +89,29 @@ class Features291Test {
     }
 
     @Test
+    fun modesOffInTheSettings() {
+        assertEquals(listOf("SSB", "AM", "FM"), moreModes(MODES - setOf("SSB", "AM", "FM"), "CW"))
+        assertEquals(listOf("AM", "FM"), moreModes(MODES - setOf("SSB", "AM", "FM"), "SSB"))
+        assertEquals(emptyList(), moreModes(MODES, "CW"))
+    }
+
+    @Test
+    fun alertLimits() {
+        val c = DxAlertConfig(enabled = true, watch = listOf("R1Z*"), bands = setOf("20m", "15m"), modes = setOf("CW"), night = true, nightFrom = "22:30", nightTo = "06:00")
+        assertEquals(c, DxAlertConfig.from(c.toMap()))
+        fun why(khz: Double, limits: DxAlertConfig = c) = DxAlerts.reason(DxSpot(khz, "R1ZDEMO", "UA3DEMO", "", 0), DxMark.NONE, limits)
+        assertTrue(why(14025.0) != null)
+        assertNull(why(7010.0)) // another band
+        assertNull(why(14250.0)) // phone
+        assertTrue(why(7150.0, c.copy(bands = emptySet(), modes = emptySet())) != null)
+        fun night(t: String, limits: DxAlertConfig = c) = DxAlerts.isNight(limits, java.time.LocalTime.parse(t))
+        assertTrue(night("22:30") && night("23:59") && night("05:59"))
+        assertFalse(night("06:00") || night("22:29"))
+        assertTrue(night("14:00", c.copy(nightFrom = "13:00", nightTo = "15:00")))
+        assertFalse(night("23:00", c.copy(night = false)) || night("23:00", c.copy(nightTo = "22:30")) || night("23:00", c.copy(nightFrom = "")))
+    }
+
+    @Test
     fun sunAndSolar() {
         // June solstice noon UTC: the sun over ~23.4° N near Greenwich.
         val ms = java.time.Instant.parse("2026-06-21T12:00:00Z").toEpochMilli()

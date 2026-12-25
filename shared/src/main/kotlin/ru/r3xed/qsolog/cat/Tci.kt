@@ -36,7 +36,7 @@ class TciDriver(private val onSpotClick: ((call: String, hz: Long) -> Unit)? = n
         answered = false
         state = last
         // Ask what a server does not always push; the answers (and any news) are read below.
-        for (q in listOf("vfo:$RX,0;", "modulation:$RX;", "trx:$RX;", "rx_smeter:$RX,0;")) io.send(q.toByteArray(Charsets.UTF_8))
+        for (q in listOf("vfo:$RX,0;", "modulation:$RX;", "trx:$RX;", "rx_smeter:$RX,0;", "volume;")) io.send(q.toByteArray(Charsets.UTF_8))
         var wait = 400
         while (true) {
             val m = io.line(wait, ';') ?: break
@@ -72,6 +72,8 @@ class TciDriver(private val onSpotClick: ((call: String, hz: Long) -> Unit)? = n
             }
             "tx_swr" -> args.lastOrNull()?.toDoubleOrNull()?.takeIf { it >= 1.0 }?.let { state = state.copy(swr = it) }
             "drive" -> args.lastOrNull()?.toIntOrNull()?.let { if (state.tx == true) state = state.copy(powerPct = it.coerceIn(0, 100)) }
+            // The main volume, −60 dB (silence) … 0 dB.
+            "volume" -> args.lastOrNull()?.replace(',', '.')?.toDoubleOrNull()?.let { db -> state = state.copy(afPct = afPct((db + 60).roundToInt(), 60)) }
             "clicked_on_spot", "rx_clicked_on_spot" -> {
                 // "clicked_on_spot:CALL,FREQ;" (1.8: "rx_clicked_on_spot:RX,CH,CALL,FREQ;")
                 val call = if (name == "clicked_on_spot") args.getOrNull(0) else args.getOrNull(2)
@@ -93,6 +95,8 @@ class TciDriver(private val onSpotClick: ((call: String, hz: Long) -> Unit)? = n
     } + ";")
 
     override fun setPtt(io: CatIo, on: Boolean): Boolean = send(io, "trx:$RX,$on;")
+
+    override fun setAf(io: CatIo, pct: Int): Boolean = send(io, "volume:${afRaw(pct, 60) - 60};")
 
     override fun raw(io: CatIo, text: String): Boolean = send(io, text)
 

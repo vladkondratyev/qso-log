@@ -294,6 +294,8 @@ data class RigState(
     val swr: Double? = null,
     /** On transmit: ALC, % of its scale (the radio's ALC zone is the first part). */
     val alcPct: Int? = null,
+    /** The receiver's volume (AF gain), % of its scale; null — the radio does not tell it (the panel then has no slider). */
+    val afPct: Int? = null,
 ) {
     /** The frequency as the card keeps it: MHz, no trailing zeros ("14.074", "7.0125"). */
     val freqMhz: String? get() = freqHz?.let { CatFormat.mhz(it) }
@@ -479,6 +481,8 @@ sealed interface CatCommand {
     data class Mode(val mode: RadioMode) : CatCommand
     /** Transmit on or off: for programs that key the radio through QSO-LOG (JTDX, WSJT-X via the rigctld server). */
     data class Ptt(val on: Boolean) : CatCommand
+    /** The receiver's volume (AF gain), 0–100 %. */
+    data class Af(val pct: Int) : CatCommand
     /** A command of the protocol as it is (TCI: CW text, spots on the panorama); sent in order, none dropped. */
     data class Raw(val text: String) : CatCommand
 }

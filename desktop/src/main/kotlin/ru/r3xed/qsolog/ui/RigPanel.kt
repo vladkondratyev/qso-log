@@ -23,6 +23,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Settings
@@ -31,6 +33,7 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -43,6 +46,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -187,6 +192,8 @@ fun RigPanel(vm: AppState) {
                 }
                 FilledTonalIconButton(onClick = { tune((base / step + 1) * step) }, modifier = Modifier.size(52.dp)) { Icon(Icons.Filled.Add, tr("Выше на шаг")) }
             }
+            // Only for a radio that tells its volume.
+            rig.afPct?.let { VolumeRow(it, vm::rigVolume) }
             var typed by remember { mutableStateOf("") }
             val typedHz = freqMhz(typed)?.takeIf { bandForFreq(it) != null }?.let { Math.round(it * 1_000_000) }
             fun go() {
@@ -224,6 +231,29 @@ fun RigPanel(vm: AppState) {
                 style = MaterialTheme.typography.bodyMedium, color = x.muted,
             )
         }
+    }
+}
+
+/**
+ * The receiver's volume (AF gain). While it is dragged and a moment after, the slider shows where it was put, not the
+ * radio's answer to an earlier question; then it follows the radio's own knob.
+ */
+@Composable
+private fun VolumeRow(pct: Int, onChange: (Int) -> Unit) {
+    var put by remember { mutableStateOf<Int?>(null) }
+    var dragging by remember { mutableStateOf(false) }
+    LaunchedEffect(put, dragging) { if (put != null && !dragging) { delay(1500); put = null } }
+    val shown = put ?: pct
+    val label = tr("Громкость трансивера")
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Icon(if (shown == 0) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp, label)
+        Slider(
+            value = shown.toFloat(), valueRange = 0f..100f,
+            onValueChange = { v -> dragging = true; Math.round(v).let { if (it != put) { put = it; onChange(it) } } },
+            onValueChangeFinished = { dragging = false },
+            modifier = Modifier.weight(1f).semantics { contentDescription = label },
+        )
+        Text("$shown%", fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 16.sp, textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width(52.dp))
     }
 }
 

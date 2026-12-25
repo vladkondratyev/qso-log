@@ -76,6 +76,9 @@ interface RigDriver {
     /** Transmit on or off (CAT PTT). */
     fun setPtt(io: CatIo, on: Boolean): Boolean
 
+    /** The receiver's volume (AF gain), 0–100 %; false when this protocol has no such command. */
+    fun setAf(io: CatIo, pct: Int): Boolean = false
+
     /** The last frequency sent is still on its way to the radio: the next one waits (only the newest is kept). */
     val settling: Boolean get() = false
 
@@ -98,6 +101,26 @@ interface RigDriver {
 }
 
 private const val TIMEOUT = 300
+
+/**
+ * When to ask the radio its volume: every eighth poll (the knob is seldom turned, and the port of an old radio is slow),
+ * at once after it was set. A radio that has never told it is asked three times and left alone.
+ */
+internal class AfPoll {
+    private var n = 0
+    private var misses = 0
+    private var known = false
+
+    fun due(): Boolean = (known || misses < 3) && n++ % 8 == 0
+
+    fun result(ok: Boolean) { if (ok) known = true else misses++ }
+
+    fun soon() { n = 0 }
+}
+
+/** A volume of 0..[max] as a percentage, and back. */
+internal fun afPct(v: Int, max: Int): Int = Math.round(v * 100f / max).coerceIn(0, 100)
+internal fun afRaw(pct: Int, max: Int): Int = Math.round(pct.coerceIn(0, 100) * max / 100f)
 
 /**
  * Icom CI-V. Each command is a frame FE FE <radio> <E0> <cmd> [sub] FD; the radio answers FE FE E0 <radio> … FD.
@@ -126,6 +149,8 @@ class CivDriver(
 
     /** The radio answers 1C 00 (transmitting or not); radios that refuse it once are not asked again. */
     private var txSupported = true
+    private val af = AfPoll()
+    private var afHeard = false
 
     override fun poll(io: CatIo, last: RigState): RigState {
         state = last
@@ -144,6 +169,11 @@ class CivDriver(
             } else {
                 if (state.powerPct != null) state = state.copy(powerPct = null, swr = null, alcPct = null)
                 if (sMeter) ask(io, 0x15, 0x02)
+                if (af.due()) {
+                    afHeard = false
+                    ask(io, 0x14, 0x01)
+                    af.result(afHeard)
+                }
             }
         } else if (probe && ++misses >= 3) {
             // Nobody at this address: next poll tries the next factory address.
@@ -189,6 +219,11 @@ class CivDriver(
                 dataOn = body[1].u != 0
                 state = state.copy(radioMode = mode())
             }
+            // 14 01: the volume, 0000–0255.
+            0x14 -> if (body.size >= 3 && body[0].u == 0x01) {
+                afHeard = true
+                state = state.copy(afPct = afPct(bcd(body[1]) * 100 + bcd(body[2]), 255))
+            }
             0x15 -> if (body.size >= 3) {
                 val v = bcd(body[1]) * 100 + bcd(body[2])
                 state = when (body[0].u) {
@@ -228,6 +263,12 @@ class CivDriver(
 
     /** 1C 00 01 — transmit, 1C 00 00 — receive. */
     override fun setPtt(io: CatIo, on: Boolean): Boolean = command(io, 0x1C, 0x00, byteArrayOf(if (on) 1 else 0))
+
+    override fun setAf(io: CatIo, pct: Int): Boolean {
+        val v = afRaw(pct, 255)
+        af.soon()
+        return command(io, 0x14, 0x01, byteArrayOf((v / 100).toByte(), ((v % 100 / 10) shl 4 or (v % 10)).toByte()))
+    }
 
     /** A command that changes something: the radio answers FB (done) or FA (refused). */
     private fun command(io: CatIo, cmd: Int, sub: Int?, data: ByteArray): Boolean {
@@ -318,6 +359,37 @@ class KenwoodDriver(private val name: String, private val elecraft: Boolean, pri
     /** Polls in a row that asked only the frequency (the dial was turning). */
     private var quick = 0
 
+    /**
+     * The volume: "AG0;" → "AG0nnn;" (TS-480, TS-590, TS-990, TS-2000: 0 is the main receiver), or "AG;" → "AGnnn;" (TS-890,
+     * Elecraft), FlexRadio "ZZAG;" → "ZZAGnnn;". The first of [afCmds] that is answered stays. Scales as in Hamlib: Kenwood
+     * 255, K3 250, Flex 100; K4, KX2 and KX3 0–60.
+     */
+    private var afCmds = if (elecraft) listOf("AG") else if (name.startsWith("FlexRadio")) listOf("ZZAG") else listOf("AG0", "AG")
+    private val afMax = when {
+        name.startsWith("FlexRadio") -> 100
+        !elecraft -> 255
+        name.startsWith("Elecraft K3") -> 250
+        else -> 60
+    }
+    private val af = AfPoll()
+
+    private fun askAf(io: CatIo): Int? {
+        for (c in afCmds) {
+            val v = ask(io, "$c;")?.takeLast(3)?.toIntOrNull() ?: continue
+            afCmds = listOf(c)
+            return afPct(v, afMax)
+        }
+        return null
+    }
+
+    override fun setAf(io: CatIo, pct: Int): Boolean {
+        // Which of the two forms the radio takes is known only once it has told its volume.
+        val c = afCmds.singleOrNull() ?: return false
+        io.send("$c%03d;".format(java.util.Locale.ROOT, afRaw(pct, afMax)).toByteArray(Charsets.US_ASCII))
+        af.soon()
+        return true
+    }
+
     override fun poll(io: CatIo, last: RigState): RigState {
         var s = last
         answered = false
@@ -352,6 +424,7 @@ class KenwoodDriver(private val name: String, private val elecraft: Boolean, pri
                 s = s.copy(sDb = if (elecraft) CatFormat.scale(v, 9, 21) else CatFormat.scale(v, 15, 30))
             }
         }
+        if (s.tx != true && af.due()) askAf(io).let { v -> af.result(v != null); if (v != null) s = s.copy(afPct = v) }
         return s
     }
 
@@ -425,7 +498,20 @@ class YaesuDriver(private val name: String, private val sMeter: Boolean = true) 
             else if (!txHeard && ++txMisses >= 3) txSupported = false
         }
         if (sMeter && s.tx != true) ask(io, "SM0;")?.removePrefix("SM0")?.toIntOrNull()?.let { v -> s = s.copy(sDb = CatFormat.scale(v, 130, 255)) }
+        // "AG0;" → "AG0128;", 0–255.
+        if (s.tx != true && af.due()) ask(io, "AG0;")?.removePrefix("AG0")?.toIntOrNull().let { v ->
+            af.result(v != null)
+            if (v != null) s = s.copy(afPct = afPct(v, 255))
+        }
         return s
+    }
+
+    private val af = AfPoll()
+
+    override fun setAf(io: CatIo, pct: Int): Boolean {
+        io.send("AG0%03d;".format(java.util.Locale.ROOT, afRaw(pct, 255)).toByteArray(Charsets.US_ASCII))
+        af.soon()
+        return true
     }
 
     private fun ask(io: CatIo, cmd: String): String? {
@@ -641,12 +727,20 @@ class RigctldDriver(private val sMeter: Boolean = true) : RigDriver {
         } else {
             if (s.powerPct != null || s.swr != null) s = s.copy(powerPct = null, swr = null, alcPct = null)
             if (sMeter) ask(io, "l STRENGTH", 1)?.firstOrNull()?.trim()?.toIntOrNull()?.let { s = s.copy(sDb = (54 + it).coerceAtLeast(0)) }
+            if (af.due()) level(io, "AF").let { v -> af.result(v != null); if (v != null) s = s.copy(afPct = afPct(Math.round(v * 1000).toInt(), 1000)) }
         }
         return s
     }
 
+    private val af = AfPoll()
+
+    override fun setAf(io: CatIo, pct: Int): Boolean {
+        af.soon()
+        return report(io, "L AF %.2f".format(java.util.Locale.ROOT, pct.coerceIn(0, 100) / 100.0))
+    }
+
     /** What this rigctld answers; a command it refuses once is not sent again. */
-    private val supported = mutableSetOf("t", "RFPOWER_METER", "SWR", "ALC")
+    private val supported = mutableSetOf("t", "RFPOWER_METER", "SWR", "ALC", "AF")
 
     /** "l NAME": a level as a number, or null (and not asked again) when the radio has no such meter. */
     private fun level(io: CatIo, name: String): Double? {

@@ -278,6 +278,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * One's own picture as the station's photo ([read] gives it, made smaller): kept like a found one, on this device
+     * only — with the saved contact [id], or by the callsign for a new one.
+     */
+    fun ownPhoto(id: Long, call: String, read: () -> ByteArray?) {
+        if (call.isBlank()) return
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val bytes = read() ?: return@runCatching false
+                    val uid = if (id == 0L) "" else db.get(id)?.uid.orEmpty()
+                    if (uid.isNotBlank()) photos.save(uid, bytes) else historyPhotos.save(call.uppercase(), bytes)
+                    true
+                }.getOrDefault(false)
+            }
+            savedPhotoTick++
+            say(if (ok) tr("Фото добавлено") else tr("Не удалось открыть этот файл как фото"))
+        }
+    }
+
     /** "Сохранить фото": the file as it came from the callbook, to the place picked in the system dialog. */
     fun savePhotoTo(uri: android.net.Uri, bytes: ByteArray) {
         viewModelScope.launch {
@@ -583,14 +603,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** A spot came: a notification if the rules want one (and not for the same callsign and band too often). */
     private fun alertSpot(s: DxSpot) {
         val c = dxAlerts
-        if (!c.enabled) return
+        if (!c.enabled || ru.r3xed.qsolog.data.DxAlerts.isNight(c, java.time.LocalTime.now())) return
         val idx = dxAlertIndex?.takeIf { it.first === allQsos }?.second ?: ru.r3xed.qsolog.data.DxLogIndex(allQsos).also { dxAlertIndex = allQsos to it }
         val why = ru.r3xed.qsolog.data.DxAlerts.reason(s, idx.mark(s), c) ?: return
         val key = s.call.uppercase() + "|" + s.band
         val now = System.currentTimeMillis()
         if ((dxAlerted[key] ?: 0L) > now - c.quietMinutes * 60_000L) return
         dxAlerted[key] = now
-        ru.r3xed.qsolog.data.DxNotify.show(getApplication(), ru.r3xed.qsolog.data.DxAlerts.text(s, why), key.hashCode())
+        ru.r3xed.qsolog.data.DxNotify.show(getApplication(), ru.r3xed.qsolog.data.DxAlerts.text(s, why), key.hashCode(), s.takeIf { catConfig.control && rigControllable })
         val text = ru.r3xed.qsolog.data.DxAlerts.text(s, why)
         viewModelScope.launch(Dispatchers.IO) { ru.r3xed.qsolog.data.AirStore.update(getApplication()) { it.copy(spot = text, spotAt = now) } }
     }
@@ -1402,6 +1422,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         ru.r3xed.qsolog.data.WatchLink.band = null
         ru.r3xed.qsolog.data.WatchLink.tune = null
         ru.r3xed.qsolog.data.WatchLink.mode = null
+        ru.r3xed.qsolog.data.DxNotify.tune = null
         if (screen == Screen.Ft8) ft8.stop()
         stopDx()
         wifiStop()
@@ -3820,6 +3841,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         ru.r3xed.qsolog.data.WatchLink.logged = { q -> mainHandler.post { watchLogged(q) } }
         ru.r3xed.qsolog.data.WatchLink.band = { by -> mainHandler.post { watchBand(by) } }
         ru.r3xed.qsolog.data.WatchLink.tune = { hz -> mainHandler.post { ru.r3xed.qsolog.cat.WatchTune.accept(hz, catRig)?.let(::rigTune) } }
+        // "На частоту" under a spot's notification, on the phone or on the watch. Never while transmitting.
+        ru.r3xed.qsolog.data.DxNotify.tune = { hz, mode ->
+            mainHandler.post {
+                if (catConfig.control && ru.r3xed.qsolog.cat.WatchTune.accept(hz.toString(), catRig) != null) {
+                    rigTune(hz)
+                    CatModes.toRadio(mode, hz)?.let(::rigSend)
+                }
+            }
+        }
         ru.r3xed.qsolog.data.WatchLink.mode = { m -> mainHandler.post { if (m in ru.r3xed.qsolog.cat.WatchTune.MODES && catRig?.tx == false) rigMode(m) } }
     }
 
@@ -4002,6 +4032,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         toRig(CatCommand.Freq(hz))
         rigHoldUntil = System.currentTimeMillis() + RIG_HOLD_MS
     }
+
+    fun rigVolume(pct: Int) = toRig(CatCommand.Af(pct))
 
     private fun rigSend(m: ru.r3xed.qsolog.cat.RadioMode) {
         toRig(CatCommand.Mode(m))

@@ -188,6 +188,30 @@ internal fun ActivationSettings(vm: AppState) {
     Note(tr("Выезд с активацией парка, вершины, острова или района: новые связи получают ваш референс, над журналом видно число связей, а «Завершить» выгружает связи активации в ADIF для загрузки на сайт программы."))
 }
 
+/** Which bands and modes to tell about (nothing chosen — all) and the quiet hours. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun DxAlertLimits(c: ru.r3xed.qsolog.data.DxAlertConfig, bands: Collection<String>, change: (ru.r3xed.qsolog.data.DxAlertConfig) -> Unit) {
+    @Composable
+    fun chips(title: String, all: List<String>, on: Set<String>, name: (String) -> String, set: (Set<String>) -> Unit) {
+        Text(title, style = MaterialTheme.typography.titleSmall)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            PickChip(tr("Все"), on.isEmpty()) { set(emptySet()) }
+            all.forEach { v -> PickChip(name(v), v in on) { set(if (v in on) on - v else on + v) } }
+        }
+    }
+    chips(tr("Диапазоны"), ru.r3xed.qsolog.data.BANDS.filter { it in bands || it in c.bands }, c.bands, { it }) { change(c.copy(bands = it)) }
+    chips(tr("Виды связи"), ru.r3xed.qsolog.data.DxAlerts.MODE_GROUPS, c.modes, { if (it == "DIGI") tr("Цифровые") else it }) { change(c.copy(modes = it)) }
+    SwitchRow(tr("Тихие часы"), c.night) { change(c.copy(night = it)) }
+    if (c.night) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DateTimeField(tr("С"), c.nightFrom, { change(c.copy(nightFrom = it)) }, Modifier.weight(1f), date = false)
+            DateTimeField(tr("До"), c.nightTo, { change(c.copy(nightTo = it)) }, Modifier.weight(1f), date = false)
+        }
+        Note(tr("Время — ваше местное, не UTC. В тихие часы уведомлений нет, споты в кластере видны как обычно."))
+    }
+}
+
 /** DX cluster notifications: the rules and the watch list; shown by the system (Notification Center, the Windows toast). */
 @Composable
 internal fun DxAlertSettings(vm: AppState) {
@@ -200,6 +224,7 @@ internal fun DxAlertSettings(vm: AppState) {
         SwitchRow(tr("Новый диапазон для страны"), c.newBand) { vm.changeDxAlerts(c.copy(newBand = it)) }
         var watch by remember { mutableStateOf(c.watch.joinToString(" ")) }
         SettingField(tr("Список ожидания: позывные через пробел, * — любые буквы"), watch, { watch = it.uppercase(); vm.changeDxAlerts(c.copy(watch = ru.r3xed.qsolog.data.DxAlerts.parseWatch(it))) }, mono = true)
+        DxAlertLimits(c, vm.enabledBands, vm::changeDxAlerts)
         Note(tr("Пока уведомления включены, кластер остаётся на связи, даже когда его окно закрыто. Уведомление показывает система; один и тот же позывной на диапазоне — не чаще раза в 30 минут."))
     }
 }

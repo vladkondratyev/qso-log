@@ -26,10 +26,10 @@ class WhatsNewTest {
 
     @Test
     fun computerAndPhonePoints() {
-        // 3.8: the table's column, the bandmap and the terminal are the computer's; the widget and the watch are the phone's.
+        // 3.8.3 first, then 3.8: the table's column, the bandmap and the terminal are the computer's; the widget and the watch are the phone's.
         I18n.chosen = Lang.RU
         try {
-            assertTrue(listOf(true, false).all { d -> WhatsNew.items(d).first().startsWith("Своё меню") && WhatsNew.items(d).any { "QRZ.ru" in it } && WhatsNew.items(d).any { it.startsWith("Автокопия") } })
+            assertTrue(listOf(true, false).all { d -> WhatsNew.items(d).first().startsWith("Исправлено: при правке дня") && WhatsNew.items(d).any { it.startsWith("Своё меню") } && WhatsNew.items(d).any { "QRZ.ru" in it } && WhatsNew.items(d).any { it.startsWith("Автокопия") } })
             assertTrue(WhatsNew.items(desktop = true).any { "«Выгрузка»" in it } && WhatsNew.items(desktop = true).any { "Flatpak" in it })
             assertTrue(WhatsNew.items(desktop = true).none { "Wear OS" in it || "Виджет" in it })
             assertTrue(WhatsNew.items(desktop = false).any { "Wear OS" in it } && WhatsNew.items(desktop = false).none { "qso-log-cli" in it || "бендмап" in it })

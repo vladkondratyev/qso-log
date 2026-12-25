@@ -65,6 +65,7 @@
         </service>
         <service android:name=".data.CatKeepService" android:exported="false" android:foregroundServiceType="connectedDevice" />
         <service android:name=".data.RemoteService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+        <receiver android:name=".data.DxTune" android:exported="false" />
         <receiver android:name=".data.AirWidget" android:exported="false" android:label="QSO-LOG">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />

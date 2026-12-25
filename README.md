@@ -29,15 +29,15 @@ QSO-LOG — аппаратный журнал радиолюбителя. Раб
 
 | Система | Версия | Файл |
 |---|---|---|
-| Android 8.0 и новее | 3.8.1 | [QSO-LOG-3.8.1.apk](../../releases/tag/v3.8.1) |
+| Android 8.0 и новее | 3.8.3 | [QSO-LOG-3.8.3.apk](../../releases/tag/v3.8.3) |
 | Часы Wear OS (Galaxy Watch 4 и новее, Pixel Watch, TicWatch) | 3.8.1 | [QSO-LOG-3.8.1-watch.apk](../../releases/tag/watch-v3.8.1) |
-| macOS 11 и новее, процессор Apple (M1 и новее) | 3.8.1 | [QSO-LOG-3.8.1-macos-arm64.dmg](../../releases/tag/desktop-v3.8.1) |
-| macOS 11 и новее, процессор Intel | 3.8.1 | [QSO-LOG-3.8.1-macos-x64.dmg](../../releases/tag/desktop-v3.8.1) |
-| Windows 10 и 11, 64 бит | 3.8.1 | [установщик](../../releases/tag/desktop-v3.8.1) `-setup.exe` или [QSO-LOG-3.8.1-windows-x64.zip](../../releases/tag/desktop-v3.8.1) |
-| Linux: Ubuntu 22.04+, Debian 12, Mint | 3.8.1 | [QSO-LOG-3.8.1-linux-amd64.deb](../../releases/tag/desktop-v3.8.1) |
-| Linux: ALT Linux, Fedora, openSUSE | 3.8.1 | [QSO-LOG-3.8.1-linux-amd64.rpm](../../releases/tag/desktop-v3.8.1) |
-| Raspberry Pi 3/4/5 и другие ARM, 64-битный Linux | 3.8.1 | [QSO-LOG-3.8.1-linux-arm64.deb](../../releases/tag/desktop-v3.8.1), [QSO-LOG-3.8.1-linux-arm64.rpm](../../releases/tag/desktop-v3.8.1) |
-| Linux с Flatpak: любой дистрибутив, Steam Deck, Fedora Silverblue | 3.8.1 | [QSO-LOG-3.8.1-linux-amd64.flatpak](../../releases/tag/desktop-v3.8.1), для ARM — `-linux-arm64.flatpak` |
+| macOS 11 и новее, процессор Apple (M1 и новее) | 3.8.3 | [QSO-LOG-3.8.3-macos-arm64.dmg](../../releases/tag/desktop-v3.8.3) |
+| macOS 11 и новее, процессор Intel | 3.8.3 | [QSO-LOG-3.8.3-macos-x64.dmg](../../releases/tag/desktop-v3.8.3) |
+| Windows 10 и 11, 64 бит | 3.8.3 | [установщик](../../releases/tag/desktop-v3.8.3) `-setup.exe` или [QSO-LOG-3.8.3-windows-x64.zip](../../releases/tag/desktop-v3.8.3) |
+| Linux: Ubuntu 22.04+, Debian 12, Mint | 3.8.3 | [QSO-LOG-3.8.3-linux-amd64.deb](../../releases/tag/desktop-v3.8.3) |
+| Linux: ALT Linux, Fedora, openSUSE | 3.8.3 | [QSO-LOG-3.8.3-linux-amd64.rpm](../../releases/tag/desktop-v3.8.3) |
+| Raspberry Pi 3/4/5 и другие ARM, 64-битный Linux | 3.8.3 | [QSO-LOG-3.8.3-linux-arm64.deb](../../releases/tag/desktop-v3.8.3), [QSO-LOG-3.8.3-linux-arm64.rpm](../../releases/tag/desktop-v3.8.3) |
+| Linux с Flatpak: любой дистрибутив, Steam Deck, Fedora Silverblue | 3.8.3 | [QSO-LOG-3.8.3-linux-amd64.flatpak](../../releases/tag/desktop-v3.8.3), для ARM — `-linux-arm64.flatpak` |
 
 Как установить: [Android](#android) · [часы](#часы-wear-os) · [macOS](#macos) · [Windows](#windows) · [Linux](#linux).
 Без установки: [QSO-LOG Web](https://qso-log.ru/app/) — облегчённая версия в браузере (журнал, страна и расстояние, повторы, ADIF и CSV, статистика, CAT в Chrome и Edge); работает без интернета и ставится на главный экран. Журнал хранится только в браузере.
@@ -104,6 +104,8 @@ QSO-LOG — аппаратный журнал радиолюбителя. Раб
 
 - Дату и время можно набирать одними цифрами (с 2.9.6): `1234` → 12:34, `931` → 09:31, `1411` → 14.11 этого года,
   `141126` → 14.11.2026 — точки и двоеточие ставятся сами. ↑ и ↓ в поле — на минуту или день.
+  На Android дату можно выбрать по календарю, а время на циферблате (с 3.8.3): долгое нажатие на поле или кнопки под ним.
+- Вида связи нет среди кнопок — нажмите «+» в том же ряду (с 3.8.3): там виды, выключенные в настройках.
 - Со второй буквы под полем появляются позывные из вашего журнала. Можно выбрать, а не набирать целиком.
 - С четвёртой буквы программа ищет корреспондента на QRZ.ru (и на QRZ.com) и заполняет имя, город и локатор.
 - Жёлтая плашка показывает, сколько раз вы уже работали с этим позывным и когда последний раз. Если связи были
@@ -543,7 +545,8 @@ USB-звука у трансивера нет, подойдёт внешняя U
 `*` — любые буквы), новая страна, новая область России, новый диапазон для страны. Отметка «новая область» есть и в
 самом списке спотов: регион по букве после цифры позывного, как в дипломе «Регионы России». На телефоне можно держать
 кластер в фоне — в шторке висит значок «DX-кластер на связи»; на компьютере уведомления показывает система. Один
-позывной на диапазоне — не чаще раза в 30 минут. **На карте QSO** споты видны точками в центре страны (переключатель
+позывной на диапазоне — не чаще раза в 30 минут. С версии 3.8.3 можно выбрать диапазоны и виды связи и задать тихие часы,
+а на Android кнопка «На частоту» в уведомлении перестраивает трансивер. **На карте QSO** споты видны точками в центре страны (переключатель
 «Споты кластера»), там же **серая зона** — ночная сторона Земли сейчас, обновляется каждую минуту.
 
 ## Режим соревнований
@@ -1181,6 +1184,7 @@ OpenStreetMap (уходит только набранное название), �
   прямо в QSO-LOG и уходят в LoTW по кнопке — и с телефона, и с компьютера. Позывной и страна берутся из сертификата,
   локатор — из «Моей станции», зоны CQ и ITU можно указать. Связи с другим позывным станции (например, `/P`, для
   которого нужен свой сертификат) и вне срока сертификата не подписываются, программа об этом скажет.
+  Файл, сохранённый в TQSL без пароля, на Android загружается с версии 3.8.3.
 - **Подтверждения LoTW** (с версии 2.7.0): с логином и паролем сайта LoTW ⋮ → «Экспорт и импорт» → **«Подтверждения
   LoTW»** скачивает подтверждения с прошлой загрузки. Подтверждённые связи отмечаются (`LOTW_QSL_RCVD`, дата видна в
   карточке) и в журнале **подсвечиваются зелёным** со значком ✓.
@@ -1557,7 +1561,7 @@ QSO» такой же бланк открывается в своём окне. 
 
 ### Android
 
-1. Скачайте `QSO-LOG-3.8.1.apk` со [страницы релиза](../../releases/tag/v3.8.1).
+1. Скачайте `QSO-LOG-3.8.3.apk` со [страницы релиза](../../releases/tag/v3.8.3).
 2. Откройте файл на телефоне. Android может попросить разрешить установку из этого источника — разрешите.
 
 ### Часы Wear OS
@@ -1587,9 +1591,9 @@ adb install -r QSO-LOG-3.8.1-watch.apk
 
 ### macOS
 
-1. Скачайте со [страницы релиза](../../releases/tag/desktop-v3.8.1) файл для своего Mac:
-   - `QSO-LOG-3.8.1-macos-arm64.dmg`, если процессор Apple (M1 и новее);
-   - `QSO-LOG-3.8.1-macos-x64.dmg`, если Intel.
+1. Скачайте со [страницы релиза](../../releases/tag/desktop-v3.8.3) файл для своего Mac:
+   - `QSO-LOG-3.8.3-macos-arm64.dmg`, если процессор Apple (M1 и новее);
+   - `QSO-LOG-3.8.3-macos-x64.dmg`, если Intel.
 
    Узнать, какой у вас, можно в меню  → «Об этом Mac».
 2. Откройте DMG и перетащите QSO-LOG в «Программы».
@@ -1599,8 +1603,8 @@ adb install -r QSO-LOG-3.8.1-watch.apk
 
 ### Windows
 
-1. Скачайте `QSO-LOG-3.8.1-windows-x64.zip` со [страницы релиза](../../releases/tag/desktop-v3.8.1).
-2. Или скачайте установщик `QSO-LOG-3.8.1-windows-x64-setup.exe` (с версии 3.7): он ставит программу без прав
+1. Скачайте `QSO-LOG-3.8.3-windows-x64.zip` со [страницы релиза](../../releases/tag/desktop-v3.8.3).
+2. Или скачайте установщик `QSO-LOG-3.8.3-windows-x64-setup.exe` (с версии 3.7): он ставит программу без прав
    администратора, добавляет её в меню «Пуск» и обновляет прежнюю версию. Журнал при обновлении и удалении остаётся.
    Тогда пункт про архив не нужен.
 3. Распакуйте архив целиком, например в «Документы». Прямо из архива программа не запустится.
@@ -1619,10 +1623,10 @@ adb install -r QSO-LOG-3.8.1-watch.apk
 
 **Ubuntu, Debian, Mint — пакет DEB**
 
-1. Скачайте `QSO-LOG-3.8.1-linux-amd64.deb` со [страницы релиза](../../releases/tag/desktop-v3.8.1).
+1. Скачайте `QSO-LOG-3.8.3-linux-amd64.deb` со [страницы релиза](../../releases/tag/desktop-v3.8.3).
 2. Установите двойным щелчком или из терминала:
    ```bash
-   sudo apt install ./QSO-LOG-3.8.1-linux-amd64.deb
+   sudo apt install ./QSO-LOG-3.8.3-linux-amd64.deb
    ```
 3. QSO-LOG появится в меню приложений, в разделе «Любительское радио».
 
@@ -1630,24 +1634,24 @@ adb install -r QSO-LOG-3.8.1-watch.apk
 
 **ALT Linux, Fedora, openSUSE — пакет RPM**
 
-Скачайте `QSO-LOG-3.8.1-linux-amd64.rpm` с той же страницы и установите из терминала в папке с файлом:
+Скачайте `QSO-LOG-3.8.3-linux-amd64.rpm` с той же страницы и установите из терминала в папке с файлом:
 
 ```bash
 su -                                                        # ALT Linux: права администратора
 apt-get update
-apt-get install /полный/путь/QSO-LOG-3.8.1-linux-amd64.rpm
+apt-get install /полный/путь/QSO-LOG-3.8.3-linux-amd64.rpm
 
-sudo dnf install ./QSO-LOG-3.8.1-linux-amd64.rpm            # Fedora
-sudo zypper install --allow-unsigned-rpm ./QSO-LOG-3.8.1-linux-amd64.rpm   # openSUSE
+sudo dnf install ./QSO-LOG-3.8.3-linux-amd64.rpm            # Fedora
+sudo zypper install --allow-unsigned-rpm ./QSO-LOG-3.8.3-linux-amd64.rpm   # openSUSE
 ```
 
 Удалить: в ALT Linux — `apt-get remove qso-log` от администратора, в Fedora — `sudo dnf remove qso-log`, в openSUSE — `sudo zypper remove qso-log`. Журнал останется.
 
 **Любой Linux с Flatpak** (с 3.8): Steam Deck, Fedora Silverblue, Mint, Ubuntu и другие. Скачайте
-`QSO-LOG-3.8.1-linux-amd64.flatpak` (на ARM — `-linux-arm64.flatpak`) и установите:
+`QSO-LOG-3.8.3-linux-amd64.flatpak` (на ARM — `-linux-arm64.flatpak`) и установите:
 
 ```bash
-flatpak install --user QSO-LOG-3.8.1-linux-amd64.flatpak
+flatpak install --user QSO-LOG-3.8.3-linux-amd64.flatpak
 flatpak run ru.qso_log.QSOLOG              # или из меню приложений
 ```
 
@@ -1658,8 +1662,8 @@ flatpak run ru.qso_log.QSOLOG              # или из меню приложе
 Кнопка «Обновить» в программе скачивает пакет того же вида, из которого она установлена: DEB, RPM или Flatpak.
 
 **Raspberry Pi** (с 3.4): Pi 3, 4 или 5 с 64-битной Raspberry Pi OS (или другой 64-битный Linux на ARM). Скачайте
-`QSO-LOG-3.8.1-linux-arm64.deb` и установите так же: `sudo apt install ./QSO-LOG-3.8.1-linux-arm64.deb`.
-Для ALT Linux и Fedora на ARM есть `QSO-LOG-3.8.1-linux-arm64.rpm`.
+`QSO-LOG-3.8.3-linux-arm64.deb` и установите так же: `sudo apt install ./QSO-LOG-3.8.3-linux-arm64.deb`.
+Для ALT Linux и Fedora на ARM есть `QSO-LOG-3.8.3-linux-arm64.rpm`.
 Для 32-битной системы пакета нет: графическая библиотека Compose бывает только 64-битной.
 
 ### Работа в терминале

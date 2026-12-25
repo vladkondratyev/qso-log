@@ -194,6 +194,36 @@ fun CallPhoto(url: String, modifier: Modifier = Modifier, name: String = "", cor
     if (big) PhotoViewer(b, onSave = { savePhotoFile(bytes, name) }) { big = false }
 }
 
+/** "Из файла": a picture of the user's own as the station's photo; null — the dialog was closed. */
+internal fun pickPhotoFile(): java.io.File? {
+    val d = java.awt.FileDialog(null as java.awt.Frame?, tr("Фото корреспондента"), java.awt.FileDialog.LOAD)
+    val kinds = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp")
+    d.setFilenameFilter { _, n -> n.substringAfterLast('.').lowercase() in kinds }
+    // Windows has no filename filter in this dialog, it takes a mask.
+    if (System.getProperty("os.name").startsWith("Windows")) d.file = kinds.joinToString(";") { "*.$it" }
+    ru.r3xed.qsolog.FileDirs.show(d)
+    return d.file?.let { java.io.File(d.directory, it) }
+}
+
+/** The picture of [f], no larger than 1600 px a side (a camera's is many megabytes); null when it is not a picture. */
+internal fun ownPhotoBytes(f: java.io.File): ByteArray? {
+    if (f.length() !in 1..60_000_000L) return null
+    val bytes = f.readBytes()
+    val img = runCatching { org.jetbrains.skia.Image.makeFromEncoded(bytes) }.getOrNull() ?: return null
+    val k = 1600f / maxOf(img.width, img.height)
+    if (k >= 1f && bytes.size <= 2_000_000) return bytes
+    val w = (img.width * minOf(k, 1f)).toInt().coerceAtLeast(1)
+    val h = (img.height * minOf(k, 1f)).toInt().coerceAtLeast(1)
+    val to = org.jetbrains.skia.Surface.makeRasterN32Premul(w, h)
+    // JPEG has no transparency: a transparent PNG goes on white.
+    to.canvas.clear(org.jetbrains.skia.Color.WHITE)
+    to.canvas.drawImageRect(
+        img, org.jetbrains.skia.Rect.makeWH(img.width.toFloat(), img.height.toFloat()), org.jetbrains.skia.Rect.makeWH(w.toFloat(), h.toFloat()),
+        org.jetbrains.skia.SamplingMode.MITCHELL, null, true,
+    )
+    return to.makeImageSnapshot().encodeToData(org.jetbrains.skia.EncodedImageFormat.JPEG, 88)?.bytes
+}
+
 /** "Сохранить фото": the file as it came from the callbook (full size), to a place the user picks. */
 internal fun savePhotoFile(bytes: ByteArray, name: String) {
     val ext = ru.r3xed.qsolog.data.QsoPhotos.extension(bytes)
