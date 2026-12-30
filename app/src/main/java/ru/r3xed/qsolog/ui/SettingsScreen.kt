@@ -58,6 +58,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.FileDownload
@@ -114,6 +115,7 @@ import ru.r3xed.qsolog.cat.CatStatus
 import ru.r3xed.qsolog.digi.DigiStatus
 import ru.r3xed.qsolog.digi.describe
 import ru.r3xed.qsolog.digi.localAddresses
+import ru.r3xed.qsolog.cat.RigProfiles
 import ru.r3xed.qsolog.cat.Rigs
 import ru.r3xed.qsolog.cat.describe
 import ru.r3xed.qsolog.cat.short
@@ -1287,6 +1289,21 @@ private fun CatSettings(vm: AppViewModel) {
         ActionButton(tr("Переподключить"), Icons.Filled.Refresh, vm::restartCat)
     }
 
+    if (c.enabled || vm.rigProfiles.list.isNotEmpty()) {
+        Section(tr("Мои трансиверы"))
+        val rigs = vm.rigProfiles
+        rigs.list.chunked(2).forEach { row ->
+            Choice(row.map { p -> p.id to if (p.id == rigs.active) RigProfiles.name(p.copy(values = mapOf("cat_rig" to c.rig))) else RigProfiles.name(p) }, rigs.active) { vm.switchRig(it) }
+        }
+        rigs.current?.let { p -> SettingField(tr("Название трансивера"), p.title, vm::renameRig) }
+        ActionButton(tr("Добавить трансивер"), Icons.Filled.Add, vm::addRig)
+        if (rigs.list.size > 1) ActionButton(tr("Убрать этот трансивер из списка"), Icons.Filled.Delete, vm::deleteRig)
+        Note(
+            if (rigs.list.isEmpty()) tr("Два трансивера, например КВ и УКВ? Добавьте второй и переключайтесь одной кнопкой. На связи всегда один.")
+            else tr("Модель, порт, скорость, адрес, порт ключа и PTT у каждого свои. Переключает и пункт «Следующий трансивер» в меню."),
+        )
+    }
+
     Section(tr("Трансивер"))
     var rigMenu by remember { mutableStateOf(false) }
     Box {
@@ -1367,8 +1384,7 @@ private fun CatSettings(vm: AppViewModel) {
     }
     if (!c.protocol.network && c.link == CatLinkType.USB) {
         Section(tr("Скорость порта, бод"))
-        Choice(Rigs.BAUDS.take(3).map { it to it.toString() }, c.baud) { vm.changeCat(c.copy(baud = it)) }
-        Choice(Rigs.BAUDS.drop(3).map { it to it.toString() }, c.baud) { vm.changeCat(c.copy(baud = it)) }
+        Rigs.BAUDS.chunked(4).forEach { row -> Choice(row.map { it to it.toString() }, c.baud) { vm.changeCat(c.copy(baud = it)) } }
         Note(tr("Как в меню трансивера (у ICOM: «CI-V USB Baud Rate» или «CI-V Baud Rate»). Если там «Auto» — подойдёт любая."))
         if (c.protocol != CatProtocol.ICOM) Note(tr("Если трансивер молчит, программа сама переберёт скорости и запомнит ту, на которой он ответил."))
         SwitchRow(tr("Держать линию RTS включённой"), c.rtsOn) { vm.changeCat(c.copy(rts = it)) }
@@ -1380,12 +1396,18 @@ private fun CatSettings(vm: AppViewModel) {
             value = text,
             onValueChange = { v ->
                 text = v.uppercase().filter { it in "0123456789ABCDEF" }.take(2)
-                text.toIntOrNull(16)?.takeIf { it in 1..0xDF }?.let { if (it != c.civAddress) vm.changeCat(c.copy(civAddress = it)) }
+                // Both digits first: saved after one, "4" became 04 and 40 could not be typed.
+                text.takeIf { it.length == 2 }?.toIntOrNull(16)?.takeIf { it in 1..0xDF }?.let { if (it != c.civAddress) vm.changeCat(c.copy(civAddress = it)) }
             },
             modifier = Modifier.fillMaxWidth(),
             label = { Text(tr("Адрес CI-V (hex)")) },
             singleLine = true,
-            supportingText = { Text(tr("Заводской для %s — %sh. Если трансивер не ответит, программа сама переберёт заводские адреса.", Rigs.title(model), "%02X".format(model.civ))) },
+            supportingText = {
+                Text(
+                    if (c.civProbe) tr("Заводской для %s — %sh. Если трансивер не ответит, программа сама переберёт заводские адреса.", Rigs.title(model), "%02X".format(model.civ))
+                    else tr("Заводской для %s — %sh. Введён свой адрес: другие программа не перебирает.", Rigs.title(model), "%02X".format(model.civ)),
+                )
+            },
             textStyle = TextStyle(fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 22.sp),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrect = false, keyboardType = KeyboardType.Ascii),
             shape = RoundedCornerShape(12.dp),

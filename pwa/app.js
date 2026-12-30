@@ -5,7 +5,7 @@
  * What a browser allows of the full app: the log and the card, the country by prefix (cty.dat by AD1C), distance and
  * bearing by locator, repeat contacts, ADIF import and export, CSV, statistics, CAT over Web Serial, offline work.
  */
-const VERSION = '3.8.3';
+const VERSION = '3.8.4';
 
 // ---------- texts ----------
 

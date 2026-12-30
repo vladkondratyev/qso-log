@@ -258,15 +258,27 @@ fun CwSettings(vm: AppViewModel) {
     }
     Note(tr("Два набора F1–F8: «Контест» работает в режиме соревнований, «Повседневные» — в обычной карточке QSO. Переключаются сами."))
     c.messagesFor(contestSet).forEachIndexed { i, m ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = c.namesFor(contestSet)[i],
+            onValueChange = { v -> vm.changeCw(c.withName(contestSet, i, v)) },
+            modifier = Modifier.weight(0.34f), singleLine = true,
+            label = { Text(tr("Название"), maxLines = 1) },
+            placeholder = { Text(CwConfig.buttonText("", m), maxLines = 1) },
+            textStyle = TextStyle(fontWeight = FontWeight.Bold, fontSize = 16.sp),
+            shape = RoundedCornerShape(12.dp),
+        )
         OutlinedTextField(
             value = m,
             onValueChange = { v -> vm.changeCw(c.withMessage(contestSet, i, v.uppercase())) },
-            modifier = Modifier.fillMaxWidth(), singleLine = true,
+            modifier = Modifier.weight(0.66f), singleLine = true,
             label = { Text(KeyMap.label(KeyAction.entries.first { it.cwMessage == i }, false).ifEmpty { tr("Сообщение %s", i + 1) }) },
             textStyle = TextStyle(fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 18.sp),
             shape = RoundedCornerShape(12.dp),
         )
+        }
     }
+    Note(tr("Название видно на кнопке. Пустое — на кнопке первое слово сообщения."))
     Note(CwMacros.HELP)
     ActionButton(tr("Проверить: передать «VVV»"), Icons.Filled.PlayArrow) { vm.testCw() }
     Note(tr("Сообщения передаются, когда в карточке QSO выбран вид CW: клавиши F1–F8 (их можно переназначить в «Дополнительных настройках»), кнопки под частотой, Esc — остановить, PageUp и PageDown (или Alt+↑ и Alt+↓) — скорость. Так работает N1MM: программа замыкает ключ линией DTR или RTS USB-адаптера."))

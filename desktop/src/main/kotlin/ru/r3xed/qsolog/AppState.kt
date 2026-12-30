@@ -122,10 +122,12 @@ enum class Pane {
     Awards,
     /** Band conditions from free services, seen from the station's QTH. */
     Propagation,
+    /** Passes of the amateur satellites over the station. */
+    Satellites,
 }
 
 /** A map layer and the service it comes from. */
-val MAP_LAYER_SOURCE = mapOf("muf" to "kc2g", "drap" to "drap", "aurora" to "aurora", "heard" to "psk")
+val MAP_LAYER_SOURCE = mapOf("muf" to setOf("kc2g"), "drap" to setOf("drap"), "aurora" to setOf("aurora"), "heard" to setOf("psk", "wspr"))
 
 /** The contest card's message when the received number is missing; the card then puts the cursor in that field. */
 val CONTEST_RCVD_ERROR get() = tr("Введите принятый код")
@@ -734,6 +736,8 @@ class AppState {
             "awards" -> openAwards()
             "history" -> openHistory()
             "station" -> nextStation()
+            "nextrig" -> nextRig()
+            "satellites" -> openSatellites()
             "keys" -> showKeys = true
             "commands" -> showPalette = true
             "table" -> toggleTableMode()
@@ -748,6 +752,7 @@ class AppState {
     fun lackOf(id: String): String? = when (id) {
         "rig" -> if (catConfig.enabled || rig != null) null else tr("Появится, когда подключите трансивер (CAT)")
         "sheet" -> if (SheetSync.isScriptUrl(sheetUrl)) null else tr("Появится, когда укажете адрес Google Таблицы")
+        "nextrig" -> if (rigProfiles.list.size > 1) null else tr("Появится, когда «Моих трансиверов» станет два")
         "station" -> if (stations.size > 1) null else tr("Появится, когда «Моих станций» станет две")
         else -> null
     }
@@ -757,6 +762,7 @@ class AppState {
         when (id) {
             "rig" -> openSettings(page = SettingsPage.HARDWARE)
             "station" -> openSettings(stations = true)
+            "nextrig" -> openSettings(page = SettingsPage.HARDWARE)
             else -> { openSettings(); settingsFocus = "Журнал связей" } // no-tr
         }
     }
@@ -769,7 +775,7 @@ class AppState {
         val state = prefs.text("ui_offer")
         if (firstInstall) { prefs.putText("ui_offer", MenuOffer.DONE); prefs.putText("ui_fresh", MenuOffer.DONE); return }
         menuOffer = MenuOffer.functions(false, menuLayout, simpleUi, state)
-        columnOffer = MenuOffer.due(state) && ru.r3xed.qsolog.ui.TableColumn.UPLOAD !in tableColumns
+        columnOffer = MenuOffer.answered(state) < 38 && ru.r3xed.qsolog.ui.TableColumn.UPLOAD !in tableColumns
         if (menuOffer.isEmpty() && !columnOffer && MenuOffer.due(state)) prefs.putText("ui_offer", MenuOffer.DONE)
     }
     fun offerAnswered() { menuOffer = emptyList(); columnOffer = false; prefs.putText("ui_offer", MenuOffer.DONE) }
@@ -1128,7 +1134,7 @@ class AppState {
         scope.launch { retryPendingLookups() }
         KeyMap.custom = KeyMap.decode(prefs.keymap)
         scope.launch { restartCat() }
-        scope.launch { restartDigi() }
+        scope.launch { restartDigi(); restartFldigi() }
         scope.launch { remote.restart() }
         scope.launch { wifi.start() }
         scope.launch { restartCw() }
@@ -3286,6 +3292,55 @@ class AppState {
         session.start()
     }
 
+    // ---------- my transceivers (GitHub #26): one in work, its settings are [catConfig] and [cwConfig] ----------
+
+    /** "Мои трансиверы"; the list is empty while there is only the one set up. */
+    var rigProfiles by mutableStateOf(prefs.rigProfiles); private set
+
+    private fun saveRigs(s: ru.r3xed.qsolog.cat.RigProfiles.State) {
+        rigProfiles = s
+        prefs.rigProfiles = s
+    }
+
+    /** Another transceiver in work: CAT leaves the one's port and opens the other's; the telegraph key moves along. */
+    fun switchRig(id: String) {
+        val s = rigProfiles.synced(catConfig, cwConfig)
+        val p = s.list.firstOrNull { it.id == id } ?: return
+        if (id == s.active) return
+        // Never leave a radio on the air behind.
+        stopCw()
+        val on = catConfig.enabled
+        saveRigs(s.copy(active = id))
+        val cat = ru.r3xed.qsolog.cat.RigProfiles.cat(catConfig, p)
+        val cw = ru.r3xed.qsolog.cat.RigProfiles.cw(cwConfig, p)
+        // The key may sit on the CAT's own port: the old link goes first.
+        if (cw != cwConfig) changeCw(cw)
+        if (cat != catConfig) changeCat(cat)
+        if (on) restartCat()
+    }
+
+    /** Ctrl+Shift+G: the next of one's transceivers, round. */
+    fun nextRig() {
+        val p = rigProfiles.next() ?: run { say(tr("Трансивер один: второй добавьте в настройках, «Оборудование и программы»")); return }
+        switchRig(p.id)
+        say(tr("Трансивер: %s", ru.r3xed.qsolog.cat.RigProfiles.name(p)))
+    }
+
+    fun addRig() {
+        stopCw()
+        saveRigs(rigProfiles.added(java.util.UUID.randomUUID().toString(), java.util.UUID.randomUUID().toString(), catConfig, cwConfig))
+    }
+
+    fun renameRig(title: String) = saveRigs(rigProfiles.renamed(title.take(24)))
+
+    /** Takes the transceiver in work off the list; the next one goes to work. */
+    fun deleteRig() {
+        val old = rigProfiles.active
+        val next = rigProfiles.next() ?: return
+        switchRig(next.id)
+        saveRigs(rigProfiles.removed(old))
+    }
+
     // ---------- an SDR on TCI kept on the transceiver's frequency (SDRoxide as the TS-590's panorama) ----------
 
     var sdrStatus by mutableStateOf<CatStatus>(CatStatus.Off); private set
@@ -3427,7 +3482,7 @@ class AppState {
      * A card being filled by hand, an opened contact or another pane is left alone: the contact is logged as before.
      * The window is not brought forward: the keyboard stays with WSJT-X.
      */
-    private fun onDigiDx(m: ru.r3xed.qsolog.digi.Wsjtx.Message.Status) {
+    private fun onDigiDx(m: ru.r3xed.qsolog.digi.Wsjtx.Message.Status, openCard: Boolean = digiConfig.openCard) {
         val dx = m.dxCall.trim().uppercase()
         // The station just logged is called again (DX Call unchanged, transmitting): the card opens anew and shows the
         // repeat (GitHub #17); otherwise Status repeats itself every second and only a change counts.
@@ -3437,7 +3492,7 @@ class AppState {
         if (dx == digiDx && !again) return
         digiDx = dx
         digiLoggedCall = ""
-        if (!digiConfig.openCard) return
+        if (!openCard) return
         if (dx.isEmpty()) {
             if (digiCardOpen && form.comment.isBlank() && form.audio.isBlank() && cardRecordingSince == null) {
                 digiCardSession = -1
@@ -3899,7 +3954,7 @@ class AppState {
         keyer?.wpm = c.wpm
         // The beep's loudness and pitch change while it plays: no new keyer for them.
         cwTone?.let { it.volume = c.sidetoneVolume; it.hz = c.sidetoneHz }
-        if (c.copy(wpm = old.wpm, messages = old.messages, contestMessages = old.contestMessages, sidetoneVolume = old.sidetoneVolume, sidetoneHz = old.sidetoneHz) != old) restartCw()
+        if (c.copy(wpm = old.wpm, messages = old.messages, contestMessages = old.contestMessages, names = old.names, contestNames = old.contestNames, sidetoneVolume = old.sidetoneVolume, sidetoneHz = old.sidetoneHz) != old) restartCw()
         // The hand keyer counts its dots from the speed: a new speed, a new keyer at the next key.
         else if (c.wpm != old.wpm) closeCwHand(keepTape = true)
     }
@@ -4060,6 +4115,7 @@ class AppState {
         get() = cwConfig.enabled && form.mode == "CW" && (pane == Pane.Edit || pane == Pane.Contest)
 
     /** The messages F1–F8 in use: the contest set while the contest mode is open, the everyday one otherwise. */
+    val cwNames: List<String> get() = cwConfig.namesFor(pane == Pane.Contest)
     val cwMessages: List<String> get() = cwConfig.messagesFor(pane == Pane.Contest)
 
     fun cwText(i: Int): String {
@@ -4365,6 +4421,96 @@ class AppState {
         pane = Pane.Propagation
     }
 
+    // ---------- satellites ----------
+
+    private val satDir get() = java.io.File(AppDirs.data, "satellites")
+    var satPasses by mutableStateOf<List<ru.r3xed.qsolog.data.SatPass>>(emptyList()); private set
+    /** When the orbits in use were fetched, 0 — there are none yet. */
+    var satOrbitsAt by mutableStateOf(0L); private set
+    var satLoading by mutableStateOf(false); private set
+    var satError by mutableStateOf<String?>(null); private set
+    /** All satellites of the catalogue, not only those one works through; and the least height of a pass, degrees. */
+    var satAll by mutableStateOf(prefs.text("sat_all") == "true"); private set
+    var satMinEl by mutableStateOf(prefs.text("sat_min").toIntOrNull() ?: 5); private set
+    var satPick by mutableStateOf<ru.r3xed.qsolog.data.SatPass?>(null); private set
+    /** The picked satellite's frequencies; null — being asked for. */
+    var satTx by mutableStateOf<List<ru.r3xed.qsolog.data.SatTransmitter>?>(null); private set
+    var satTxError by mutableStateOf(false); private set
+    var satTxPick by mutableStateOf(0)
+    /** The satellite whose track is drawn on the QSO map. */
+    var mapSatellite by mutableStateOf<ru.r3xed.qsolog.data.Satellite?>(null)
+    private var satJob: Job? = null
+    private var satTxJob: Job? = null
+
+    fun openSatellites() { pane = Pane.Satellites }
+
+    fun changeSatFilter(all: Boolean = satAll, minEl: Int = satMinEl) {
+        satAll = all; satMinEl = minEl
+        prefs.putText("sat_all", all.toString()); prefs.putText("sat_min", minEl.toString())
+        refreshSatellites()
+    }
+
+    /** The passes of the next day from the kept orbits at once, then again if newer orbits came. */
+    fun refreshSatellites() {
+        val qth = settings.myPosition ?: return
+        satJob?.cancel()
+        satJob = scope.launch {
+            satLoading = true
+            try {
+                suspend fun show() {
+                    val all = satAll; val min = satMinEl
+                    val (at, list) = withContext(Dispatchers.Default) {
+                        val (sats, at) = ru.r3xed.qsolog.data.Satellites.kept(satDir)
+                        (if (sats.isEmpty()) 0L else at) to ru.r3xed.qsolog.data.Satellites.passes(sats.filter { all || it.working }, qth, System.currentTimeMillis(), minEl = min.toDouble())
+                    }
+                    satOrbitsAt = at
+                    satPasses = list
+                    // The same pass stays picked over a new count.
+                    satPick?.let { was -> satPick = list.firstOrNull { it.sat.norad == was.sat.norad && kotlin.math.abs(it.top - was.top) < 600_000 } }
+                    if (satPick == null) list.firstOrNull()?.let { if (true) pickSatPass(it) }
+                }
+                show()
+                try {
+                    if (withContext(Dispatchers.IO) { ru.r3xed.qsolog.data.Satellites.refresh(satDir, USER_AGENT) }) show()
+                    satError = null
+                } catch (e: kotlinx.coroutines.CancellationException) { throw e
+                } catch (e: Exception) { satError = e.message ?: e.javaClass.simpleName }
+            } finally {
+                satLoading = false
+            }
+        }
+    }
+
+    fun pickSatPass(p: ru.r3xed.qsolog.data.SatPass?) {
+        val same = p != null && p.sat.norad == satPick?.sat?.norad && satTx != null && !satTxError
+        satPick = p
+        if (same) return
+        satTx = null; satTxError = false; satTxPick = 0
+        satTxJob?.cancel()
+        if (p != null) satTxJob = scope.launch {
+            val r = withContext(Dispatchers.IO) { runCatching { ru.r3xed.qsolog.data.Satellites.transmitters(satDir, p.sat.norad, USER_AGENT) } }
+            satTx = r.getOrDefault(emptyList())
+            satTxError = r.isFailure
+        }
+    }
+
+    /** A new card for a contact through the picked satellite. CAT does not follow on it: the radio shows only one of the two frequencies. */
+    fun newSatQso() {
+        val p = satPick ?: return
+        newQso()
+        catWrote = null
+        val c = ru.r3xed.qsolog.data.Satellites.card(p.sat, satTx?.getOrNull(satTxPick)?.takeIf { it.twoWay }, form.mode)
+        c.mode?.let { form = withMode(form, it) }
+        form = form.copy(freq = c.freqMhz, band = c.band.ifEmpty { form.band }, adif = form.adif + c.adif, bandRxFollows = "BAND_RX" !in c.adif, freqRxFollows = "FREQ_RX" !in c.adif)
+        formOriginal = form
+        editReturn = Pane.Satellites
+    }
+
+    fun satOnMap() {
+        mapSatellite = satPick?.sat
+        openMap()
+    }
+
     /** A beacon of NCDXF: the radio to its frequency, CW. */
     fun tuneBeacon(khz: Double) {
         if (!rigControllable) return
@@ -4380,7 +4526,7 @@ class AppState {
     fun toggleMapLayer(l: String) {
         mapLayers = if (l in mapLayers) mapLayers - l else mapLayers + l
         prefs.putText("map_layers", mapLayers.joinToString(","))
-        refreshPropagation(setOf(MAP_LAYER_SOURCE.getValue(l)))
+        refreshPropagation(MAP_LAYER_SOURCE.getValue(l))
     }
 
     /** The QSO map: spots of the DX cluster and the grey line on it. */
@@ -4975,7 +5121,45 @@ class AppState {
     /** The app closes: the cluster connection goes too. */
     fun stopDxCluster() = stopDx()
 
+    // ---------- fldigi (its XML-RPC) ----------
+
+    var fldigiConfig by mutableStateOf(prefs.fldigi); private set
+    var fldigiStatus by mutableStateOf<DigiStatus>(DigiStatus.Off); private set
+    private var fldigiListener: ru.r3xed.qsolog.digi.FldigiListener? = null
+    private var fldigiRestartJob: Job? = null
+
+    fun changeFldigi(c: ru.r3xed.qsolog.digi.FldigiConfig) {
+        val old = fldigiConfig
+        if (c == old) return
+        fldigiConfig = c
+        prefs.fldigi = c
+        fldigiRestartJob?.cancel()
+        fldigiRestartJob = scope.launch {
+            if (c.enabled == old.enabled) delay(700)
+            restartFldigi()
+        }
+    }
+
+    fun restartFldigi() {
+        fldigiListener?.stop()
+        fldigiListener = null
+        fldigiStatus = DigiStatus.Off
+        val c = fldigiConfig
+        if (!c.enabled) return
+        lateinit var l: ru.r3xed.qsolog.digi.FldigiListener
+        l = ru.r3xed.qsolog.digi.FldigiListener(
+            c,
+            { st -> scope.launch { if (fldigiListener === l) fldigiStatus = st } },
+            { qsos, from -> scope.launch { if (fldigiListener === l) logDigi(qsos, from) } },
+            { call, mode -> scope.launch { if (fldigiListener === l) onDigiDx(ru.r3xed.qsolog.digi.Wsjtx.Message.Status("fldigi", 0, mode, call, false), c.openCard) } },
+        )
+        fldigiListener = l
+        l.start()
+    }
+
     fun stopDigi() {
+        fldigiListener?.stop()
+        fldigiListener = null
         digiListener?.stop()
         digiListener = null
     }

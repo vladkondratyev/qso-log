@@ -7,6 +7,19 @@ import kotlin.test.assertTrue
 
 class CwKeyerTest {
     @Test
+    fun namesOfTheButtons() {
+        // GitHub #25: one's own names of F1-F8, apart for the contest set; without one, the message's first word.
+        val c = CwConfig().withName(false, 0, "Общий вызов на диапазоне").withName(true, 0, "RDA")
+        assertEquals("Общий вызов ", c.namesFor(false)[0])
+        val back = CwConfig.fromMap(c.toMap())
+        assertEquals("RDA", back.namesFor(true)[0])
+        assertEquals("", back.namesFor(true)[1])
+        assertEquals("Общий вызов", CwConfig.buttonText(back.namesFor(false)[0], "CQ CQ"))
+        assertEquals("CALL", CwConfig.buttonText(" ", "{CALL} DE {MYCALL}"))
+        assertEquals(CwConfig().names, CwConfig.fromMap(emptyMap()).names)
+    }
+
+    @Test
     fun macros() {
         assertEquals("UA9DEMO 599 007", CwMacros.expand("{CALL} {RST} {NR}", "UA3DEMO", "ua9demo", "599", "007"))
         assertEquals("TU UA3DEMO", CwMacros.expand("tu {MYCALL} {NAME}", "UA3DEMO", "", "", ""))

@@ -11,8 +11,8 @@ android {
         applicationId = "ru.r3xed.qsolog"
         minSdk = 26
         targetSdk = 34
-        versionCode = 91
-        versionName = "3.8.3"
+        versionCode = 92
+        versionName = "3.8.4"
         // The FT8 decoder is native: phones, tablets and the emulator.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
     }

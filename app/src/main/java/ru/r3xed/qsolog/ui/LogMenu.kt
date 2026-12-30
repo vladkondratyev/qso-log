@@ -60,7 +60,7 @@ import ru.r3xed.qsolog.tr
  */
 fun logMenu(layout: MenuLayout, contest: Boolean): List<MenuEntry> =
     if (!contest) layout.entries
-    else listOf(MenuEntry("contest"), MenuEntry("contests"), MenuEntry("rig"), MenuEntry(MORE, items = listOf("transfer", "propagation", "sheet", "reference", "remote").map { MenuEntry(it) }), MenuEntry(MenuFn.SETTINGS))
+    else listOf(MenuEntry("contest"), MenuEntry("contests"), MenuEntry("rig"), MenuEntry(MORE, items = listOf("transfer", "propagation", "satellites", "sheet", "reference", "remote").map { MenuEntry(it) }), MenuEntry(MenuFn.SETTINGS))
 
 private const val MORE = "more"
 
@@ -139,7 +139,7 @@ private val KEYS = mapOf(
     "contest" to KeyAction.CONTEST_MODE, "rig" to KeyAction.RIG_PANEL, "propagation" to KeyAction.PROPAGATION, "sheet" to KeyAction.SYNC,
     "awards" to KeyAction.AWARDS, "history" to KeyAction.HISTORY, "reference" to KeyAction.REFERENCE, MenuFn.SETTINGS to KeyAction.SETTINGS,
     "dashboard" to KeyAction.DASHBOARD, "map" to KeyAction.MAP, "dx" to KeyAction.DX_CLUSTER, "online" to KeyAction.ONLINE_LOGS,
-    "backup" to KeyAction.BACKUP, "station" to KeyAction.NEXT_STATION,
+    "backup" to KeyAction.BACKUP, "station" to KeyAction.NEXT_STATION, "nextrig" to KeyAction.NEXT_RIG, "satellites" to KeyAction.SATELLITES,
 )
 
 @Composable

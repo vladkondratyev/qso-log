@@ -517,6 +517,13 @@ class Settings {
             file.outputStream().use { props.store(it, "QSO Log") }
         }
 
+    var fldigi: ru.r3xed.qsolog.digi.FldigiConfig
+        get() = ru.r3xed.qsolog.digi.FldigiConfig.fromMap(ru.r3xed.qsolog.digi.FldigiConfig.KEYS.associateWith { props.getProperty(it) })
+        set(v) {
+            v.toMap().forEach { (k, x) -> props.setProperty(k, x) }
+            file.outputStream().use { props.store(it, "QSO Log") }
+        }
+
     var digi: ru.r3xed.qsolog.digi.DigiConfig
         get() = ru.r3xed.qsolog.digi.DigiConfig.fromMap(ru.r3xed.qsolog.digi.DigiConfig.KEYS.associateWith { props.getProperty(it) })
         set(v) {
@@ -693,6 +700,21 @@ class Settings {
         set(v) = put("auto_update_check", v.toString())
 
     /** "Мои станции" (see ru.r3xed.qsolog.data.MyStations.encode) and the one in work. */
+    /** "Мои трансиверы" (see ru.r3xed.qsolog.cat.RigProfiles); their network passwords go with the other passwords. */
+    var rigProfiles: ru.r3xed.qsolog.cat.RigProfiles.State
+        get() = ru.r3xed.qsolog.cat.RigProfiles.State(
+            get("rig_profiles", "").let { t -> if (t.isEmpty()) emptyList() else ru.r3xed.qsolog.cat.RigProfiles.decode(t, loadPassword("rig_profile_passwords", "rig_profile_passwords")) },
+            get("rig_profile", ""),
+        )
+        set(v) {
+            val old = get("rig_profiles", "")
+            put("rig_profiles", ru.r3xed.qsolog.cat.RigProfiles.encode(v.list))
+            put("rig_profile", v.active)
+            val pw = ru.r3xed.qsolog.cat.RigProfiles.passwords(v.list)
+            // The keychain is asked only by those who have a password there to keep or to clear.
+            if (pw.isNotEmpty() || (old.isNotEmpty() && loadPassword("rig_profile_passwords", "rig_profile_passwords").isNotEmpty())) savePassword(pw, "rig_profile_passwords", "rig_profile_passwords")
+        }
+
     var stations: String
         get() = get("my_stations", "")
         set(v) = put("my_stations", v)

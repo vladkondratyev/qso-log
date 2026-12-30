@@ -6,6 +6,18 @@ import kotlin.test.assertTrue
 
 class PropagationTest {
     @Test
+    fun wsprSpots() {
+        // As db1.wspr.live answered on 30.12.2026 (FORMAT JSONCompact), callsigns made up.
+        val r = Propagation.parseWspr("""{"meta":[{"name":"time","type":"DateTime"}],"data":[[1798651320,"UA3DEMO","KO85","DL1DEMO","JO50kw","14097105",-21],[1798651320,"UA3DEMO","KO85","UA9DEMO","MO05",7040100,-9]],"rows":2}""")
+        assertEquals(listOf("DL1DEMO", "UA9DEMO"), r.map { it.receiver })
+        assertEquals(listOf("20m", "40m"), r.map { it.band })
+        assertEquals("WSPR" to -21, r[0].mode to r[0].snr)
+        assertTrue(Propagation.wsprQuery("ua3demo/p")!!.contains("tx_sign = 'UA3DEMO/P'"))
+        assertEquals(null, Propagation.wsprQuery("X' OR '1"))
+        assertEquals(1, Propagation.heardMeByBand(PropagationData(heardWspr = r, heardMe = r.take(1)).heard, LatLon(55.0, 37.0)).first { it.first == "20m" }.second)
+    }
+
+    @Test
     fun hamqslBandsAndVhf() {
         val xml = """<calculatedconditions><band name="80m-40m" time="day">Poor</band><band name="30m-20m" time="day">Good</band>
             <band name="80m-40m" time="night">Fair</band><band name="30m-20m" time="night">Poor</band></calculatedconditions>

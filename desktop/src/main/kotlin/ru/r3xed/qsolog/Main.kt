@@ -95,7 +95,7 @@ private fun shortcut(key: Key) = KeyShortcut(key, meta = IS_MAC, ctrl = !IS_MAC)
 private val MENU_ACTIONS = setOf(
     KeyAction.NEW_QSO, KeyAction.MAP, KeyAction.HISTORY, KeyAction.SETTINGS,
     KeyAction.DX_CLUSTER, KeyAction.PROPAGATION, KeyAction.AWARDS, KeyAction.REFERENCE, KeyAction.ONLINE_LOGS, KeyAction.LOTW_SYNC,
-    KeyAction.IMPORT_ADIF, KeyAction.SELECT_PART, KeyAction.BACKUP, KeyAction.LOG_VIEW, KeyAction.NEXT_STATION,
+    KeyAction.IMPORT_ADIF, KeyAction.SELECT_PART, KeyAction.BACKUP, KeyAction.LOG_VIEW, KeyAction.NEXT_STATION, KeyAction.NEXT_RIG, KeyAction.SATELLITES,
 ) + if (IS_MAC) setOf(KeyAction.FULL_SCREEN) else emptySet()
 
 /**
@@ -103,9 +103,10 @@ private val MENU_ACTIONS = setOf(
  * whose feature is in use. A hidden item's key is done by the window's key handler instead of the menu.
  */
 internal fun menuShows(state: AppState, a: KeyAction): Boolean = !state.simpleUi || when (a) {
-    KeyAction.AWARDS, KeyAction.PROPAGATION, KeyAction.HISTORY -> false
+    KeyAction.AWARDS, KeyAction.PROPAGATION, KeyAction.SATELLITES, KeyAction.HISTORY -> false
     KeyAction.LOTW_SYNC -> state.uploadProblem(ru.r3xed.qsolog.data.OnlineLog.LOTW) == null
     KeyAction.NEXT_STATION -> state.stations.size > 1
+    KeyAction.NEXT_RIG -> state.rigProfiles.list.size > 1
     else -> true
 }
 
@@ -264,6 +265,8 @@ fun main(args: Array<String>) {
             else if (hit(KeyAction.BACKUP)) { state.backupNow(); true }
             else if (hit(KeyAction.LOG_VIEW)) { state.toggleTableMode(); true }
             else if (hit(KeyAction.NEXT_STATION)) { state.outsideCard(state::nextStation); true }
+            else if (hit(KeyAction.SATELLITES)) { state.outsideCard(state::openSatellites); true }
+            else if (hit(KeyAction.NEXT_RIG)) { state.outsideCard(state::nextRig); true }
             // DX-кластер: arrows through the spots, Enter works one, S — one's own spot, digits — the band.
             else if (e.type == KeyEventType.KeyDown && state.pane == Pane.DxCluster && !state.dialogOpen && !mod && !e.isAltPressed && state.dxKey(dxKeyName(e))) true
             else if (e.type == KeyEventType.KeyDown && state.pane == Pane.Propagation && !mod && e.key == Key.F5) { state.refreshPropagation(force = true); true }
@@ -553,6 +556,7 @@ fun androidx.compose.ui.window.FrameWindowScope.AppMenuBar(state: AppState, m: M
             Item(tr("Дашборд"), onClick = state::openDashboard)
             if (menuShows(state, KeyAction.AWARDS)) Item(tr("Дипломы"), shortcut = menuShortcut(KeyAction.AWARDS), onClick = { state.outsideCard(state::openAwards) })
             if (menuShows(state, KeyAction.PROPAGATION)) Item(tr("Прохождение"), shortcut = menuShortcut(KeyAction.PROPAGATION), onClick = { state.outsideCard(state::openPropagation) })
+            if (menuShows(state, KeyAction.SATELLITES)) Item(tr("Спутники"), shortcut = menuShortcut(KeyAction.SATELLITES), onClick = { state.outsideCard(state::openSatellites) })
             Item(tr("Карта QSO"), shortcut = menuShortcut(KeyAction.MAP), onClick = state::openMap)
             if (menuShows(state, KeyAction.HISTORY)) Item(tr("История поиска"), shortcut = menuShortcut(KeyAction.HISTORY), onClick = state::openHistory)
             Separator()
@@ -562,6 +566,7 @@ fun androidx.compose.ui.window.FrameWindowScope.AppMenuBar(state: AppState, m: M
             if (full || state.catConfig.enabled || state.rig != null) Item(tr("Пульт трансивера"), enabled = state.catConfig.enabled || state.rig != null, onClick = { state.showRigPanel = true })
             if (full) Item(tr("Приём FT8 / FT4"), onClick = state::openFt8)
             Item(tr("CAT и программы…"), onClick = { state.openSettings(page = ru.r3xed.qsolog.SettingsPage.HARDWARE) })
+            if (menuShows(state, KeyAction.NEXT_RIG)) Item(tr("Следующий трансивер"), enabled = state.rigProfiles.list.size > 1, shortcut = menuShortcut(KeyAction.NEXT_RIG), onClick = { state.outsideCard(state::nextRig) })
             if (menuShows(state, KeyAction.NEXT_STATION)) {
                 Separator()
                 Item(tr("Следующая своя станция"), enabled = state.stations.size > 1, shortcut = menuShortcut(KeyAction.NEXT_STATION), onClick = { state.outsideCard(state::nextStation) })
@@ -657,6 +662,8 @@ fun paletteCommands(state: AppState, files: Exports): List<PaletteCommand> {
         PaletteCommand("cmd:sources", tr("Справочники и онлайн-журналы")) { state.openSettings(page = ru.r3xed.qsolog.SettingsPage.SOURCES) },
         PaletteCommand("rig", tr("Пульт трансивера"), k(KeyAction.RIG_PANEL)) { state.showRigPanel = true },
         PaletteCommand("station", tr("Следующая своя станция"), k(KeyAction.NEXT_STATION), state::nextStation),
+        PaletteCommand("satellites", tr("Спутники"), k(KeyAction.SATELLITES), state::openSatellites),
+        PaletteCommand("nextrig", tr("Следующий трансивер"), k(KeyAction.NEXT_RIG), state::nextRig),
         PaletteCommand("cmd:adif-out", tr("Экспорт лога в ADIF…"), k(KeyAction.EXPORT_ADIF), files.exportAdif),
         PaletteCommand("cmd:adif-in", tr("Импорт лога из ADIF…"), k(KeyAction.IMPORT_ADIF), files.importAdif),
         PaletteCommand("cmd:csv-out", tr("Экспорт лога в CSV…"), "", files.exportCsv),
@@ -769,6 +776,7 @@ fun App(state: AppState, files: Exports) {
                         Pane.Reference -> ReferencePane(onClose = state::closeReference, myPosition = state.settings.myPosition, start = state.referenceTab)
                         Pane.Awards -> ru.r3xed.qsolog.ui.AwardsPane(state)
                         Pane.Propagation -> ru.r3xed.qsolog.ui.PropagationPane(state)
+                        Pane.Satellites -> ru.r3xed.qsolog.ui.SatellitesPane(state)
                         Pane.Ft8 -> ru.r3xed.qsolog.ui.Ft8Pane(state)
                     }
                 }

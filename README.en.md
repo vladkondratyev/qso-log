@@ -30,15 +30,15 @@ The app is free and open source. The interface is in Russian and English.
 
 | System | Version | File |
 |---|---|---|
-| Android 8.0 or newer | 3.8.3 | [QSO-LOG-3.8.3.apk](../../releases/tag/v3.8.3) |
+| Android 8.0 or newer | 3.8.4 | [QSO-LOG-3.8.4.apk](../../releases/tag/v3.8.4) |
 | Wear OS watch (Galaxy Watch 4 and newer, Pixel Watch, TicWatch) | 3.8.1 | [QSO-LOG-3.8.1-watch.apk](../../releases/tag/watch-v3.8.1) |
-| macOS 11 or newer, Apple silicon (M1 and newer) | 3.8.3 | [QSO-LOG-3.8.3-macos-arm64.dmg](../../releases/tag/desktop-v3.8.3) |
-| macOS 11 or newer, Intel | 3.8.3 | [QSO-LOG-3.8.3-macos-x64.dmg](../../releases/tag/desktop-v3.8.3) |
-| Windows 10 and 11, 64-bit | 3.8.3 | [installer](../../releases/tag/desktop-v3.8.3) `-setup.exe` or [QSO-LOG-3.8.3-windows-x64.zip](../../releases/tag/desktop-v3.8.3) |
-| Linux: Ubuntu 22.04+, Debian 12, Mint | 3.8.3 | [QSO-LOG-3.8.3-linux-amd64.deb](../../releases/tag/desktop-v3.8.3) |
-| Linux: ALT Linux, Fedora, openSUSE | 3.8.3 | [QSO-LOG-3.8.3-linux-amd64.rpm](../../releases/tag/desktop-v3.8.3) |
-| Raspberry Pi 3/4/5 and other ARM, 64-bit Linux | 3.8.3 | [QSO-LOG-3.8.3-linux-arm64.deb](../../releases/tag/desktop-v3.8.3), [QSO-LOG-3.8.3-linux-arm64.rpm](../../releases/tag/desktop-v3.8.3) |
-| Linux with Flatpak: any distribution, Steam Deck, Fedora Silverblue | 3.8.3 | [QSO-LOG-3.8.3-linux-amd64.flatpak](../../releases/tag/desktop-v3.8.3), on ARM `-linux-arm64.flatpak` |
+| macOS 11 or newer, Apple silicon (M1 and newer) | 3.8.4 | [QSO-LOG-3.8.4-macos-arm64.dmg](../../releases/tag/desktop-v3.8.4) |
+| macOS 11 or newer, Intel | 3.8.4 | [QSO-LOG-3.8.4-macos-x64.dmg](../../releases/tag/desktop-v3.8.4) |
+| Windows 10 and 11, 64-bit | 3.8.4 | [installer](../../releases/tag/desktop-v3.8.4) `-setup.exe` or [QSO-LOG-3.8.4-windows-x64.zip](../../releases/tag/desktop-v3.8.4) |
+| Linux: Ubuntu 22.04+, Debian 12, Mint | 3.8.4 | [QSO-LOG-3.8.4-linux-amd64.deb](../../releases/tag/desktop-v3.8.4) |
+| Linux: ALT Linux, Fedora, openSUSE | 3.8.4 | [QSO-LOG-3.8.4-linux-amd64.rpm](../../releases/tag/desktop-v3.8.4) |
+| Raspberry Pi 3/4/5 and other ARM, 64-bit Linux | 3.8.4 | [QSO-LOG-3.8.4-linux-arm64.deb](../../releases/tag/desktop-v3.8.4), [QSO-LOG-3.8.4-linux-arm64.rpm](../../releases/tag/desktop-v3.8.4) |
+| Linux with Flatpak: any distribution, Steam Deck, Fedora Silverblue | 3.8.4 | [QSO-LOG-3.8.4-linux-amd64.flatpak](../../releases/tag/desktop-v3.8.4), on ARM `-linux-arm64.flatpak` |
 
 How to install: [Android](#android) · [watch](#wear-os-watch) · [macOS](#macos) · [Windows](#windows) · [Linux](#linux).
 Nothing to install: [QSO-LOG Web](https://qso-log.ru/app/) is a light version in the browser (the log, country and distance, dupes, ADIF and CSV, statistics, CAT in Chrome and Edge); it works offline and installs to the home screen. The log stays in the browser only.
@@ -54,10 +54,12 @@ is switched in Settings and changes at once.
 - [CAT — transceiver](#cat--transceiver)
 - [CW from the F1–F8 keys](#cw-from-the-f1f8-keys)
 - [Digital modes — WSJT-X, JTDX, MSHV](#digital-modes--wsjt-x-jtdx-mshv)
+- [RTTY and PSK31 from fldigi](#rtty-and-psk31-from-fldigi)
 - [FT8 and FT4 on the phone](#ft8-and-ft4-on-the-phone)
 - [Remote station](#remote-station)
 - [Watch and widget](#watch-and-widget)
 - [DX cluster](#dx-cluster)
+- [Satellites](#satellites)
 - [Contest mode](#contest-mode)
 - [Keyboard only](#keyboard-only)
 - [My stations](#my-stations)
@@ -218,6 +220,7 @@ the transceiver answers right now.
 | Transceivers | Protocol |
 |---|---|
 | ICOM: IC-705, IC-7300, IC-7610, IC-9700, IC-905, IC-7100, IC-7851, IC-7800, IC-7700, IC-7600, IC-7410, IC-7200, IC-9100, IC-7000, IC-756PRO, IC-746PRO, IC-910H, IC-718, IC-706MKIIG, IC-703, IC-R8600 and others | CI-V (the address can be set by hand) |
+| ICOM IC-736 and other older ICOM radios (since 3.8.4, 1200 baud; not tested on a real one) | CI-V: speed 1200, the address typed by hand (40 for the IC-736) |
 | Xiegu X6100, X6200, G90, X5105, X108G | CI-V compatible; X6200 over Wi-Fi — "Icom network (LAN, Wi-Fi)", start WFSERVER in the radio (port 50001, the name and password from its screen) |
 | Kenwood TS-590, TS-890, TS-990, TS-480, TS-2000; Elecraft K3, K4, KX2, KX3; FlexRadio (SmartSDR CAT); Lab599 TX-500, TX-500MP (set the TS-2000 protocol in the radio's menu) | Kenwood |
 | Yaesu FT-991, FT-891, FT-710, FTDX10, FTDX101, FTDX3000, FT-950, FT-450 | Yaesu, new CAT |
@@ -282,6 +285,10 @@ description changes only VFO A / VFO B (before, the frequency went only from the
 <img src="docs/screenshots/desktop-29-rig-tx.png" width="440" alt="The panel on transmit on the computer">
 </p>
 
+**My transceivers** (since 3.8.4). With two radios, say HF and VHF, press "Add a transceiver" in the CAT settings. Each has
+its own model, port, speed, address, keying port and PTT. Switch with the buttons in the panel, the menu item "Next
+transceiver" or Ctrl+Shift+G. Only one is connected at a time.
+
 ### Transverters
 
 Since 2.9.3: "CAT → Transverters". Set the radio's range and the frequency on the air it starts at: 28–30 MHz → 432 MHz
@@ -341,6 +348,9 @@ Since 2.9.3 the computer has a **PTT lead** and a **PTT tail** (30 ms by default
 message), and PTT can go to a **COM port of its own** and its DTR/RTS line. F1–F8 have two sets: **Everyday** and
 **Contest**; the contest set works in the contest mode, they switch by themselves.
 
+**Names of the buttons** (since 3.8.4): next to each message in the settings there is a "Name" field, shown on the button
+instead of the first word of the message. The everyday and the contest sets have names of their own.
+
 ## Digital modes — WSJT-X, JTDX, MSHV
 
 FT8, FT4 and the other digital modes are worked in WSJT-X, JTDX or MSHV. After each QSO these programs send it over
@@ -374,6 +384,15 @@ Settings → "Equipment and programs" → **“Digital modes — WSJT-X, JTDX, M
 <img src="docs/screenshots/72-wsjtx.png" width="200" alt="QSOs from WSJT-X on the phone">
 <img src="docs/screenshots/desktop-25-wsjtx.png" width="440" alt="QSOs from WSJT-X on the computer">
 </p>
+
+## RTTY and PSK31 from fldigi
+
+Since 3.8.4, on the computer. Settings → "Equipment and programs" → **"fldigi — RTTY, PSK31, Olivia"** → "Take contacts from
+fldigi". Nothing to set up in fldigi itself: QSO-LOG asks it on port 7362. Log a contact in fldigi and it appears in the log
+at once, with the frequency, mode, reports and name. Contacts logged before that are not taken: load them from fldigi's
+ADIF file. "Open the QSO card for the callsign in fldigi" shows the QTH and earlier contacts as soon as you pick a callsign.
+One transceiver for both: turn on "Share the transceiver" in CAT, and in fldigi choose Hamlib, NET rigctl, `127.0.0.1:4532`.
+Tested with fldigi 4.2.13 on macOS.
 
 ## FT8 and FT4 on the phone
 
@@ -538,10 +557,32 @@ the sun rises or sets; the MUF of the nearest ionosonde (prop.kc2g.com) and up t
 D-RAP absorption and aurora probability near you; fresh M/X flares by day. Also the N0NBH band ratings (hamqsl.com)
 by day and night, SFI, sunspots, K and A, the Kp forecast for 3 days, the F10.7 flux for 30 days and the day's flares
 (NOAA SWPC); **what is heard at your place** — receivers of your grid square for 15 minutes on PSK Reporter by band and
-by eight directions from your QTH; **who hears you** — your callsign for an hour; the **NCDXF/IARU beacons** on air now
+by eight directions from your QTH; **who hears you** — your callsign for an hour (since 3.8.4 your WSPR too, from WSPRnet through wspr.live); the **NCDXF/IARU beacons** on air now
 with distance and bearing (a tap tunes the radio); VHF aurora and sporadic E. The **QSO map** gets the layers "Hears
-me", "MUF", "Absorption" and "Aurora". PSK Reporter is asked at most every 5 minutes and gets only your callsign and the
-two letters of your locator.
+me", "MUF", "Absorption" and "Aurora". PSK Reporter and wspr.live are asked at most every 5 minutes; they get only your
+callsign, and PSK Reporter also the two letters of your locator.
+
+## Satellites
+
+Since 3.8.4. Menu ⋮ → "On the air" → **"Satellites"**; on the computer View → Satellites or Ctrl+Shift+S. The passes of the
+amateur satellites over the QTH locator of the station in use for a day ahead, in UTC.
+
+- **The list**: when the pass is, how long until it, where the satellite comes from and goes to, how high it rises.
+  "Workable" are those people make contacts through now, "All" is the whole amateur list; "above 20°" hides low passes.
+- **A pass**: the path in the sky, the time and azimuth of rise and set, the uplink and downlink, the Doppler shift on receive.
+- **"New QSO via …"** opens the usual card with `PROP_MODE`, `SAT_NAME` (as LoTW lists it), the uplink band and frequency,
+  `BAND_RX` and `FREQ_RX` filled in. The frequencies are the middle of the transponder, correct them to yours. CAT does not
+  change such a card: the radio shows only one of the two frequencies.
+- **"Show on the map"**: the track on the QSO map for an hour and a half ahead and where the satellite is now.
+
+The app computes the passes itself; the internet is needed once a day for the orbits (CelesTrak) and once a week for a
+satellite's frequencies (SatNOGS DB, CC BY-SA 4.0). Neither gets your callsign or locator. Doppler is only shown: the app
+does not retune the radio.
+
+<p>
+<img src="docs/screenshots/desktop-62-satellites.png" width="640" alt="Satellites: the passes, the path in the sky, the frequencies and the track on the map">
+</p>
+
 
 ## Contest mode
 
@@ -647,6 +688,7 @@ Keys by screen. On macOS use ⌘ instead of Ctrl.
 |---|---|
 | Ctrl+Shift+C | DX cluster |
 | Ctrl+Shift+P | propagation |
+| Ctrl+Shift+S | satellites |
 | Ctrl+Shift+A | awards |
 | Ctrl+Shift+R | reference and calculators |
 | Ctrl+U | online logbooks: LoTW, eQSL, Club Log, QRZ.com, HAMLOG |
@@ -656,6 +698,7 @@ Keys by screen. On macOS use ⌘ instead of Ctrl.
 | Ctrl+B | back up the log |
 | Ctrl+Shift+T | the log as a table or a list (computer) |
 | Ctrl+Shift+N | next own station (round) |
+| Ctrl+Shift+G | next transceiver (round) |
 | Ctrl+K on Windows and Linux, ⌘K on a Mac | all commands by name, with their keys on the right (computer; on a phone Ctrl+K is CONTEST MODE) |
 
 **DX cluster** (since 2.9.6)
@@ -1248,7 +1291,7 @@ Install a new version over the old one; the log and settings are kept.
 
 ### Android
 
-Download `QSO-LOG-3.8.3.apk` from the [release page](../../releases/tag/v3.8.3) and open it on the phone; allow
+Download `QSO-LOG-3.8.4.apk` from the [release page](../../releases/tag/v3.8.4) and open it on the phone; allow
 installing from this source if Android asks.
 
 ### Wear OS watch
@@ -1276,14 +1319,14 @@ them the watch keeps the time, the conditions and the timer.
 
 ### macOS
 
-Download `QSO-LOG-3.8.3-macos-arm64.dmg` (Apple silicon) or `-macos-x64.dmg` (Intel) from the
-[release page](../../releases/tag/desktop-v3.8.3), open it and drag QSO-LOG to Applications. The app is not signed by
+Download `QSO-LOG-3.8.4-macos-arm64.dmg` (Apple silicon) or `-macos-x64.dmg` (Intel) from the
+[release page](../../releases/tag/desktop-v3.8.4), open it and drag QSO-LOG to Applications. The app is not signed by
 Apple: on the first start go to System Settings → Privacy & Security and click "Open Anyway".
 
 ### Windows
 
-Download `QSO-LOG-3.8.3-windows-x64.zip` from the [release page](../../releases/tag/desktop-v3.8.3), unpack the
-whole archive and run `QSO-LOG.exe` (Java is included). Or take the installer, `QSO-LOG-3.8.3-windows-x64-setup.exe` (since
+Download `QSO-LOG-3.8.4-windows-x64.zip` from the [release page](../../releases/tag/desktop-v3.8.4), unpack the
+whole archive and run `QSO-LOG.exe` (Java is included). Or take the installer, `QSO-LOG-3.8.4-windows-x64-setup.exe` (since
 3.7): no administrator rights, a Start menu entry, updates over the previous version; the log always stays. If SmartScreen warns, click "More info" → "Run anyway".
 
 **Windows 7** is not officially supported. A user reports that the program starts and works on 64-bit Windows 7, but it
@@ -1291,25 +1334,25 @@ has not been tested there, so problems are possible.
 
 ### Linux
 
-**Ubuntu, Debian, Mint (DEB).** Download `QSO-LOG-3.8.3-linux-amd64.deb` from the [release page](../../releases/tag/desktop-v3.8.3) and install it:
+**Ubuntu, Debian, Mint (DEB).** Download `QSO-LOG-3.8.4-linux-amd64.deb` from the [release page](../../releases/tag/desktop-v3.8.4) and install it:
 
 ```bash
-sudo apt install ./QSO-LOG-3.8.3-linux-amd64.deb
+sudo apt install ./QSO-LOG-3.8.4-linux-amd64.deb
 ```
 
-**ALT Linux, Fedora, openSUSE (RPM).** Download `QSO-LOG-3.8.3-linux-amd64.rpm` from the same page:
+**ALT Linux, Fedora, openSUSE (RPM).** Download `QSO-LOG-3.8.4-linux-amd64.rpm` from the same page:
 
 ```bash
-apt-get update && apt-get install /full/path/QSO-LOG-3.8.3-linux-amd64.rpm   # ALT Linux, as root
-sudo dnf install ./QSO-LOG-3.8.3-linux-amd64.rpm                             # Fedora
-sudo zypper install --allow-unsigned-rpm ./QSO-LOG-3.8.3-linux-amd64.rpm      # openSUSE
+apt-get update && apt-get install /full/path/QSO-LOG-3.8.4-linux-amd64.rpm   # ALT Linux, as root
+sudo dnf install ./QSO-LOG-3.8.4-linux-amd64.rpm                             # Fedora
+sudo zypper install --allow-unsigned-rpm ./QSO-LOG-3.8.4-linux-amd64.rpm      # openSUSE
 ```
 
 **Any Linux with Flatpak** (since 3.8): Steam Deck, Fedora Silverblue, Mint, Ubuntu and others. Download
-`QSO-LOG-3.8.3-linux-amd64.flatpak` (on ARM `-linux-arm64.flatpak`) and install it:
+`QSO-LOG-3.8.4-linux-amd64.flatpak` (on ARM `-linux-arm64.flatpak`) and install it:
 
 ```bash
-flatpak install --user QSO-LOG-3.8.3-linux-amd64.flatpak
+flatpak install --user QSO-LOG-3.8.4-linux-amd64.flatpak
 flatpak run ru.qso_log.QSOLOG              # or from the applications menu
 ```
 
@@ -1320,8 +1363,8 @@ programs with the log (TQSL, "Start programs"): they live outside it. Remove: `f
 The Update button in the program downloads the same kind of package it was installed from, DEB, RPM or Flatpak.
 
 **Raspberry Pi** (since 3.4): a Pi 3, 4 or 5 with 64-bit Raspberry Pi OS (or another 64-bit ARM Linux). Download
-`QSO-LOG-3.8.3-linux-arm64.deb` and install it the same way: `sudo apt install ./QSO-LOG-3.8.3-linux-arm64.deb`.
-For ALT Linux and Fedora on ARM there is `QSO-LOG-3.8.3-linux-arm64.rpm`.
+`QSO-LOG-3.8.4-linux-arm64.deb` and install it the same way: `sudo apt install ./QSO-LOG-3.8.4-linux-arm64.deb`.
+For ALT Linux and Fedora on ARM there is `QSO-LOG-3.8.4-linux-arm64.rpm`.
 There is no 32-bit package: Compose's graphics library exists for 64-bit only.
 
 ### Terminal mode

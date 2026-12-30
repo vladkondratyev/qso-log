@@ -175,6 +175,8 @@ class MainActivity : ComponentActivity() {
             hit(KeyAction.SELECT_PART) -> { vm.outsideCard { vm.showSelect = true }; true }
             hit(KeyAction.BACKUP) -> { vm.backupNow(); true }
             hit(KeyAction.NEXT_STATION) -> { vm.outsideCard(vm::nextStation); true }
+            hit(KeyAction.SATELLITES) -> { vm.outsideCard(vm::openSatellites); true }
+            hit(KeyAction.NEXT_RIG) -> { vm.outsideCard(vm::nextRig); true }
             vm.screen == Screen.DxCluster && !ctrl && !event.isAltPressed && vm.dxKey(dxKeyName(event)) -> true
             vm.screen == Screen.Propagation && !ctrl && event.keyCode == KeyEvent.KEYCODE_F5 -> { vm.refreshPropagation(force = true); true }
             ctrl && event.keyCode == KeyEvent.KEYCODE_A && inLog && !vm.searchFocused -> { vm.selectAllShown(); true }
@@ -303,7 +305,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         vm.wifiStop()
         // Out of sight with CAT on (not just turning the screen): the transceiver stays connected.
-        if (!isChangingConfigurations && vm.catConfig.enabled && !ru.r3xed.qsolog.data.RemotePhone.active) ru.r3xed.qsolog.data.CatKeepService.start(this, vm.catConfig.rig)
+        if (!isChangingConfigurations && !isFinishing && vm.catConfig.enabled && !ru.r3xed.qsolog.data.RemotePhone.active) ru.r3xed.qsolog.data.CatKeepService.start(this, vm.catConfig.rig)
         super.onStop()
     }
 
@@ -468,6 +470,7 @@ class MainActivity : ComponentActivity() {
                                         Screen.DxCluster -> ru.r3xed.qsolog.ui.DxClusterScreen(vm)
                                         Screen.Awards -> ru.r3xed.qsolog.ui.AwardsScreen(vm)
                                     Screen.Propagation -> ru.r3xed.qsolog.ui.PropagationScreen(vm)
+                                    Screen.Satellites -> ru.r3xed.qsolog.ui.SatellitesScreen(vm)
                                     Screen.Remote -> ru.r3xed.qsolog.ui.RemoteScreen(vm)
                                     Screen.Ft8 -> ru.r3xed.qsolog.ui.Ft8Screen(vm)
                                         Screen.Settings -> SettingsScreen(

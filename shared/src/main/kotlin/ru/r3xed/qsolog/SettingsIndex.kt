@@ -16,7 +16,7 @@ object SettingsIndex {
         Entry("Журнал связей", SettingsPage.MAIN, "экспорт импорт adif csv google таблица синхронизация настроек учётные записи облако автокопия резервная копия восстановить папка флешка удалить restore folder backup export import sync"),
         Entry("Интерфейс", SettingsPage.MAIN, "простой полный интерфейс меню кнопки внизу нет в меню свои разделы menu buttons simple язык тема масштаб экран клавиши тёмная светлая своя цвет цвета s-метр шкала палитра обводка контраст таблица колонки отступы строки компактная карточка плотный журнал language theme scale zoom keys custom colour contrast table columns margins rows"),
         Entry("CAT — трансивер", SettingsPage.HARDWARE, "cat трансивер icom kenwood yaesu omnirig hamlib rigctld com порт usb bluetooth ft-890 ft-990 radio трансвертер transverter xvtr"),
-        Entry("Цифровые виды — WSJT-X, JTDX, MSHV", SettingsPage.HARDWARE, "wsjt jtdx mshv ft8 udp цифра digital"),
+        Entry("Цифровые виды — WSJT-X, JTDX, MSHV", SettingsPage.HARDWARE, "wsjt jtdx mshv fldigi rtty psk ft8 udp цифра digital"),
         Entry("Удалённая станция", SettingsPage.HARDWARE, "удалённо слушать эфир звук телефон wi-fi remote listen sound audio phone"),
         Entry("Телеграф (CW) — ключ, TCI, cwdaemon", SettingsPage.HARDWARE, "cw телеграф ключ dtr rts tci cwdaemon скорость wpm keyer ptt задержка макросы контест"),
         Entry("Запускать вместе с QSO-LOG", SettingsPage.HARDWARE, "автозапуск программы запуск start apps"),

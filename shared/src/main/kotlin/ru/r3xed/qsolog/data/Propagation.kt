@@ -17,6 +17,7 @@ import java.util.zip.GZIPInputStream
  *  - NOAA SWPC (public domain): the Kp forecast, the 10.7 cm flux, X-ray flares, D-RAP absorption, the aurora (OVATION).
  *  - prop.kc2g.com: MUF(3000) and foF2 of the world's ionosondes (GIRO data).
  *  - PSK Reporter: who hears one's callsign, and what is heard in one's grid field — asked no more than every 5 minutes.
+ *  - wspr.live (the WSPRnet spots): who heard one's WSPR signal; one bounded question every 5 minutes, GET only, as it asks.
  *  - NCDXF/IARU beacons: their fixed schedule, no network.
  */
 
@@ -38,7 +39,7 @@ data class Flare(val time: Long, val cls: String) {
     val strong get() = cls.startsWith("M") || cls.startsWith("X")
 }
 
-/** A PSK Reporter reception: who sent, who heard, where, on what, how loud. */
+/** A reception from PSK Reporter or WSPRnet: who sent, who heard, where, on what, how loud. */
 data class Reception(
     val sender: String, val senderLocator: String, val receiver: String, val receiverLocator: String,
     val hz: Long, val mode: String, val snr: Int?, val time: Long,
@@ -61,9 +62,14 @@ data class PropagationData(
     val heardMe: List<Reception> = emptyList(),
     /** What receivers in one's grid field heard (last 15 minutes): the bands open from here. */
     val heardHere: List<Reception> = emptyList(),
+    /** Who heard one's WSPR signal (last hour), from WSPRnet. */
+    val heardWspr: List<Reception> = emptyList(),
     val updated: Map<String, Long> = emptyMap(),
     val problems: Map<String, String> = emptyMap(),
-)
+) {
+    /** Everyone who heard one's callsign, whatever told of it. */
+    val heard: List<Reception> get() = heardMe + heardWspr
+}
 
 object Propagation {
     const val HAMQSL = "https://www.hamqsl.com/solarxml.php"
@@ -74,11 +80,13 @@ object Propagation {
     const val AURORA = "https://services.swpc.noaa.gov/json/ovation_aurora_latest.json"
     const val KC2G = "https://prop.kc2g.com/api/stations.json"
     const val PSK = "https://retrieve.pskreporter.info/query"
+    const val WSPR = "https://db1.wspr.live/"
 
     /** How often each part may be asked again, ms. hamqsl.com asks for no more than once an hour, PSK Reporter — every 5 minutes. */
     val PERIOD = mapOf(
         "hamqsl" to 60 * 60_000L, "kp" to 30 * 60_000L, "flux" to 3 * 3_600_000L, "flares" to 15 * 60_000L,
         "drap" to 15 * 60_000L, "aurora" to 30 * 60_000L, "kc2g" to 15 * 60_000L, "psk" to 5 * 60_000L,
+        "wspr" to 5 * 60_000L,
     )
 
     // ---------- parsing ----------
@@ -197,6 +205,22 @@ object Propagation {
             )
         }.toList()
 
+    /** The question to wspr.live: the last hour's spots of [call]; null — not a callsign (nothing else gets into the query). */
+    fun wsprQuery(call: String): String? = call.trim().uppercase().takeIf { Regex("[A-Z0-9/]{3,15}").matches(it) }?.let {
+        "SELECT toUnixTimestamp(time), tx_sign, tx_loc, rx_sign, rx_loc, frequency, snr FROM wspr.rx " +
+            "WHERE time > now() - INTERVAL 1 HOUR AND tx_sign = '$it' ORDER BY time DESC LIMIT 300 FORMAT JSONCompact"
+    }
+
+    /** Its answer: {"data":[[time, tx, tx locator, rx, rx locator, Hz, dB], …]}; numbers may come as text. */
+    fun parseWspr(json: String): List<Reception> = ((MiniJson.parse(json) as? Map<*, *>)?.get("data") as? List<*>).orEmpty().mapNotNull { e ->
+        val r = e as? List<*> ?: return@mapNotNull null
+        fun num(i: Int) = when (val v = r.getOrNull(i)) { is Number -> v.toLong(); is String -> v.toDoubleOrNull()?.toLong(); else -> null }
+        Reception(
+            r.getOrNull(1) as? String ?: return@mapNotNull null, r.getOrNull(2) as? String ?: "", r.getOrNull(3) as? String ?: return@mapNotNull null, r.getOrNull(4) as? String ?: "",
+            num(5) ?: return@mapNotNull null, "WSPR", num(6)?.toInt(), (num(0) ?: return@mapNotNull null) * 1000,
+        )
+    }
+
     // ---------- fetching ----------
 
     private suspend fun get(url: String, ua: String): String = withContext(Dispatchers.IO) {
@@ -240,6 +264,7 @@ object Propagation {
                 me to here
             }
         }
+        val ws = async { part("wspr") { call?.let { wsprQuery(it) }?.let { parseWspr(get("$WSPR?query=${enc(it)}", ua)) }.orEmpty() } }
         var d = old
         val updated = old.updated.toMutableMap()
         val problems = old.problems.toMutableMap()
@@ -256,6 +281,7 @@ object Propagation {
         take("aurora", au.await()) { d = d.copy(aurora = it) }
         take("kc2g", io.await()) { d = d.copy(ionosondes = it) }
         take("psk", ps.await()) { (me, here) -> d = d.copy(heardMe = me, heardHere = here) }
+        take("wspr", ws.await()) { d = d.copy(heardWspr = it) }
         d.copy(updated = updated, problems = problems)
     }
 

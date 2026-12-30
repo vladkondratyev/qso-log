@@ -46,6 +46,8 @@ import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material.icons.filled.SatelliteAlt
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.TableRows
@@ -127,6 +129,8 @@ fun menuIcon(id: String): ImageVector = when (id) {
     "backup" -> Icons.Filled.Save
     "history" -> Icons.Filled.History
     "station" -> Icons.Filled.SwapHoriz
+    "nextrig" -> Icons.Filled.SwapVert
+    "satellites" -> Icons.Filled.SatelliteAlt
     "keys" -> Icons.Filled.Keyboard
     "commands" -> Icons.Filled.Search
     "table" -> Icons.Filled.TableRows

@@ -98,6 +98,7 @@ object Rigs {
         RigModel("IC-718", CatProtocol.ICOM, 0x5E, 9600),
         RigModel("IC-706MKIIG", CatProtocol.ICOM, 0x58, 9600),
         RigModel("IC-703", CatProtocol.ICOM, 0x68, 9600),
+        RigModel("IC-736", CatProtocol.ICOM, 0x40, 1200),
         RigModel("IC-R8600", CatProtocol.ICOM, 0x96, 115200),
         RigModel("Xiegu X6100", CatProtocol.ICOM, 0x70, 19200),
         RigModel("Xiegu X6200", CatProtocol.ICOM, 0x70, 19200),
@@ -144,7 +145,7 @@ object Rigs {
     /** CI-V addresses tried when the set one does not answer: the factory ones, the commonest first. */
     val CIV_PROBE: List<Int> = (listOf(0x94, 0xA4, 0x98, 0xA2, 0x88, 0x70) + ALL.filter { it.protocol == CatProtocol.ICOM }.map { it.civ }).distinct()
 
-    val BAUDS = listOf(4800, 9600, 19200, 38400, 57600, 115200)
+    val BAUDS = listOf(1200, 4800, 9600, 19200, 38400, 57600, 115200)
 
     fun title(m: RigModel): String = when (m.name) {
         OTHER_ICOM -> tr("ICOM — другая модель")
@@ -206,6 +207,12 @@ data class CatConfig(
     fun rigHz(hz: Long): Long = transverters.firstOrNull { it.enabled && it.coversReal(hz) }?.let { hz - it.loHz } ?: hz
 
     val model get() = Rigs.byName(rig)
+
+    /**
+     * Other CI-V addresses are tried when the radio is silent only at the factory address: one's own is meant as it is.
+     * Up to 3.8.3 the settings kept just the first digit typed ("4" → 04): such an address is still searched past.
+     */
+    val civProbe: Boolean get() = civAddress == model.civ || civAddress < 0x10
     val protocol get() = model.protocol
 
     /** RTS on: the radio's flow control wants it, or the user said so. */

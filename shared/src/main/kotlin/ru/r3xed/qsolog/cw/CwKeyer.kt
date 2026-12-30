@@ -76,7 +76,20 @@ data class CwConfig(
     val pttDevice: String = "",
     /** The line of [pttDevice] that keys PTT. */
     val pttLine: CwLine = CwLine.RTS,
+    /** The user's names of the buttons F1–F8 (GitHub #25); a blank one — the message's first word. */
+    val names: List<String> = List(8) { "" },
+    val contestNames: List<String> = List(8) { "" },
 ) {
+    /** The names F1–F8 in use, see [messagesFor]. */
+    fun namesFor(contest: Boolean): List<String> = if (contest) contestNames else names
+
+    /** [namesFor] with name [i] set to [text]. */
+    fun withName(contest: Boolean, i: Int, text: String): CwConfig {
+        val t = text.take(MAX_NAME)
+        return if (contest) copy(contestNames = contestNames.toMutableList().also { it[i] = t }) else copy(names = names.toMutableList().also { it[i] = t })
+    }
+
+
     /** The messages F1–F8 in use: the contest set in the contest mode, the everyday one otherwise. */
     fun messagesFor(contest: Boolean): List<String> = if (contest) contestMessages else messages
 
@@ -91,7 +104,8 @@ data class CwConfig(
         "cw_sidetone_volume" to sidetoneVolume.toString(), "cw_sidetone_hz" to sidetoneHz.toString(),
         "cw_screen_key" to screenKey.name, "cw_ptt_lead" to pttLeadMs.toString(), "cw_ptt_tail" to pttTailMs.toString(),
         "cw_ptt_device" to pttDevice, "cw_ptt_line" to pttLine.name,
-    ) + messages.mapIndexed { i, m -> "cw_msg${i + 1}" to m } + contestMessages.mapIndexed { i, m -> "cw_cmsg${i + 1}" to m }
+    ) + messages.mapIndexed { i, m -> "cw_msg${i + 1}" to m } + contestMessages.mapIndexed { i, m -> "cw_cmsg${i + 1}" to m } +
+        names.mapIndexed { i, m -> "cw_name${i + 1}" to m } + contestNames.mapIndexed { i, m -> "cw_cname${i + 1}" to m }
 
     companion object {
         /** As N1MM's: CQ, exchange, thanks, my call, his call, the exchange again, "?", "AGN?". */
@@ -106,6 +120,12 @@ data class CwConfig(
             "{CALL}", "UR RST {RST} {RST}", "?", "AGN?",
         )
         const val MAX_PTT_MS = 1000
+        const val MAX_NAME = 12
+
+        /** What a button says of its message: the user's [name], else the first word ({CALL} → CALL). */
+        fun buttonText(name: String, message: String): String =
+            name.trim().ifEmpty { message.trim().split(' ').firstOrNull().orEmpty().replace("{", "").replace("}", "").take(8) }
+
         const val MIN_WPM = 10
         const val MAX_WPM = 50
         const val MIN_TONE_HZ = 300
@@ -132,6 +152,8 @@ data class CwConfig(
                 contestMessages = DEFAULT_CONTEST_MESSAGES.indices.map { i ->
                     m["cw_cmsg${i + 1}"] ?: m["cw_msg${i + 1}"] ?: DEFAULT_CONTEST_MESSAGES[i]
                 },
+                names = List(8) { i -> m["cw_name${i + 1}"].orEmpty().take(MAX_NAME) },
+                contestNames = List(8) { i -> m["cw_cname${i + 1}"].orEmpty().take(MAX_NAME) },
                 pttLeadMs = m["cw_ptt_lead"]?.toIntOrNull()?.coerceIn(0, MAX_PTT_MS) ?: d.pttLeadMs,
                 pttTailMs = m["cw_ptt_tail"]?.toIntOrNull()?.coerceIn(0, MAX_PTT_MS) ?: d.pttTailMs,
                 pttDevice = m["cw_ptt_device"] ?: d.pttDevice,

@@ -10,5 +10,8 @@ enum class PropSource(val label: String, val url: String) {
     AURORA("NOAA SWPC · Aurora", "https://www.swpc.noaa.gov/products/aurora-30-minute-forecast"),
     KC2G("prop.kc2g.com", "https://prop.kc2g.com/"),
     PSK("PSK Reporter", "https://pskreporter.info/pskmap.html"),
+    CELESTRAK("CelesTrak", "https://celestrak.org/"),
+    SATNOGS("SatNOGS DB · CC BY-SA 4.0", "https://db.satnogs.org/"),
+    WSPR("WSPRnet · wspr.live", "https://wspr.live/"),
     NCDXF("NCDXF/IARU", "https://www.ncdxf.org/beacon/"),
 }

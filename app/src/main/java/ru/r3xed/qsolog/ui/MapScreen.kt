@@ -26,7 +26,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -71,8 +73,9 @@ fun MapScreen(vm: AppViewModel) {
         }
         // Layers: DX cluster spots (by the country's centre) and the grey line (the day/night border, now).
         // Conditions as layers too: MUF of the ionosondes, D-RAP absorption, the aurora, who heard my callsign.
-        androidx.compose.runtime.LaunchedEffect(vm.mapLayers) { if (vm.mapLayers.isNotEmpty()) vm.refreshPropagation(vm.mapLayers.map { MAP_LAYER_SOURCE.getValue(it) }.toSet()) }
+        androidx.compose.runtime.LaunchedEffect(vm.mapLayers) { if (vm.mapLayers.isNotEmpty()) vm.refreshPropagation(vm.mapLayers.flatMap { MAP_LAYER_SOURCE.getValue(it) }.toSet()) }
         Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp, vertical = 2.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            vm.mapSatellite?.let { s -> FilterChip(selected = true, onClick = { vm.mapSatellite = null }, label = { Text(tr("Спутник %s", s.title) + " ✕") }) }
             vm.mapChips.forEach { id ->
                 when (id) {
                     MapChips.CONTACTS -> MapContactsChip(filter, stations.size, vm.allQsos, vm::changeMapFilter)
@@ -87,7 +90,7 @@ fun MapScreen(vm: AppViewModel) {
             style = MaterialTheme.typography.bodyMedium, color = x.muted, modifier = Modifier.padding(horizontal = 16.dp),
         )
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (filter.on && !filter.active && stations.isEmpty() && !(vm.mapSpots && vm.dxSpots.isNotEmpty()) && vm.mapLayers.isEmpty()) {
+            if (filter.on && !filter.active && stations.isEmpty() && !(vm.mapSpots && vm.dxSpots.isNotEmpty()) && vm.mapLayers.isEmpty() && vm.mapSatellite == null) {
                 Text(
                     tr("В логе пока нет связей с известным QTH. Точки появятся, когда QRZ.ru вернёт координаты абонента или вы впишете его локатор."),
                     style = MaterialTheme.typography.bodyLarge, color = x.muted,
@@ -99,6 +102,8 @@ fun MapScreen(vm: AppViewModel) {
         }
     }
 }
+
+private const val SAT_COLOR = 0xFF8A2BA8.toInt()
 
 @Composable
 private fun StationsMap(vm: AppViewModel, stations: List<MapStation>) {
@@ -141,7 +146,13 @@ private fun StationsMap(vm: AppViewModel, stations: List<MapStation>) {
     val me = vm.settings.myPosition
     val myCall = vm.settings.myCall
     // The log's contacts first: the MUF and the spots are drawn over them, my station on top of all.
-    val labels = remember(stations, spots, layers, prop, me, myCall) {
+    // A satellite chosen in «Спутники»: its track of an orbit and where it is now.
+    val sat = vm.mapSatellite
+    var satNow by remember { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis()) }
+    androidx.compose.runtime.LaunchedEffect(sat) { while (sat != null) { satNow = System.currentTimeMillis(); kotlinx.coroutines.delay(10_000) } }
+    val satLines = remember(sat, satNow / 60_000) { sat?.let { ru.r3xed.qsolog.data.Satellites.track(it, satNow - 10 * 60_000, satNow + 90 * 60_000) }.orEmpty() }
+    val satAt = remember(sat, satNow) { sat?.under(satNow) }
+    val labels = remember(stations, spots, layers, prop, me, myCall, satAt) {
         buildList {
             stations.forEach { st -> add(MapLabel(GeoPoint(st.latest.lat!!, st.latest.lon!!), st.label, accent) { vm.edit(st.latest, from = Screen.Map) }) }
             // MUF of the ionosondes: a label with the value, coloured by it.
@@ -153,6 +164,7 @@ private fun StationsMap(vm: AppViewModel, stations: List<MapStation>) {
                 val e = ru.r3xed.qsolog.data.Cty.lookup(s.call)?.entity ?: return@forEach
                 add(MapLabel(GeoPoint(e.lat, e.lon), s.call + " " + (s.band ?: ""), 0xFFB07000.toInt()) { vm.openDxCluster() })
             }
+            satAt?.let { add(MapLabel(GeoPoint(it.lat, it.lon), sat!!.title, SAT_COLOR) { vm.openSatellites() }) }
             me?.let { add(MapLabel(GeoPoint(it.lat, it.lon), myCall.ifBlank { tr("Я") }, dark, home = true)) }
         }
     }
@@ -165,7 +177,7 @@ private fun StationsMap(vm: AppViewModel, stations: List<MapStation>) {
             if ("drap" in layers) prop.drap.filter { it.value >= 3 }.forEach { add(Triple(it, 4.0 to 2.0, android.graphics.Color.argb((40 + it.value * 5).toInt().coerceAtMost(200), 220, 40, 30))) }
             if ("aurora" in layers) prop.aurora.forEach { add(Triple(it, 3.0 to 2.0, android.graphics.Color.argb((30 + it.value * 2).toInt().coerceAtMost(200), 30, 200, 90))) }
         }
-        val heard = if ("heard" in layers && me != null) prop.heardMe.mapNotNull { r -> ru.r3xed.qsolog.data.Geo.locatorToLatLon(r.receiverLocator)?.let { it to (r.band ?: "") } } else emptyList()
+        val heard = if ("heard" in layers && me != null) prop.heard.mapNotNull { r -> ru.r3xed.qsolog.data.Geo.locatorToLatLon(r.receiverLocator)?.let { it to (r.band ?: "") } } else emptyList()
         if (cells.isNotEmpty() || heard.isNotEmpty()) v.overlays.add(object : org.osmdroid.views.overlay.Overlay() {
             override fun draw(c: android.graphics.Canvas, mv: MapView, shadow: Boolean) {
                 if (shadow) return
@@ -192,6 +204,15 @@ private fun StationsMap(vm: AppViewModel, stations: List<MapStation>) {
                 }
             }
         })
+        satLines.filter { it.size > 1 }.forEach { l ->
+            v.overlays.add(org.osmdroid.views.overlay.Polyline(v).apply {
+                setPoints(l.map { GeoPoint(it.lat, it.lon) })
+                outlinePaint.color = SAT_COLOR
+                outlinePaint.strokeWidth = 6f
+                infoWindow = null
+                setOnClickListener { _, _, _ -> false }
+            })
+        }
         if (grey) v.overlays.add(org.osmdroid.views.overlay.Polygon(v).apply {
             points = ru.r3xed.qsolog.data.Sun.night(tick).map { GeoPoint(it.lat.coerceIn(-85.0, 85.0), it.lon) }
             fillPaint.color = 0x55101820

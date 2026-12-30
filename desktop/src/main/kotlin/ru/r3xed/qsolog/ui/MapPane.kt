@@ -53,18 +53,24 @@ fun MapPane(vm: AppState) {
     // Condition layers: MUF of the ionosondes, D-RAP absorption, the aurora, who heard my callsign.
     val layers = vm.mapLayers
     val prop = vm.prop
-    androidx.compose.runtime.LaunchedEffect(layers) { if (layers.isNotEmpty()) vm.refreshPropagation(layers.map { ru.r3xed.qsolog.MAP_LAYER_SOURCE.getValue(it) }.toSet()) }
+    androidx.compose.runtime.LaunchedEffect(layers) { if (layers.isNotEmpty()) vm.refreshPropagation(layers.flatMap { ru.r3xed.qsolog.MAP_LAYER_SOURCE.getValue(it) }.toSet()) }
     val rects = remember(layers, prop) {
         buildList {
             if ("drap" in layers) prop.drap.filter { it.value >= 3 }.forEach { add(MapRect(LatLon(it.lat, it.lon), 4.0, 2.0, androidx.compose.ui.graphics.Color(0xFFDC281E).copy(alpha = (0.15f + it.value.toFloat() / 50).coerceAtMost(0.75f)))) }
             if ("aurora" in layers) prop.aurora.forEach { add(MapRect(LatLon(it.lat, it.lon), 3.0, 2.0, androidx.compose.ui.graphics.Color(0xFF1EC85A).copy(alpha = (0.12f + it.value.toFloat() / 120).coerceAtMost(0.75f)))) }
         }
     }
-    val segments = remember(layers, prop, myPos) {
+    // A satellite chosen in «Спутники»: its track of an orbit and where it is now.
+    val sat = vm.mapSatellite
+    var satNow by remember { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis()) }
+    androidx.compose.runtime.LaunchedEffect(sat) { while (sat != null) { satNow = System.currentTimeMillis(); kotlinx.coroutines.delay(10_000) } }
+    val satLines = remember(sat, satNow / 60_000) { sat?.let { s -> ru.r3xed.qsolog.data.Satellites.track(s, satNow - 10 * 60_000, satNow + 90 * 60_000) }.orEmpty().flatMap { l -> l.zipWithNext { a, b -> MapSegment(a, b, SatColor, dot = false) } } }
+    val segments = satLines + remember(layers, prop, myPos) {
         if ("heard" !in layers || myPos == null) emptyList()
-        else prop.heardMe.mapNotNull { r -> ru.r3xed.qsolog.data.Geo.locatorToLatLon(r.receiverLocator)?.let { MapSegment(myPos, it, bandColorOf(r.band ?: "")) } }
+        else prop.heard.mapNotNull { r -> ru.r3xed.qsolog.data.Geo.locatorToLatLon(r.receiverLocator)?.let { MapSegment(myPos, it, bandColorOf(r.band ?: "")) } }
     }
-    val markers = remember(stations, myPos, myCall, spots, layers, prop) {
+    val satMarker = remember(sat, satNow) { sat?.under(satNow)?.let { MapMarker(it, sat.title, SatColor, onClick = vm::openSatellites) } }
+    val markers = remember(stations, myPos, myCall, spots, layers, prop, satMarker) {
         buildList {
             // The log's contacts first: the spots and the MUF are drawn over them.
             stations.forEach { st -> add(MapMarker(LatLon(st.latest.lat!!, st.latest.lon!!), st.label, StationColor, onClick = { vm.edit(st.latest, from = Pane.Map) })) }
@@ -75,6 +81,7 @@ fun MapPane(vm: AppState) {
                 val e = ru.r3xed.qsolog.data.Cty.lookup(s.call)?.entity ?: return@forEach
                 add(MapMarker(LatLon(e.lat, e.lon), s.call + " " + (s.band ?: ""), SpotColor, onClick = vm::openDxCluster))
             }
+            satMarker?.let(::add)
             // My station last, so it is drawn on top of the stations around it.
             myPos?.let { add(MapMarker(it, myCall.ifBlank { tr("Я") }, MyColor, home = true)) }
         }
@@ -96,6 +103,7 @@ fun MapPane(vm: AppState) {
         }
         // Layers: cluster spots, the grey line and the conditions (who hears me, MUF, absorption, aurora).
         Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 6.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            sat?.let { s -> FilterChip(selected = true, onClick = { vm.mapSatellite = null }, label = { Text(tr("Спутник %s", s.title) + " ✕") }) }
             vm.mapChips.forEach { id ->
                 when (id) {
                     MapChips.CONTACTS -> MapContactsChip(filter, stations.size, all, vm::changeMapFilter)
@@ -106,7 +114,7 @@ fun MapPane(vm: AppState) {
             }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (filter.on && !filter.active && stations.isEmpty() && spots.isEmpty() && layers.isEmpty()) {
+            if (filter.on && !filter.active && stations.isEmpty() && spots.isEmpty() && layers.isEmpty() && sat == null) {
                 Text(
                     tr("В логе пока нет связей с известным QTH. Точки появятся, когда QRZ.ru вернёт координаты абонента или вы впишете его локатор."),
                     style = MaterialTheme.typography.bodyLarge, color = x.muted,
@@ -123,6 +131,8 @@ fun MapPane(vm: AppState) {
         }
     }
 }
+
+private val SatColor = androidx.compose.ui.graphics.Color(0xFF8A2BA8)
 
 /** DX cluster spots on the map: the amber of the "new" marks. */
 private val SpotColor = androidx.compose.ui.graphics.Color(0xFFB07000)

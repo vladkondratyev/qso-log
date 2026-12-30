@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -111,6 +112,12 @@ fun RigPanel(vm: AppViewModel) {
                     vm.showRigPanel = false
                     vm.openSettings(vm.screen.takeIf { it == Screen.Edit || it == Screen.Contest } ?: Screen.Log)
                 }) { Icon(Icons.Filled.Settings, tr("Настройки CAT")) }
+            }
+            if (vm.rigProfiles.list.size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                vm.rigProfiles.list.forEach { p ->
+                    val on = p.id == vm.rigProfiles.active
+                    PanelChip(ru.r3xed.qsolog.cat.RigProfiles.name(if (on) p.copy(values = mapOf("cat_rig" to vm.catConfig.rig)) else p), on, Modifier.widthIn(min = 110.dp)) { vm.switchRig(p.id) }
+                }
             }
             if (rig == null) {
                 val digi = vm.rig

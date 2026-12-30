@@ -87,7 +87,7 @@ interface RigDriver {
 
     companion object {
         fun of(c: CatConfig, sMeter: Boolean = true, onSpotClick: ((String, Long) -> Unit)? = null): RigDriver = when (c.protocol) {
-            CatProtocol.ICOM -> CivDriver(c.civAddress, true, c.model.name, sMeter)
+            CatProtocol.ICOM -> CivDriver(c.civAddress, c.civProbe, c.model.name, sMeter, timeoutMs = if (c.serial && c.baud < 4800) SLOW_TIMEOUT else TIMEOUT)
             CatProtocol.KENWOOD -> KenwoodDriver(c.model.name, c.model.elecraft, sMeter)
             CatProtocol.YAESU -> YaesuDriver(c.model.name, sMeter)
             CatProtocol.YAESU_OLD -> YaesuOldDriver(c.model.name, sMeter)
@@ -101,6 +101,9 @@ interface RigDriver {
 }
 
 private const val TIMEOUT = 300
+
+/** At 1200 baud a question and its answer alone take some 150 ms on the wire, and twice that with the cable's echo. */
+private const val SLOW_TIMEOUT = 700
 
 /**
  * When to ask the radio its volume: every eighth poll (the knob is seldom turned, and the port of an old radio is slow),
@@ -126,7 +129,9 @@ internal fun afRaw(pct: Int, max: Int): Int = Math.round(pct.coerceIn(0, 100) * 
  * Icom CI-V. Each command is a frame FE FE <radio> <E0> <cmd> [sub] FD; the radio answers FE FE E0 <radio> … FD.
  * On a one-wire CI-V cable (CT-17) the app hears its own frames back — those come from E0 and are skipped.
  * With "CI-V Transceive" on the radio also sends frames to 00 when the dial turns: those update the state too.
- * When the set address gets no answer the factory addresses are tried in turn, and the one that answers is kept.
+ * When the set address gets no answer the factory addresses are tried in turn, each time back to the set one in between
+ * (the radio may just be switched on late), and the one that answers is kept. An address of the user's own is not left
+ * ([CatConfig.civProbe]).
  */
 class CivDriver(
     address: Int,
@@ -134,11 +139,15 @@ class CivDriver(
     private val name: String = "ICOM",
     private val sMeter: Boolean = true,
     private val controller: Int = 0xE0,
+    private val timeoutMs: Int = TIMEOUT,
 ) : RigDriver {
+    private val own = address
     var address = address; private set
     private var misses = 0
     private var probeAt = -1
     private var dataSupported = true
+    /** Old radios may pass over 1A 06 in silence instead of refusing it: after a few such the question is dropped. */
+    private var dataMisses = 0
     private var cycle = 0
     override var answered = false; private set
     override val what get() = "$name · %02Xh".format(address)
@@ -159,7 +168,9 @@ class CivDriver(
         if (gotFreq) {
             misses = 0
             ask(io, 0x04)
-            if (dataSupported && cycle % 2 == 0) ask(io, 0x1A, 0x06)
+            if (dataSupported && cycle % 2 == 0) {
+                if (ask(io, 0x1A, 0x06)) dataMisses = 0 else if (++dataMisses >= 5) dataSupported = false
+            }
             if (txSupported && !ask(io, 0x1C, 0x00)) txSupported = false
             if (state.tx == true) {
                 // On transmit the meters that matter: output power, SWR, ALC.
@@ -176,9 +187,12 @@ class CivDriver(
                 }
             }
         } else if (probe && ++misses >= 3) {
-            // Nobody at this address: next poll tries the next factory address.
-            probeAt = (probeAt + 1) % Rigs.CIV_PROBE.size
-            address = Rigs.CIV_PROBE[probeAt]
+            // Nobody at this address: the next factory one, then the set one again, and so on.
+            if (address == own) {
+                val others = Rigs.CIV_PROBE - own
+                probeAt = (probeAt + 1) % others.size
+                address = others[probeAt]
+            } else address = own
             misses = 0
         }
         cycle++
@@ -188,7 +202,7 @@ class CivDriver(
     private fun ask(io: CatIo, cmd: Int, sub: Int? = null): Boolean {
         io.send(frame(address, controller, cmd, sub))
         while (true) {
-            val f = io.next(TIMEOUT, ::civEnd) ?: return false
+            val f = io.next(timeoutMs, ::civEnd) ?: return false
             if (f.size < 6) continue
             val to = f[2].u
             val from = f[3].u
@@ -274,7 +288,7 @@ class CivDriver(
     private fun command(io: CatIo, cmd: Int, sub: Int?, data: ByteArray): Boolean {
         io.send(frame(address, controller, cmd, sub, data))
         while (true) {
-            val f = io.next(TIMEOUT, ::civEnd) ?: return false
+            val f = io.next(timeoutMs, ::civEnd) ?: return false
             if (f.size < 6) continue
             val to = f[2].u
             val from = f[3].u

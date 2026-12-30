@@ -199,14 +199,14 @@ internal fun PropagationBody(d: PropagationData, myLocator: String, myCall: Stri
             }
         }
         if (qth != null) item {
-            val heard = remember(d.heardMe, qth) { Propagation.heardMeByBand(d.heardMe, qth) }
-            ChartCard(tr("Кто вас слышит"), tr("ваш позывной за час (PSK Reporter: FT8, FT4, CW, RTTY…)")) {
+            val heard = remember(d.heardMe, d.heardWspr, qth) { Propagation.heardMeByBand(d.heard, qth) }
+            ChartCard(tr("Кто вас слышит"), tr("ваш позывной за час (PSK Reporter: FT8, FT4, CW, RTTY…; WSPRnet: WSPR)")) {
                 if (heard.isEmpty()) Text(tr("Вас пока никто не отметил: передайте CQ в цифре или телеграфом и обновите через 5 минут."), color = x.muted)
                 else Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     heard.forEach { (band, n, far) -> Line(band, tr("приёмников: %s · дальше всех — %s", n, formatKm(far))) }
                     TextButton(onClick = onMap) { Icon(Icons.Filled.Map, null); Text(tr("Показать на карте"), Modifier.padding(start = 6.dp)) }
                 }
-                Sources(PropSource.PSK)
+                Sources(PropSource.PSK, PropSource.WSPR)
             }
         }
         // --- the beacons, now ---
@@ -242,7 +242,7 @@ internal fun PropagationBody(d: PropagationData, myLocator: String, myCall: Stri
         }
         item {
             Text(
-                tr("Источники: hamqsl.com (N0NBH), NOAA SWPC, prop.kc2g.com (ионозонды GIRO и INGV), PSK Reporter, расписание NCDXF/IARU. Данные обновляются сами: солнце раз в час, ионозонды и поглощение раз в 15, PSK Reporter не чаще раза в 5 минут.") +
+                tr("Источники: hamqsl.com (N0NBH), NOAA SWPC, prop.kc2g.com (ионозонды GIRO и INGV), PSK Reporter, WSPRnet (wspr.live), расписание NCDXF/IARU. Данные обновляются сами: солнце раз в час, ионозонды и поглощение раз в 15, PSK Reporter не чаще раза в 5 минут.") +
                     (if (d.problems.isNotEmpty()) "\n" + tr("Не ответили: %s", d.problems.keys.joinToString(", ")) else ""),
                 style = MaterialTheme.typography.bodySmall, color = x.muted,
             )
@@ -253,7 +253,7 @@ internal fun PropagationBody(d: PropagationData, myLocator: String, myCall: Stri
 /** The sources of a card, each in an outline: a tap opens its page. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun Sources(vararg list: PropSource) {
+internal fun Sources(vararg list: PropSource) {
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     val shape = RoundedCornerShape(8.dp)
     androidx.compose.foundation.layout.FlowRow(

@@ -787,7 +787,7 @@ fun Tip(text: String, content: @Composable () -> Unit) {
 private val MENU_KEYS = mapOf(
     "dashboard" to KeyAction.DASHBOARD, "map" to KeyAction.MAP, "dx" to KeyAction.DX_CLUSTER, "history" to KeyAction.HISTORY, "sheet" to KeyAction.SYNC,
     "reference" to KeyAction.REFERENCE, "contest" to KeyAction.CONTEST_MODE, "keys" to KeyAction.KEYS_HELP, "settings" to KeyAction.SETTINGS, "rig" to KeyAction.RIG_PANEL,
-    "propagation" to KeyAction.PROPAGATION, "awards" to KeyAction.AWARDS, "online" to KeyAction.ONLINE_LOGS, "backup" to KeyAction.BACKUP, "station" to KeyAction.NEXT_STATION, "table" to KeyAction.LOG_VIEW,
+    "propagation" to KeyAction.PROPAGATION, "awards" to KeyAction.AWARDS, "online" to KeyAction.ONLINE_LOGS, "backup" to KeyAction.BACKUP, "station" to KeyAction.NEXT_STATION, "nextrig" to KeyAction.NEXT_RIG, "satellites" to KeyAction.SATELLITES, "table" to KeyAction.LOG_VIEW,
 )
 
 /** The ⋮ menu: the usual one with its lines in sections, or as the user arranged it, a group opening in the same window. */

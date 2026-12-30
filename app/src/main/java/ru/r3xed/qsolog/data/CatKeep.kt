@@ -40,6 +40,14 @@ class CatKeepService : Service() {
             if (Build.VERSION.SDK_INT >= 29) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE) else startForeground(ID, n)
         } catch (e: Exception) {
             // Not allowed now (started too late from the background): nothing is held.
+            waiting = 0
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (waiting > 0) waiting--
+        if (stopAsked && waiting == 0) {
+            // The user was back (or the app closed) before the service got here: only now may it go.
+            stopAsked = false
             stopSelf()
             return START_NOT_STICKY
         }
@@ -58,6 +66,8 @@ class CatKeepService : Service() {
         runCatching { wifi?.release() }
         wake = null
         wifi = null
+        waiting = 0
+        stopAsked = false
         super.onDestroy()
     }
 
@@ -65,12 +75,23 @@ class CatKeepService : Service() {
         private const val CHANNEL = "cat_keep"
         private const val ID = 7320
 
+        /**
+         * Starts asked for and not yet in the foreground. Android closes the app when a service is stopped between
+         * startForegroundService and startForeground (GitHub #23, #27): such a stop waits for it. Main thread only.
+         */
+        private var waiting = 0
+        private var stopAsked = false
+
         fun start(c: Context, rig: String) {
             val i = Intent(c, CatKeepService::class.java).putExtra("rig", rig)
+            stopAsked = false
+            waiting++
             runCatching { if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i) }
+                .onFailure { waiting-- }
         }
 
         fun stop(c: Context) {
+            if (waiting > 0) { stopAsked = true; return }
             runCatching { c.stopService(Intent(c, CatKeepService::class.java)) }
         }
     }

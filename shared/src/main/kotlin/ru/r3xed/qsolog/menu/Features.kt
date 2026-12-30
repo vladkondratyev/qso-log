@@ -24,7 +24,7 @@ object Features {
             ),
             group(
                 tr("Эфир"),
-                fn("dx"), fn("bandmap"), fn("map"), fn("propagation"), fn("rig"), fn("ft8"), fn("remote"),
+                fn("dx"), fn("bandmap"), fn("map"), fn("propagation"), fn("satellites"), fn("rig"), fn("nextrig"), fn("ft8"), fn("remote"),
                 Feature(tr("Частота и вид связи с трансивера"), tr("Подключите трансивер по CAT — частота и вид связи будут попадать в карточку сами. Настройки → «Оборудование и программы».")),
                 Feature(tr("WSJT-X, JTDX и MSHV"), tr("Связи из этих программ записываются в журнал сами, по сети. Включается в настройках.")),
             ),

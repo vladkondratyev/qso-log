@@ -29,10 +29,10 @@ object KeyHints {
                 "Esc" to if (desktop) tr("снять отметки · компактный журнал") else tr("снять отметки"),
                 k(KeyAction.HISTORY), k(KeyAction.DASHBOARD), k(KeyAction.MAP), k(KeyAction.SETTINGS), k(KeyAction.EXPORT_ADIF),
                 k(KeyAction.IMPORT_ADIF), k(KeyAction.SELECT_PART), k(KeyAction.BACKUP), if (desktop) k(KeyAction.LOG_VIEW) else null,
-                k(KeyAction.NEXT_STATION),
+                k(KeyAction.NEXT_STATION), k(KeyAction.NEXT_RIG),
             )),
             Section(tr("Разделы и сервис"), listOfNotNull(
-                k(KeyAction.DX_CLUSTER), k(KeyAction.PROPAGATION), k(KeyAction.AWARDS), k(KeyAction.REFERENCE),
+                k(KeyAction.DX_CLUSTER), k(KeyAction.PROPAGATION), k(KeyAction.SATELLITES), k(KeyAction.AWARDS), k(KeyAction.REFERENCE),
                 k(KeyAction.ONLINE_LOGS), k(KeyAction.LOTW_SYNC),
                 // The command palette is the computer's; on the phone Ctrl+K is CONTEST MODE.
                 if (desktop) "${m}K" to tr("все команды по названию") else null,

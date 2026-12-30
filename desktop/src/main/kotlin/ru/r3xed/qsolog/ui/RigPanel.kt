@@ -121,6 +121,12 @@ fun RigPanel(vm: AppState) {
                     vm.openSettings(vm.pane.takeIf { it == Pane.Edit || it == Pane.Contest } ?: Pane.Empty)
                 }) { Icon(Icons.Filled.Settings, tr("Настройки CAT")) }
             }
+            if (vm.rigProfiles.list.size > 1) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                vm.rigProfiles.list.forEach { p ->
+                    val on = p.id == vm.rigProfiles.active
+                    PanelChip(ru.r3xed.qsolog.cat.RigProfiles.name(if (on) p.copy(values = mapOf("cat_rig" to vm.catConfig.rig)) else p), on, Modifier.widthIn(min = 110.dp)) { vm.switchRig(p.id) }
+                }
+            }
             if (rig == null) {
                 val digi = vm.rig
                 Text(

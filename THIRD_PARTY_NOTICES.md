@@ -25,6 +25,9 @@
 
 Данные абонентов запрашиваются у [QRZ.ru XML API](https://www.qrz.ru/help/api/xml) по учётной записи пользователя.
 
+Орбиты спутников загружаются с [CelesTrak](https://celestrak.org/), частоты — из [SatNOGS DB](https://db.satnogs.org/)
+(лицензия CC BY-SA 4.0), споты WSPR — с [wspr.live](https://wspr.live/) (данные WSPRnet). В состав программы эти данные не входят.
+
 ## Справочные данные
 
 - **cty.dat** (`shared/src/main/resources/cty.dat`) — файл стран DXCC, автор Jim Reisert AD1C, https://www.country-files.com.

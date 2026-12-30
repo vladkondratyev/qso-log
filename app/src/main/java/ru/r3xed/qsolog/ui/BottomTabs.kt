@@ -49,7 +49,7 @@ import ru.r3xed.qsolog.Screen
 import ru.r3xed.qsolog.tr
 
 /** The screens with the bottom bar; the card, the settings and the rest open over it without one. */
-val BOTTOM_TABS = setOf(Screen.Log, Screen.DxCluster, Screen.Map, Screen.Dashboard, Screen.Awards, Screen.Propagation)
+val BOTTOM_TABS = setOf(Screen.Log, Screen.DxCluster, Screen.Map, Screen.Dashboard, Screen.Awards, Screen.Propagation, Screen.Satellites)
 
 /** The screen a bottom button stands for, to light it up. */
 private fun screenOf(id: String): Screen? = when (id) {
@@ -59,6 +59,7 @@ private fun screenOf(id: String): Screen? = when (id) {
     "dashboard" -> Screen.Dashboard
     "awards" -> Screen.Awards
     "propagation" -> Screen.Propagation
+    "satellites" -> Screen.Satellites
     "ft8" -> Screen.Ft8
     "remote" -> Screen.Remote
     "history" -> Screen.History
@@ -80,7 +81,7 @@ fun BottomTabs(vm: AppViewModel) {
     var pick by remember { mutableStateOf<Int?>(null) }
     val lit = ids.firstOrNull { id -> MenuFn.referenceTab(id)?.let { vm.screen == Screen.Reference && it == vm.referenceTab } ?: (screenOf(id) == vm.screen && (id != "reference" || vm.referenceTab < 0)) }
         // The awards and the conditions without a button of their own belong to the statistics.
-        ?: "dashboard".takeIf { vm.screen == Screen.Awards || vm.screen == Screen.Propagation }
+        ?: "dashboard".takeIf { vm.screen == Screen.Awards || vm.screen == Screen.Propagation || vm.screen == Screen.Satellites }
     if (edit) BackHandler { vm.editButtons = false }
     Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).navigationBarsPadding()) {
         HorizontalDivider(color = x.line)

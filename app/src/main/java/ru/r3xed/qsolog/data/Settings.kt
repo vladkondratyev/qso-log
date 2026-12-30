@@ -316,6 +316,17 @@ class Settings(context: Context) {
         get() = ru.r3xed.qsolog.digi.DigiConfig.fromMap(ru.r3xed.qsolog.digi.DigiConfig.KEYS.associateWith { prefs.getString(it, null) })
         set(v) = prefs.edit().apply { v.toMap().forEach { (k, x) -> putString(k, x) } }.apply()
     /** "Мои станции" (see ru.r3xed.qsolog.data.MyStations.encode) and the one in work. */
+    /** "Мои трансиверы" (see ru.r3xed.qsolog.cat.RigProfiles); their network passwords are kept encrypted. */
+    var rigProfiles: ru.r3xed.qsolog.cat.RigProfiles.State
+        get() = ru.r3xed.qsolog.cat.RigProfiles.State(
+            (prefs.getString("rig_profiles", "") ?: "").let { t -> if (t.isEmpty()) emptyList() else ru.r3xed.qsolog.cat.RigProfiles.decode(t, secret.getString("rig_profile_passwords", "") ?: "") },
+            prefs.getString("rig_profile", "") ?: "",
+        )
+        set(v) {
+            prefs.edit().putString("rig_profiles", ru.r3xed.qsolog.cat.RigProfiles.encode(v.list)).putString("rig_profile", v.active).apply()
+            secret.edit().putString("rig_profile_passwords", ru.r3xed.qsolog.cat.RigProfiles.passwords(v.list)).apply()
+        }
+
     var stations: String
         get() = prefs.getString("my_stations", "") ?: ""
         set(v) = prefs.edit().putString("my_stations", v).apply()

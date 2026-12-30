@@ -69,14 +69,16 @@ class MenuLayoutTest {
     }
 
     @Test fun newFunctionIsOfferedOnlyWhereTheMenuHidesIt() {
-        val all = MenuFn.all(true) + MenuFn("rotator", "Поворотное устройство", "", since = 38)
+        val all = MenuFn.all(true).filter { it.since < 39 } + MenuFn("rotator", "Поворотное устройство", "", since = 39)
         fun ids(l: MenuLayout?, simple: Boolean, state: String) = MenuOffer.functions(true, l, simple, state, all).map { it.id }
         assertEquals(emptyList(), ids(null, false, ""))
         assertEquals(listOf("rotator"), ids(null, true, ""))
-        assertEquals(listOf("rotator"), ids(full, false, "37"))
+        assertEquals(listOf("rotator"), ids(full, false, "38"))
         assertEquals(listOf("rotator"), ids(full, false, MenuOffer.closed("")))
         assertEquals(emptyList(), ids(full, false, MenuOffer.closed(MenuOffer.closed(""))))
         assertEquals(emptyList(), ids(full, false, MenuOffer.DONE))
-        assertTrue(MenuOffer.due("") && MenuOffer.due("38?") && !MenuOffer.due("38"))
+        assertTrue(MenuOffer.due("") && MenuOffer.due("38") && MenuOffer.due("39?") && !MenuOffer.due("39"))
+        // Whoever skipped 3.8 hears of its functions too.
+        assertEquals(37, MenuOffer.answered(""))
     }
 }

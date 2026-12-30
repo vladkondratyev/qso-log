@@ -5,6 +5,7 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -113,6 +114,70 @@ class CatTest {
         assertEquals(21_200_000, s.freqHz)
         assertEquals(0x94, d.address)
         assertTrue(d.answered)
+    }
+
+    /** An IC-736 (ALT Linux forum, 28.12.2026): 40h, 1200 baud; it knows neither 1A 06 nor 1C 00 and says nothing to them. */
+    private fun ic736(alive: () -> Boolean, asked: MutableList<Int> = mutableListOf()) = FakeRadio(::whole) { f ->
+        val to = f[2].toInt() and 0xFF
+        asked += to
+        val cmd = f[4].toInt() and 0xFF
+        if (to != 0x40 || !alive()) ByteArray(0) else when (cmd) {
+            0x03 -> CivDriver.frame(0xE0, 0x40, 0x03, data = CivDriver.civFreqBytes(7_030_000))
+            0x04 -> CivDriver.frame(0xE0, 0x40, 0x04, data = byteArrayOf(0x03))
+            else -> ByteArray(0)
+        }
+    }
+
+    @Test
+    fun anAddressOfOnesOwnIsNotLeft() {
+        val c = CatConfig(enabled = true, rig = Rigs.OTHER_ICOM, civAddress = 0x40, baud = 1200)
+        assertFalse(c.civProbe)
+        val asked = mutableListOf<Int>()
+        val d = CivDriver(c.civAddress, c.civProbe, timeoutMs = 5)
+        val io = CatIo(ic736({ false }, asked))
+        repeat(12) { d.poll(io, RigState()) }
+        assertEquals(setOf(0x40), asked.toSet())
+        // The leftover of the first digit saved alone (up to 3.8.3) is searched past, as before.
+        assertTrue(c.copy(civAddress = 0x04).civProbe)
+        assertTrue(CatConfig(rig = "IC-736", civAddress = 0x40).civProbe)
+    }
+
+    @Test
+    fun theFactoryAddressIsComeBackTo() {
+        // Switched on after the program: found at its own address though others were tried meanwhile.
+        var alive = false
+        val d = CivDriver(0x40, timeoutMs = 5)
+        val io = CatIo(ic736({ alive }))
+        repeat(5) { d.poll(io, RigState()) }
+        alive = true
+        var s = RigState()
+        repeat(6) { if (s.freqHz == null) s = d.poll(io, s) }
+        assertEquals(7_030_000, s.freqHz)
+        assertEquals("CW", s.radioMode)
+        assertEquals(0x40, d.address)
+    }
+
+    @Test
+    fun aQuestionPassedOverInSilenceIsDropped() {
+        val cmds = mutableListOf<Int>()
+        val inner = ic736({ true })
+        val d = CivDriver(0x40, timeoutMs = 5, sMeter = false)
+        val io = CatIo(object : CatLink by inner {
+            override fun write(b: ByteArray) { cmds += b[4].toInt() and 0xFF; inner.write(b) }
+        })
+        repeat(14) { d.poll(io, RigState()) }
+        cmds.clear()
+        repeat(6) { d.poll(io, RigState()) }
+        assertFalse(0x1A in cmds, "1A 06 is still asked: $cmds")
+        assertTrue(0x03 in cmds)
+    }
+
+    @Test
+    fun ic736IsInTheList() {
+        val m = Rigs.byName("IC-736")
+        assertEquals(0x40, m.civ)
+        assertEquals(1200, m.baud)
+        assertTrue(1200 in Rigs.BAUDS && 0x40 in Rigs.CIV_PROBE)
     }
 
     @Test

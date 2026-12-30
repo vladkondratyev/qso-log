@@ -119,7 +119,7 @@ data class MenuLayout(val entries: List<MenuEntry>) {
             !phone -> of("dashboard", "map", "dx", "history", "transfer", "sheet", "wifi", "features", "reference", "contest", "keys")
             simple -> of("transfer", "sheet", group("help", "features", "reference", "donate"), "rig")
             else -> of(
-                "contest", group("air", "rig", "propagation", "ft8", "remote"),
+                "contest", group("air", "rig", "propagation", "satellites", "ft8", "remote"),
                 group("exchange", "transfer", "sheet", "wifi", "awards", "history"), group("help", "features", "reference", "donate"),
             )
         }
@@ -159,9 +159,10 @@ object MenuButtons {
  * changed a new function simply appears. Closing the window without an answer asks once more at the next start.
  *
  * The state is a word in the settings: "38" — all of 3.8 answered, "38?" — closed once without an answer, blank — before 3.8.
+ * 39 stands for 3.8.4.
  */
 object MenuOffer {
-    const val NOW = 38
+    const val NOW = 39
 
     fun functions(phone: Boolean, layout: MenuLayout?, simple: Boolean, state: String, all: List<MenuFn> = MenuFn.all(phone)): List<MenuFn> {
         if (layout == null && !simple) return emptyList()
@@ -172,7 +173,7 @@ object MenuOffer {
     /** New columns of the computer's table are off by default: everybody who updated hears of them. */
     fun due(state: String) = answered(state) < NOW
 
-    fun answered(state: String): Int = state.removeSuffix("?").toIntOrNull()?.let { if (state.endsWith("?")) it - 1 else it } ?: (NOW - 1)
+    fun answered(state: String): Int = state.removeSuffix("?").toIntOrNull()?.let { if (state.endsWith("?")) it - 1 else it } ?: 37
     fun closed(state: String): String = if (state == "$NOW?") "$NOW" else "$NOW?"
     val DONE = "$NOW"
 }

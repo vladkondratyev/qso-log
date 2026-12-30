@@ -39,10 +39,10 @@ import ru.r3xed.qsolog.keys.KeyAction
 import ru.r3xed.qsolog.keys.KeyMap
 import ru.r3xed.qsolog.tr
 
-/** A message's button: "F1 CQ", from the first word of the message ({CALL} → CALL). */
-internal fun cwButton(i: Int, message: String): String {
+/** A message's button: "F1 CQ" — the user's name of it, else the first word of the message ({CALL} → CALL). */
+internal fun cwButton(i: Int, message: String, name: String = ""): String {
     val key = KeyMap.chords(KeyAction.entries.first { it.cwMessage == i }).firstOrNull()?.label(IS_MAC)
-    val word = message.trim().split(' ').firstOrNull().orEmpty().replace("{", "").replace("}", "").take(8)
+    val word = ru.r3xed.qsolog.cw.CwConfig.buttonText(name, message)
     return listOfNotNull(key, word.ifBlank { null }).joinToString(" ")
 }
 
@@ -96,7 +96,7 @@ fun CwBar(vm: AppState, modifier: Modifier = Modifier) {
             vm.cwMessages.forEachIndexed { i, m ->
                 if (m.isBlank()) return@forEachIndexed
                 Text(
-                    cwButton(i, m), fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1,
+                    cwButton(i, m, vm.cwNames.getOrNull(i).orEmpty()), fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 15.sp, maxLines = 1,
                     modifier = Modifier.height(40.dp).clip(RoundedCornerShape(10.dp)).background(x.field)
                         .clickable(onClickLabel = vm.cwText(i)) { vm.sendCw(i) }.padding(horizontal = 12.dp, vertical = 9.dp),
                 )

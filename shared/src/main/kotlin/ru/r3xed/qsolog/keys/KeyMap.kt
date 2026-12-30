@@ -97,6 +97,8 @@ enum class KeyAction(val scope: KeyScope, vararg defaults: Chord) {
     BACKUP(KeyScope.LOG, c("B", ctrl = true)),
     LOG_VIEW(KeyScope.LOG, c("T", ctrl = true, shift = true)),
     NEXT_STATION(KeyScope.LOG, c("N", ctrl = true, shift = true)),
+    SATELLITES(KeyScope.LOG, c("S", ctrl = true, shift = true)),
+    NEXT_RIG(KeyScope.LOG, c("G", ctrl = true, shift = true)),
 
     LOG_ENTER(KeyScope.CARD, c("Enter")),
     SPACE_NEXT(KeyScope.CARD, c("Space")),
@@ -172,6 +174,8 @@ enum class KeyAction(val scope: KeyScope, vararg defaults: Chord) {
             BACKUP -> tr("сделать копию журнала")
             LOG_VIEW -> tr("журнал таблицей или списком")
             NEXT_STATION -> tr("следующая своя станция (по кругу)")
+            SATELLITES -> tr("спутники")
+            NEXT_RIG -> tr("следующий трансивер (по кругу)")
             LOG_ENTER -> tr("из любого поля — записать (новая карточка — записать и открыть следующую)")
             SPACE_NEXT -> tr("по кругу: позывной → RST отправлен → RST принят → позывной (у контест-связи: позывной ↔ код принят)")
             CLEAR_CARD -> tr("очистить новую карточку: курсор — в позывной")

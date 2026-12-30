@@ -152,8 +152,8 @@ class MapMarker(val pos: LatLon, val label: String, val color: Color, val onClic
 /** A shaded cell of a world grid (absorption, aurora): its centre, its size in degrees and colour. */
 class MapRect(val center: LatLon, val dLon: Double, val dLat: Double, val color: Color)
 
-/** A straight line between two points (who heard me), in a colour. */
-class MapSegment(val a: LatLon, val b: LatLon, val color: Color)
+/** A straight line between two points (who heard me), in a colour; [dot] marks its end. */
+class MapSegment(val a: LatLon, val b: LatLon, val color: Color, val dot: Boolean = true)
 
 /** Zoom level and centre in world pixels, kept by the caller to return to the same view. */
 data class MapCamera(val zoom: Int, val cx: Double, val cy: Double)
@@ -371,7 +371,7 @@ fun MarkerMap(
             segments.forEach { s ->
                 val a = screen(s.a); val b = screen(s.b)
                 drawLine(s.color, a, b, strokeWidth = 2.dp.toPx(), cap = StrokeCap.Round)
-                drawCircle(s.color, radius = 4.dp.toPx(), center = b)
+                if (s.dot) drawCircle(s.color, radius = 4.dp.toPx(), center = b)
             }
 
             if (path != null) {
